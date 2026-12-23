@@ -16,6 +16,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   screenshots or pull requests.
 - `versionCode` is the CI run number. Every push to `main` that changes more than Markdown publishes
   the APK twice: on the `android-latest` release, and with `site/` at weather.linh.vu (GitHub Pages).
+- The app updates itself from that release (`Updater.kt`): it compares the release's `version.json` with
+  its own `versionCode`. Keep the names of both files, because installed apps look for them.
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for the credit and
   link the app's screen shows.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station

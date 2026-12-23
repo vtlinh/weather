@@ -42,6 +42,17 @@
     <string name="shows_home">Also show home when I\'m in another state or country</string>
     <string name="home_temperature">Home %1$d°</string>
     <string name="add_widget">Add the widget to the home screen</string>
+    <string name="check_for_update">Version %1$s. Check for updates</string>
+    <string name="checking_for_update">Checking for updates…</string>
+    <string name="up_to_date">You have the latest version.</string>
+    <string name="update_check_failed">Could not get the update. Check your connection.</string>
+    <string name="updates">Updates</string>
+    <string name="update_ready">Weather %1$s is ready</string>
+    <string name="tap_to_install">Tap to open the app and install it.</string>
+    <string name="install_update">Install version %1$s</string>
+    <string name="installing_update">Installing… The app closes when it is done.</string>
+    <string name="allow_install">Allow Weather to install updates, then come back and tap Install again.</string>
+    <string name="update_failed">The update could not be installed.</string>
     <string name="attribution">Forecast by https://open-meteo.com\nCurrent sky by https://aviationweather.gov</string>
 
     <string name="clear">Clear</string>

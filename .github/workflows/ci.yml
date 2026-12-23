@@ -35,11 +35,17 @@ jobs:
           path: |
             app/build/reports/
             app/build/screenshots/
-      - run: cp app/build/outputs/apk/release/app-release.apk weather.apk
+      # The app compares version.json with itself to find updates.
+      - run: |
+          cp app/build/outputs/apk/release/app-release.apk weather.apk
+          jq '.elements[0] | {versionCode, versionName}' \
+            app/build/outputs/apk/release/output-metadata.json > version.json
       - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: weather.apk
+          path: |
+            weather.apk
+            version.json
 
   publish:
     if: github.event_name == 'push'
@@ -64,6 +70,8 @@ jobs:
           gh release view android-latest >/dev/null 2>&1 ||
             gh release create android-latest --title "Latest Android build" --notes "Built from main."
           gh release upload android-latest weather.apk --clobber
+          # Last, so that no phone hears of a build before it is there.
+          gh release upload android-latest version.json --clobber
       # The repository's Pages settings hold the domain, weather.linh.vu.
       - name: Put the APK and the widget's picture beside the page
         run: |

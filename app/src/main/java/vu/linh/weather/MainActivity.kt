@@ -3,11 +3,16 @@ package vu.linh.weather
 import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -30,6 +35,9 @@ class MainActivity : Activity() {
     // Apart, so that a search doesn't wait for the phone to find itself.
     private val refreshes = Executors.newSingleThreadExecutor()
     private val searches = Executors.newSingleThreadExecutor()
+    private val updates = Executors.newSingleThreadExecutor()
+    private val updater by lazy { Updater(this) }
+    private val updateStatus by lazy { findViewById<TextView>(R.id.update_status) }
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
@@ -81,6 +89,10 @@ class MainActivity : Activity() {
         }
         showHome()
 
+        findViewById<View>(R.id.update).setOnClickListener {
+            if (updater.readyVersion == null) checkForUpdate() else installUpdate()
+        }
+
         val widgets = AppWidgetManager.getInstance(this)
         val addWidget = findViewById<View>(R.id.add_widget)
         addWidget.visibility = if (widgets.isRequestPinAppWidgetSupported) View.VISIBLE else View.GONE
@@ -125,11 +137,63 @@ class MainActivity : Activity() {
         super.onResume()
         showWeather()
         if (store.followsPhone || store.place != null) refresh()
+        showUpdate()
+        updates.runThenShow({ updater.check(atMostEvery = Duration.ofMinutes(10)) }) { showUpdate() }
+    }
+
+    private fun showUpdate() {
+        val ready = updater.readyVersion
+        findViewById<TextView>(R.id.update).text =
+            if (ready == null) {
+                getString(R.string.check_for_update, updater.installedVersion)
+            } else {
+                getString(R.string.install_update, ready)
+            }
+    }
+
+    private fun checkForUpdate() {
+        askForNotifications()
+        updateStatus.setText(R.string.checking_for_update)
+        updates.runThenShow({ updater.check() }) { worked ->
+            showUpdate()
+            updateStatus.text =
+                when {
+                    !worked -> getText(R.string.update_check_failed)
+                    updater.readyVersion == null -> getText(R.string.up_to_date)
+                    else -> null
+                }
+        }
+    }
+
+    /** So that the app can say when an update is ready. Android asks the person only the first times. */
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissions(arrayOf(POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+        }
+    }
+
+    private fun installUpdate() {
+        if (!packageManager.canRequestPackageInstalls()) {
+            updateStatus.setText(R.string.allow_install)
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        updateStatus.setText(R.string.installing_update)
+        val install = {
+            try {
+                updater.install()
+                true
+            } catch (_: IOException) {
+                false
+            }
+        }
+        updates.runThenShow(install) { started -> if (!started) updateStatus.setText(R.string.update_failed) }
     }
 
     override fun onDestroy() {
         refreshes.shutdown()
         searches.shutdown()
+        updates.shutdown()
         super.onDestroy()
     }
 
@@ -273,5 +337,6 @@ class MainActivity : Activity() {
         const val SCREEN_PADDING = 16
 
         const val REQUEST_BACKGROUND_LOCATION = 2
+        const val REQUEST_NOTIFICATIONS = 3
     }
 }
