@@ -81,6 +81,8 @@ class OpenMeteoTest {
         assertEquals("London, United Kingdom", cities[0].place.name)
         assertEquals("London, England, United Kingdom", cities[0].fullName)
         assertEquals("London, Ontario, Canada", cities[1].fullName)
+        assertEquals("London, Canada", cities[1].place.name)
+        assertEquals("London, Ohio", cities[2].place.name)
         assertEquals(emptyList<City>(), OpenMeteo.parseCities("""{"generationtime_ms":0.5}"""))
     }
 }

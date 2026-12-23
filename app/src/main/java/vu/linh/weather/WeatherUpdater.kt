@@ -15,10 +15,10 @@ object WeatherUpdater {
     @Synchronized
     fun refresh(
         context: Context,
-        get: (String) -> String = OpenMeteo::get,
+        get: (String) -> String = ::httpGet,
     ): Boolean {
         val store = WeatherStore(context)
-        if (store.followsPhone) PhoneLocation(context).find()?.let(store::savePhonePlace)
+        if (store.followsPhone) PhoneLocation(context, get).find()?.let(store::savePhonePlace)
         val place = store.place
         val refreshed = place != null && fetch(store, place, get)
         // Also without a new forecast: the day or the age of the old one may have changed.

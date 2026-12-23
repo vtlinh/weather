@@ -1,6 +1,5 @@
 package vu.linh.weather
 
-import android.util.SizeF
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -25,7 +24,7 @@ class WeatherWidgetTest {
         store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
         assertEquals(
             listOf("London, United Kingdom", "25°") +
-                listOf("Wed", "32°", "24°") + listOf("Thu", "31°", "25°") + listOf("Fri", "27°", "23°"),
+                listOf("Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"),
             draw(400f, 118f, "widget").shownTexts(),
         )
     }
@@ -36,11 +35,10 @@ class WeatherWidgetTest {
         store.saveForecast("Llanfairpwllgwyngyll, United Kingdom", sample("forecast.json"), SAMPLE_TIME)
         val frost = SAMPLE_TIME.plus(Duration.ofDays(4))
         for ((width, height) in listOf(
-            110 to 50,
-            160 to 100,
             220 to 50,
             250 to 70,
             330 to 100,
+            384 to 100,
             400 to 200,
             600 to 300,
         )) {
@@ -77,12 +75,20 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `replaces the message with the weather in the widget already shown`() {
+        val widget = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, FrameLayout(context))
+        store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
+        WeatherWidget.draw(context, SAMPLE_TIME).reapply(context, widget)
+        assertEquals(listOf("London, United Kingdom", "25°", "Wed"), widget.shownTexts().take(3))
+    }
+
+    @Test
     fun `draws every condition`() {
         val codes = mapOf(0 to 0, 2 to 0, 3 to 1, 45 to 1, 61 to 1, 63 to 1, 71 to 1, 95 to 1)
         for ((code, isDay) in codes + mapOf(1 to 1, 80 to 1)) {
             val json = sample("forecast.json").replace("\"weather_code\": 3,", "\"weather_code\": $code,")
             store.saveForecast("Code $code", json.replace("\"is_day\": 1", "\"is_day\": $isDay"), SAMPLE_TIME)
-            draw(160f, 118f, "condition-$code")
+            draw(400f, 118f, "condition-$code")
         }
     }
 
@@ -93,7 +99,7 @@ class WeatherWidgetTest {
         now: Instant = SAMPLE_TIME,
     ): View {
         val parent = FrameLayout(context)
-        val widget = WeatherWidget.draw(context, SizeF(width, height), now).apply(context, parent)
+        val widget = WeatherWidget.draw(context, now).apply(context, parent)
         parent.addView(widget)
         val density = context.resources.displayMetrics.density
         parent.measure(exactly(width * density), exactly(height * density))

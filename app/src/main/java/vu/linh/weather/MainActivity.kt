@@ -102,7 +102,7 @@ class MainActivity : Activity() {
     private fun showWeather() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
-        preview.addView(WeatherWidget.draw(this, WeatherWidget.DESIGN_SIZE).apply(this, preview))
+        preview.addView(WeatherWidget.draw(this).apply(this, preview))
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
     }
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         val url = OpenMeteo.citySearchUrl(name, Locale.getDefault().language)
         val find = {
             try {
-                OpenMeteo.parseCities(OpenMeteo.get(url))
+                OpenMeteo.parseCities(httpGet(url))
             } catch (_: IOException) {
                 null
             } catch (_: JSONException) {

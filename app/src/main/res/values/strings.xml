@@ -12,7 +12,6 @@
     <string name="location_not_found">Could not find where the phone is. Turn on its location, or search for a city.</string>
     <string name="allow_always">Keep up when I travel</string>
     <string name="allow_always_help">The widget only notices a move when you open the app. To change that, choose “Allow all the time”.</string>
-    <string name="my_location">My location</string>
     <string name="search_city">Search for a city</string>
     <string name="searching">Searching…</string>
     <string name="no_city_found">No city with that name.</string>

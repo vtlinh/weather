@@ -2,9 +2,6 @@ package vu.linh.weather
 
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -13,8 +10,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Open-Meteo's free API, which needs no key. [get] blocks and can throw [IOException]; reading an answer
- * can throw [JSONException].
+ * Open-Meteo's free API, which needs no key. Reading an answer can throw [JSONException].
  */
 object OpenMeteo {
     /** Seven days, so the widget still has the right three after days without a connection. */
@@ -70,25 +66,13 @@ object OpenMeteo {
         return List(results.length()) {
             val city = results.getJSONObject(it)
             val name = city.getString("name")
+            val region = city.optString("admin1")
             val country = city.optString("country")
+            val shortName = placeName(name, region, country, city.optString("country_code")) ?: name
             City(
-                place = Place(joinName(name, country), city.getDouble("latitude"), city.getDouble("longitude")),
-                fullName = joinName(name, city.optString("admin1"), country),
+                place = Place(shortName, city.getDouble("latitude"), city.getDouble("longitude")),
+                fullName = joinName(name, region, country),
             )
-        }
-    }
-
-    fun get(url: String): String {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 15_000
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("Open-Meteo answered ${connection.responseCode}")
-            }
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
         }
     }
 }
@@ -98,10 +82,3 @@ data class City(
     val place: Place,
     val fullName: String,
 )
-
-/** "London, United Kingdom", leaving out parts that are empty or repeat the one before. */
-fun joinName(vararg parts: String?): String =
-    parts
-        .filterNot { it.isNullOrBlank() }
-        .distinct()
-        .joinToString(", ")

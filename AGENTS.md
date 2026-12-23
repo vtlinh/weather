@@ -18,6 +18,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the APK twice: on the `android-latest` release, and with `site/` at weather.linh.vu (GitHub Pages).
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for the credit and
   link the app's screen shows.
+- The place is always named "City, State" in the United States and "City, Country" elsewhere. When the
+  phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
+  the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
+- The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
+  the launcher reports: on the owner's phone that hid the city and the days.
 - `drawable-nodpi/widget_preview.png`, the picture in the widget list, the README and the site, is
   the `widget` test's screenshot. Copy it again from `app/build/screenshots/` when the look changes.
 
