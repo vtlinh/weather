@@ -1,0 +1,2 @@
+@GOALS.md
+@AGENTS.md
