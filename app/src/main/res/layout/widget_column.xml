@@ -5,9 +5,9 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
     android:layout_height="match_parent"
-    android:layout_weight="1"
+    android:layout_weight="4"
     android:orientation="vertical"
-    android:paddingHorizontal="2dp">
+    android:paddingHorizontal="1.5dp">
 
     <TextView
         android:id="@+id/day"

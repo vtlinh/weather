@@ -53,17 +53,17 @@ object BigDataCloud {
 
     fun parsePlaceName(json: String): String? {
         val answer = JSONObject(json)
-
-        // Not optString: it reads a JSON null as the word "null".
-        fun text(key: String): String? = if (answer.isNull(key)) null else answer.getString(key).ifBlank { null }
         return placeName(
-            text("city") ?: text("locality"),
-            text("principalSubdivision"),
-            text("countryName"),
-            text("countryCode"),
+            answer.text("city") ?: answer.text("locality"),
+            answer.text("principalSubdivision"),
+            answer.text("countryName"),
+            answer.text("countryCode"),
         )
     }
 }
+
+/** Not optString, which reads a JSON null as the word "null". */
+fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key).ifBlank { null }
 
 /** A state named in another language isn't here, and stays written out. */
 private val STATE_CODES =

@@ -72,7 +72,9 @@ class MainActivity : Activity() {
         }
 
         askForNumber(R.id.days_shown, 1..MAX_DAYS, store::daysShown)
+        askForNumber(R.id.days_per_line, 1..MAX_DAYS_PER_LINE, store::daysPerLine)
         askForNumber(R.id.hours_shown, 0..MAX_HOURS, store::hoursShown)
+        askForNumber(R.id.hours_per_line, 1..MAX_HOURS_PER_LINE, store::hoursPerLine)
         askForNumber(R.id.hour_step, 1..MAX_HOUR_STEP, store::hourStep)
         val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
         choose(R.id.refresh_every, refreshLabels, WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery)) {
@@ -303,11 +305,10 @@ class MainActivity : Activity() {
     private fun showWeather() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
-        val width = (resources.configuration.screenWidthDp - 2 * SCREEN_PADDING).toFloat()
         val height = WeatherWidget.designHeight(this) * resources.displayMetrics.density
         preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
         val arrows = mutableMapOf<Int, Start>()
-        val widget = WeatherWidget.draw(this, width, start = start) { arrow, next -> arrows[arrow] = next }
+        val widget = WeatherWidget.draw(this, start = start) { arrow, next -> arrows[arrow] = next }
         preview.addView(widget.apply(this, preview))
         for ((arrow, next) in arrows) {
             preview.findViewById<View>(arrow).setOnClickListener {
@@ -421,10 +422,11 @@ class MainActivity : Activity() {
         const val MAX_DAYS = 14
 
         const val MAX_HOURS = 48
-        const val MAX_HOUR_STEP = 24
 
-        /** In dp, as in activity_main.xml. */
-        const val SCREEN_PADDING = 16
+        /** More get too small to read. */
+        const val MAX_DAYS_PER_LINE = 7
+        const val MAX_HOURS_PER_LINE = 12
+        const val MAX_HOUR_STEP = 24
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3

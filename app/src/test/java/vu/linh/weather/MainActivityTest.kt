@@ -72,6 +72,10 @@ class MainActivityTest {
         hours.clearFocus()
         assertEquals(48, store.hoursShown)
         assertEquals("48", hours.text.toString())
+        activity.findViewById<EditText>(R.id.days_per_line).setText("5")
+        assertEquals(5, store.daysPerLine)
+        activity.findViewById<EditText>(R.id.hours_per_line).setText("8")
+        assertEquals(8, store.hoursPerLine)
         activity.findViewById<EditText>(R.id.hour_step).setText("3")
         assertEquals(3, store.hourStep)
     }
@@ -139,7 +143,8 @@ class MainActivityTest {
         val dialog = ShadowDialog.getLatestDialog()
         dialog.window!!.decorView.saveScreenshot("home-dialog")
         val item = address.adapter.getView(1, null, FrameLayout(activity))
-        assertEquals("20 W 34th St, New York, NY 10001, USA", (item as TextView).text)
+        assertFalse("Android would cut it to one line", item is TextView)
+        assertEquals("20 W 34th St, New York, NY 10001, USA", item.findViewById<TextView>(android.R.id.text1).text)
 
         address.onItemClickListener.onItemClick(null, item, 1, 1)
         assertFalse(dialog.isShowing)

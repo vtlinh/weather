@@ -12,7 +12,7 @@ import java.io.IOException
 class AddressSuggestions(
     context: Context,
     private val find: (String) -> List<City>,
-) : ArrayAdapter<String>(context, R.layout.suggestion),
+) : ArrayAdapter<String>(context, R.layout.suggestion, android.R.id.text1),
     TextWatcher {
     private var cities = emptyList<City>()
 
@@ -81,6 +81,6 @@ class AddressSuggestions(
 
     private companion object {
         /** In milliseconds, so that not every letter is a search. */
-        const val TYPING_PAUSE = 300L
+        const val TYPING_PAUSE = 500L
     }
 }

@@ -64,6 +64,11 @@ class WeatherStore(
         get() = preferences.getInt("days_shown", 3)
         set(value) = preferences.edit().putInt("days_shown", value).apply()
 
+    /** How many of them stand on the line at once. Arrows lead to the others. */
+    var daysPerLine: Int
+        get() = preferences.getInt("days_per_line", 4)
+        set(value) = preferences.edit().putInt("days_per_line", value).apply()
+
     var temperatureUnit: TemperatureUnit
         get() = TemperatureUnit.valueOf(preferences.getString("temperature_unit", null) ?: "CELSIUS")
         set(value) = preferences.edit().putString("temperature_unit", value.name).apply()
@@ -110,6 +115,11 @@ class WeatherStore(
     var hoursShown: Int
         get() = preferences.getInt("hours_shown", 0)
         set(value) = preferences.edit().putInt("hours_shown", value).apply()
+
+    /** As [daysPerLine]. */
+    var hoursPerLine: Int
+        get() = preferences.getInt("hours_per_line", 6)
+        set(value) = preferences.edit().putInt("hours_per_line", value).apply()
 
     /** How many hours lie between two that the widget shows. */
     var hourStep: Int

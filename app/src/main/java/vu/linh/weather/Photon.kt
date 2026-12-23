@@ -10,7 +10,7 @@ import org.json.JSONObject
 object Photon {
     private const val MOST_ANSWERS = 10
 
-    /** Those it can answer in. It refuses others. */
+    /** Those its server is set up for, besides the local names. */
     private val LANGUAGES = setOf("en", "de", "fr")
 
     fun searchUrl(
@@ -33,18 +33,22 @@ object Photon {
 
     private fun cityOf(feature: JSONObject): City? {
         val properties = feature.getJSONObject("properties")
-
-        fun text(key: String): String? = properties.optString(key).ifBlank { null }
-        val name = text("name")
+        val name = properties.text("name")
         val city =
-            text("city")
-                ?: name.takeIf { text("osm_key") == "place" }
-                ?: text("locality")
-                ?: text("district")
-                ?: text("county")
-                ?: text("state")
-        val placeName = placeName(city, text("state"), text("country"), text("countrycode")) ?: return null
-        val street = text("street")?.let { listOfNotNull(text("housenumber"), it).joinToString(" ") }
+            properties.text("city")
+                ?: name.takeIf { properties.text("osm_key") == "place" }
+                ?: properties.text("locality")
+                ?: properties.text("district")
+                ?: properties.text("county")
+                ?: properties.text("state")
+        val placeName =
+            placeName(city, properties.text("state"), properties.text("country"), properties.text("countrycode"))
+                ?: return null
+        val street =
+            properties
+                .text(
+                    "street",
+                )?.let { listOfNotNull(properties.text("housenumber"), it).joinToString(" ") }
         val position = feature.getJSONObject("geometry").getJSONArray("coordinates")
         return City(
             Place(placeName, latitude = position.getDouble(1), longitude = position.getDouble(0)),

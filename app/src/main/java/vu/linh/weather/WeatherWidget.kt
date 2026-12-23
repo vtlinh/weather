@@ -7,14 +7,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
-import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.time.Duration
@@ -24,6 +21,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** The first day and the first hour that a widget shows, counted from today and from the next hour. */
 data class Start(
@@ -50,13 +48,6 @@ class WeatherWidget : AppWidgetProvider() {
         RefreshJob.start(context)
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        manager: AppWidgetManager,
-        id: Int,
-        options: Bundle,
-    ) = redraw(context, manager, id)
-
     override fun onReceive(
         context: Context,
         intent: Intent,
@@ -70,9 +61,6 @@ class WeatherWidget : AppWidgetProvider() {
     override fun onDisabled(context: Context) = RefreshJob.stop(context)
 
     companion object {
-        /** In dp, for a launcher that reports no size. */
-        private const val USUAL_WIDTH = 340f
-
         /** Sent by an arrow, to show other days or hours. */
         private const val TURN = "vu.linh.weather.TURN"
         private const val FIRST_DAY = "first_day"
@@ -86,17 +74,13 @@ class WeatherWidget : AppWidgetProvider() {
         private const val DAYS_WEIGHTS = 90f
         private const val DAYS_WEIGHTS_WITH_CHANCE = 74f
 
-        /** In dp, what widget.xml keeps free at both sides together, and the room of a line's two arrows. */
-        private const val SIDES = 36f
-        private const val ARROWS_WIDTH = 28f
+        /** In dp, on a usual phone. What the lines fill, and a column just wide enough for its texts. */
+        private const val HOURS_WIDTH = 348f
+        private const val DAYS_WIDTH = 202f
+        private const val COLUMN_WIDTH = 48f
 
-        private const val DAYS_PER_LINE = 4
-
-        /** Whatever width the launcher reports. */
-        private const val MIN_HOURS_PER_LINE = 6
-
-        /** In dp. Narrower than this, an hour gets hard to read. */
-        private const val HOUR_MIN_WIDTH = 44f
+        /** The weight of a column in widget_column.xml, where that of a gap in widget_gap.xml is 1. */
+        private const val COLUMN_WEIGHT = 4
 
         /** How late a refresh can be before the widget says when the weather is from. */
         private val REFRESH_MARGIN = Duration.ofHours(2)
@@ -120,16 +104,13 @@ class WeatherWidget : AppWidgetProvider() {
                     Intent(context, MainActivity::class.java),
                     PendingIntent.FLAG_IMMUTABLE,
                 )
-            // One for each way the phone can be held; the launcher shows the one that fits.
-            val sizes = sizesOf(manager.getAppWidgetOptions(id)).ifEmpty { listOf(SizeF(USUAL_WIDTH, 0f)) }
             val views =
-                sizes.associateWith { size ->
-                    draw(context, size.width, start = start) { arrow, next ->
-                        setOnClickPendingIntent(arrow, turnTo(context, id, next))
-                    }
-                }
-            views.values.forEach { it.setOnClickPendingIntent(android.R.id.background, openApp) }
-            manager.updateAppWidget(id, RemoteViews(views))
+                draw(
+                    context,
+                    start = start,
+                ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
+            views.setOnClickPendingIntent(android.R.id.background, openApp)
+            manager.updateAppWidget(id, views)
         }
 
         private fun turnTo(
@@ -148,24 +129,13 @@ class WeatherWidget : AppWidgetProvider() {
             return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         }
 
-        private fun sizesOf(options: Bundle): List<SizeF> =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-            }.orEmpty().distinct()
-
         /**
-         * The widget, showing what [WeatherStore] holds. [width], in dp, only decides how many hours a
-         * line shows. The layout fits itself to the space it gets, because some launchers report a size far
-         * from the one they show the widget at.
+         * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
          *
          * [start] says which days and hours come first. For each arrow shown, [onArrow] gets its view and what it leads to.
          */
         fun draw(
             context: Context,
-            width: Float = USUAL_WIDTH,
             now: Instant = Instant.now(),
             start: Start = Start(),
             onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
@@ -221,8 +191,8 @@ class WeatherWidget : AppWidgetProvider() {
                 views.setIcon(context, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
             }
 
-            val dayLine = days.lineFrom(start.day, DAYS_PER_LINE)
-            val hourLine = hours.lineFrom(start.hour, hoursPerLine(hours.size, width - SIDES))
+            val dayLine = days.lineFrom(start.day, store.daysPerLine)
+            val hourLine = hours.lineFrom(start.hour, store.hoursPerLine)
             val shownStart = Start(dayLine.first, hourLine.first)
 
             /** An arrow that leads nowhere is hidden. */
@@ -240,13 +210,13 @@ class WeatherWidget : AppWidgetProvider() {
             val daysWeights = if (showsChance) DAYS_WEIGHTS_WITH_CHANCE else DAYS_WEIGHTS
             views.setFloat(R.id.days_box, "setWeightSum", daysWeights)
             views.removeAllViews(R.id.days)
-            dayLine.shown.forEachIndexed { index, day ->
+            dayLine.shown.forEach { day ->
                 // Today shows the weather there is, not the worst the day may bring.
                 val showsNow = isCurrent && day == days.first()
                 val condition = if (showsNow) weather.condition else day.condition
-                val isAtSide = dayLine.later == null && index == dayLine.shown.lastIndex
-                val layout = if (isAtSide) R.layout.widget_column_last else R.layout.widget_column
-                val column = drawDay(context, layout, day, unit, condition, !showsNow || weather.isDay)
+                // Also before the first, which stands beside the current weather.
+                views.addGaps(context, R.id.days, gapsFor(DAYS_WIDTH, dayLine.shown.size, dayLine.shown.size))
+                val column = drawDay(context, day, unit, condition, !showsNow || weather.isDay)
                 if (showsChance) column.showChance(context, day.chanceOfRain)
                 views.addView(R.id.days, column)
             }
@@ -255,14 +225,9 @@ class WeatherWidget : AppWidgetProvider() {
 
             views.removeAllViews(R.id.hours)
             hourLine.shown.forEachIndexed { index, hour ->
-                val layout =
-                    when {
-                        hourLine.shown.size == 1 -> R.layout.widget_column
-                        hourLine.earlier == null && index == 0 -> R.layout.widget_column_first
-                        hourLine.later == null && index == hourLine.shown.lastIndex -> R.layout.widget_column_last
-                        else -> R.layout.widget_column
-                    }
-                val column = drawHour(context, layout, hour, unit)
+                val others = hourLine.shown.size - 1
+                if (index > 0) views.addGaps(context, R.id.hours, gapsFor(HOURS_WIDTH, hourLine.shown.size, others))
+                val column = drawHour(context, hour, unit)
                 val dayBefore =
                     hourLine.shown
                         .getOrNull(index - 1)
@@ -283,14 +248,21 @@ class WeatherWidget : AppWidgetProvider() {
         fun designHeight(context: Context): Float =
             DESIGN_HEIGHT + if (WeatherStore(context).hoursShown > 0) HOURS_LINE_HEIGHT else 0f
 
-        /** How many of [count] hours a line of [width] has room for, beside its arrows if it needs them. */
-        private fun hoursPerLine(
-            count: Int,
+        /**
+         * How many gaps belong in each of the [places] between the [count] columns of a line. The fewer columns, the more:
+         * so each stays as narrow as its texts, and the one at the side reaches it while everything in it is centered.
+         */
+        private fun gapsFor(
             width: Float,
-        ): Int {
-            fun room(width: Float) = (width / HOUR_MIN_WIDTH).toInt().coerceAtLeast(MIN_HOURS_PER_LINE)
-            return if (count <= room(width)) count else room(width - ARROWS_WIDTH)
-        }
+            count: Int,
+            places: Int,
+        ): Int = (COLUMN_WEIGHT * (width / COLUMN_WIDTH - count) / places).roundToInt().coerceAtLeast(0)
+
+        private fun RemoteViews.addGaps(
+            context: Context,
+            line: Int,
+            count: Int,
+        ) = repeat(count) { addView(line, RemoteViews(context.packageName, R.layout.widget_gap)) }
 
         /** What of this list a line shows, from [first] on. It is always full: the last ones move up. */
         private fun <T> List<T>.lineFrom(
@@ -321,13 +293,12 @@ class WeatherWidget : AppWidgetProvider() {
 
         private fun drawDay(
             context: Context,
-            layout: Int,
             day: Day,
             unit: TemperatureUnit,
             condition: Condition,
             isDay: Boolean,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, layout)
+            val views = RemoteViews(context.packageName, R.layout.widget_column)
             views.setTextViewText(R.id.time, weekday(day.date))
             views.setIcon(context, R.id.icon, condition, isDay)
             views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
@@ -336,11 +307,10 @@ class WeatherWidget : AppWidgetProvider() {
 
         private fun drawHour(
             context: Context,
-            layout: Int,
             hour: Hour,
             unit: TemperatureUnit,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, layout)
+            val views = RemoteViews(context.packageName, R.layout.widget_column)
             val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h a"
             views.setTextViewText(R.id.time, DateTimeFormatter.ofPattern(pattern).format(hour.time))
             views.setIcon(context, R.id.icon, hour.condition, hour.isDay)

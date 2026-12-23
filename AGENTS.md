@@ -26,8 +26,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
-  the launcher reports: on the owner's phone that hid the city and the days. The reported width only
-  decides how many hours a line shows; a line of days always has room for 4.
+  the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
+  and hours a line shows.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
