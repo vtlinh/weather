@@ -2,10 +2,10 @@ package vu.linh.weather
 
 import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -40,10 +40,10 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         findViewById<View>(R.id.use_my_location).setOnClickListener {
-            if (phoneLocation.isAllowed) {
+            if (phoneLocation.isAllowedPrecisely) {
                 followPhone()
             } else {
-                requestPermissions(arrayOf(ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
+                requestPermissions(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
             }
         }
         findViewById<View>(R.id.allow_always).setOnClickListener {
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
         grantResults: IntArray,
     ) {
         if (requestCode != REQUEST_LOCATION) return
-        if (grantResults.firstOrNull() == PERMISSION_GRANTED) followPhone() else showStatus(R.string.location_denied)
+        if (phoneLocation.isAllowed) followPhone() else showStatus(R.string.location_denied)
     }
 
     private fun followPhone() {

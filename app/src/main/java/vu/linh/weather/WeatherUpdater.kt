@@ -34,13 +34,29 @@ object WeatherUpdater {
         try {
             val json = get(OpenMeteo.forecastUrl(place))
             OpenMeteo.parseForecast(json)
+            val now = Instant.now()
+            val observed = observe(place, now, get)
             // The person may have picked another place while this one's answer was on its way.
             val stillWanted = store.place == place
-            if (stillWanted) store.saveForecast(place.name, json, Instant.now())
+            if (stillWanted) store.saveForecast(place.name, json, now, observed)
             stillWanted
         } catch (_: IOException) {
             false
         } catch (_: JSONException) {
             false
+        }
+
+    /** Null without a weather station nearby, and also when it can't be asked: the forecast is enough. */
+    private fun observe(
+        place: Place,
+        now: Instant,
+        get: (String) -> String,
+    ): Condition? =
+        try {
+            WeatherStations.parse(get(WeatherStations.url(place)), place, now)
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
         }
 }

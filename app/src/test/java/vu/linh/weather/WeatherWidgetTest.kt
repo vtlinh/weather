@@ -3,6 +3,7 @@ package vu.linh.weather
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,6 +49,16 @@ class WeatherWidgetTest {
             widget.assertNothingClipped("${width}x$height")
         }
     }
+
+    @Test
+    fun `shows what is seen now as today's weather, while it is current`() {
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR)
+        assertEquals(listOf("Clear", "Clear", "Partly cloudy", "Rain"), draw(400f, 118f, "widget-observed").icons())
+        val later = SAMPLE_TIME.plus(Duration.ofHours(4))
+        assertEquals("Light rain", draw(400f, 118f, "widget-observed-old", later).icons()[1])
+    }
+
+    private fun View.icons() = descendants().filterIsInstance<ImageView>().map { it.contentDescription }
 
     @Test
     fun `wraps the days that don't fit on a line`() {

@@ -16,9 +16,10 @@ object OpenMeteo {
     /** The most days there are, so the widget still has enough after days without a connection. */
     fun forecastUrl(place: Place): String =
         "https://api.open-meteo.com/v1/forecast" +
-            // About a kilometre: all a forecast needs, and no more than that about where the person is.
-            "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, place.latitude, place.longitude) +
-            "&current=temperature_2m,weather_code,is_day" +
+            // About a hundred meters: far finer than the squares of any weather model, and it finds the
+            // height of the ground, which Open-Meteo corrects the temperature for.
+            "?latitude=%.3f&longitude=%.3f".format(Locale.ROOT, place.latitude, place.longitude) +
+            "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
             "&timezone=auto&forecast_days=16"
 
@@ -39,7 +40,7 @@ object OpenMeteo {
         val lows = daily.getJSONArray("temperature_2m_min")
         return Weather(
             temperature = current.getDouble("temperature_2m").roundToInt(),
-            condition = Condition.of(current.getInt("weather_code")),
+            condition = currentCondition(current),
             isDay = current.getInt("is_day") == 1,
             zone = ZoneId.of(root.getString("timezone")),
             forecast =
@@ -52,6 +53,13 @@ object OpenMeteo {
                     )
                 },
         )
+    }
+
+    /** The model can call it a storm because one is likely, while not a drop falls. Then only its clouds count. */
+    private fun currentCondition(current: JSONObject): Condition {
+        val condition = Condition.of(current.getInt("weather_code"))
+        val isDry = current.optDouble("precipitation") == 0.0
+        return if (condition.isWet && isDry) Condition.ofClouds(current.getInt("cloud_cover")) else condition
     }
 
     fun citySearchUrl(

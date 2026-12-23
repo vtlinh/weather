@@ -26,7 +26,7 @@
         <item>Every 6 hours</item>
     </string-array>
     <string name="add_widget">Add the widget to the home screen</string>
-    <string name="attribution">Weather data by https://open-meteo.com</string>
+    <string name="attribution">Forecast by https://open-meteo.com\nCurrent sky by https://aviationweather.gov</string>
 
     <string name="clear">Clear</string>
     <string name="partly_cloudy">Partly cloudy</string>

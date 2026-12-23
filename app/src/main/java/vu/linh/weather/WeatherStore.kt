@@ -57,21 +57,24 @@ class WeatherStore(
     val forecast: Forecast?
         get() {
             val json = preferences.getString("forecast", null) ?: return null
+            val observed = preferences.getString("observed", null)?.let(Condition::valueOf)
             return Forecast(
                 placeName = preferences.getString("forecast_place", null).orEmpty(),
                 fetchedAt = Instant.ofEpochMilli(preferences.getLong("forecast_time", 0)),
-                weather = OpenMeteo.parseForecast(json),
+                weather = OpenMeteo.parseForecast(json).seenAs(observed),
             )
         }
 
-    /** [json] is Open-Meteo's answer, which must have parsed. */
+    /** [json] is Open-Meteo's answer, which must have parsed. [observed] is what a weather station sees, if any. */
     fun saveForecast(
         placeName: String,
         json: String,
         fetchedAt: Instant,
+        observed: Condition? = null,
     ) = preferences
         .edit()
         .putString("forecast", json)
+        .putString("observed", observed?.name)
         .putString("forecast_place", placeName)
         .putLong("forecast_time", fetchedAt.toEpochMilli())
         .apply()

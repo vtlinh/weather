@@ -124,7 +124,8 @@ class WeatherWidget : AppWidgetProvider() {
                 return views
             }
 
-            views.setTextViewText(R.id.place, placeLine(context, forecast, store.refreshEvery + REFRESH_MARGIN, now))
+            val isCurrent = Duration.between(forecast.fetchedAt, now) < store.refreshEvery + REFRESH_MARGIN
+            views.setTextViewText(R.id.place, placeLine(context, forecast, isCurrent))
 
             val weather = forecast.weather
             views.setIcon(context, weather.condition, weather.isDay)
@@ -140,7 +141,12 @@ class WeatherWidget : AppWidgetProvider() {
                 val line = RemoteViews(context.packageName, R.layout.widget_line)
                 // The last line may have fewer days, which stay under the ones above.
                 line.setFloat(R.id.line, "setWeightSum", perLine.toFloat())
-                daysOfLine.forEach { line.addView(R.id.line, drawDay(context, it)) }
+                for (day in daysOfLine) {
+                    // Today shows the weather there is, not the worst the day may bring.
+                    val showsNow = isCurrent && day == days.first()
+                    val condition = if (showsNow) weather.condition else day.condition
+                    line.addView(R.id.line, drawDay(context, day, condition, isDay = !showsNow || weather.isDay))
+                }
                 views.addView(R.id.days, line)
             }
             return views
@@ -154,11 +160,13 @@ class WeatherWidget : AppWidgetProvider() {
         private fun drawDay(
             context: Context,
             day: Day,
+            condition: Condition,
+            isDay: Boolean,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_day)
             val weekday = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
             views.setTextViewText(R.id.weekday, weekday)
-            views.setIcon(context, day.condition, isDay = true)
+            views.setIcon(context, condition, isDay)
             views.setTextViewText(R.id.high_low, highLow(context, day))
             return views
         }
@@ -181,10 +189,9 @@ class WeatherWidget : AppWidgetProvider() {
         private fun placeLine(
             context: Context,
             forecast: Forecast,
-            staleAfter: Duration,
-            now: Instant,
+            isCurrent: Boolean,
         ): String {
-            if (Duration.between(forecast.fetchedAt, now) < staleAfter) return forecast.placeName
+            if (isCurrent) return forecast.placeName
             val time = DateFormat.getTimeFormat(context).format(Date.from(forecast.fetchedAt))
             return context.getString(R.string.place_at_time, forecast.placeName, time)
         }

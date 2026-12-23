@@ -8,12 +8,15 @@ import java.net.URL
 fun httpGet(url: String): String {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
+        // The Aviation Weather Center blocks apps that don't name themselves.
+        connection.setRequestProperty("User-Agent", "WeatherWidget/1.0")
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-            throw IOException("${connection.url.host} answered ${connection.responseCode}")
+        return when (val status = connection.responseCode) {
+            HttpURLConnection.HTTP_OK -> connection.inputStream.bufferedReader().use { it.readText() }
+            HttpURLConnection.HTTP_NO_CONTENT -> ""
+            else -> throw IOException("${connection.url.host} answered $status")
         }
-        return connection.inputStream.bufferedReader().use { it.readText() }
     } finally {
         connection.disconnect()
     }

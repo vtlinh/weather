@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -21,6 +22,10 @@ class PhoneLocation(
     private val context: Context,
     private val get: (String) -> String = ::httpGet,
 ) {
+    val isAllowedPrecisely: Boolean
+        get() = context.checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED
+
+    /** At least roughly, which is still good for a forecast. */
     val isAllowed: Boolean
         get() = context.checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED
 
