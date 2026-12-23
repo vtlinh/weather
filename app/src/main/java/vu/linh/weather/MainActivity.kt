@@ -13,8 +13,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -44,6 +42,10 @@ class MainActivity : Activity() {
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
+    private val refreshStatus by lazy { findViewById<TextView>(R.id.refresh_status) }
+
+    /** Those waiting for their turn, too. */
+    private var refreshesRunning = 0
 
     /** What the widget on this screen shows first. */
     private var start = Start()
@@ -51,6 +53,9 @@ class MainActivity : Activity() {
 
     /** What the home address dialog searches with. Tests replace it. */
     internal var addressSearch: (String) -> List<City> = { findAddresses(applicationContext, it) }
+
+    /** Gets new weather, and says whether it could. Tests replace it. */
+    internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,18 +76,18 @@ class MainActivity : Activity() {
             true
         }
 
-        askForNumber(R.id.days_shown, 1..MAX_DAYS, store::daysShown)
-        askForNumber(R.id.days_per_line, 1..MAX_DAYS_PER_LINE, store::daysPerLine)
-        askForNumber(R.id.hours_shown, 0..MAX_HOURS, store::hoursShown)
-        askForNumber(R.id.hours_per_line, 1..MAX_HOURS_PER_LINE, store::hoursPerLine)
-        askForNumber(R.id.hour_step, 1..MAX_HOUR_STEP, store::hourStep)
+        chooseNumber(R.id.days_shown, 1..MAX_DAYS, store::daysShown)
+        chooseNumber(R.id.days_per_line, 1..MAX_DAYS_PER_LINE, store::daysPerLine)
+        chooseNumber(R.id.hours_shown, 0..MAX_HOURS, store::hoursShown)
+        chooseNumber(R.id.hours_per_line, 1..MAX_HOURS_PER_LINE, store::hoursPerLine)
+        chooseNumber(R.id.hour_step, 1..MAX_HOUR_STEP, store::hourStep)
         val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
         choose(R.id.refresh_every, refreshLabels, WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery)) {
             store.refreshEvery = WeatherStore.REFRESH_CHOICES[it]
             RefreshJob.reschedule(this)
         }
 
-        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(whenDone = R.string.weather_refreshed) }
+        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true) }
 
         val unitLabels = resources.getStringArray(R.array.unit_choices).toList()
         choose(R.id.temperature_unit, unitLabels, store.temperatureUnit.ordinal) {
@@ -109,31 +114,16 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Lets the person type [setting], which takes on every number in [range] at once. */
-    private fun askForNumber(
+    /** Lets the person choose [setting] from the numbers in [range]. */
+    private fun chooseNumber(
         id: Int,
         range: IntRange,
         setting: KMutableProperty0<Int>,
-    ) {
-        val field = findViewById<EditText>(id)
-        field.setText(setting.get().toString())
-        field.doAfterChange { text ->
-            val typed = text.toIntOrNull() ?: return@doAfterChange
-            val number = typed.coerceIn(range)
-            if (typed > number) field.setText(number.toString())
-            if (number == setting.get()) return@doAfterChange
-            setting.set(number)
-            start = Start()
-            WeatherWidget.redrawAll(this)
-            showWeather()
-        }
-        // Shows what counts, when the person typed nothing or a number out of range.
-        field.setOnFocusChangeListener { _, isFocused -> if (!isFocused) field.setText(setting.get().toString()) }
-        field.setOnEditorActionListener { _, _, _ ->
-            hideKeyboard(field)
-            field.clearFocus()
-            true
-        }
+    ) = choose(id, range.map(Int::toString), range.indexOf(setting.get())) {
+        setting.set(range.first + it)
+        start = Start()
+        WeatherWidget.redrawAll(this)
+        showWeather()
     }
 
     /** Also refreshes, because the last forecast can lack what the person turned on. */
@@ -150,27 +140,6 @@ class MainActivity : Activity() {
             if (store.followsPhone || store.place != null) refresh()
         }
     }
-
-    private fun EditText.doAfterChange(onChange: (String) -> Unit) =
-        addTextChangedListener(
-            object : TextWatcher {
-                override fun beforeTextChanged(
-                    text: CharSequence,
-                    start: Int,
-                    count: Int,
-                    after: Int,
-                ) = Unit
-
-                override fun onTextChanged(
-                    text: CharSequence,
-                    start: Int,
-                    before: Int,
-                    count: Int,
-                ) = Unit
-
-                override fun afterTextChanged(text: Editable) = onChange(text.toString())
-            },
-        )
 
     private fun hideKeyboard(field: View) =
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
@@ -288,18 +257,30 @@ class MainActivity : Activity() {
         refresh()
     }
 
-    private fun refresh(whenDone: Int? = null) {
-        showStatus(R.string.getting_weather)
-        refreshes.runThenShow({ WeatherUpdater.refresh(applicationContext) }) { refreshed ->
-            showStatus(
+    /** Says how it went under the button when the person asked for it there, which can be far from the status line. */
+    private fun refresh(isAsked: Boolean = false) {
+        refreshStatus.text = null
+        // Whatever it said about the last one is over.
+        showStatus(if (isAsked) null else R.string.getting_weather)
+        refreshesRunning++
+        refreshes.runThenShow(getWeather) { refreshed ->
+            refreshesRunning--
+            val problem =
                 when {
-                    refreshed -> whenDone
+                    refreshed -> null
                     store.place == null -> R.string.location_not_found
                     else -> R.string.no_weather
-                },
-            )
+                }
+            if (isAsked) refreshStatus.setText(problem ?: R.string.weather_refreshed) else showStatus(problem)
             showWeather()
         }
+        showWeather()
+    }
+
+    private fun showRefreshing() {
+        val isRunning = refreshesRunning > 0
+        findViewById<View>(R.id.refreshing).visibility = if (isRunning) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.refresh_now).isEnabled = !isRunning && (store.followsPhone || store.place != null)
     }
 
     private fun showWeather() {
@@ -316,7 +297,9 @@ class MainActivity : Activity() {
                 showWeather()
             }
         }
-        findViewById<View>(R.id.refresh_now).isEnabled = store.followsPhone || store.place != null
+        showRefreshing()
+        findViewById<TextView>(R.id.use_my_location)
+            .setText(if (store.followsPhone) R.string.using_my_location else R.string.use_my_location)
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
     }

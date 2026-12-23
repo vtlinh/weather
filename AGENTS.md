@@ -18,8 +18,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the APK twice: on the `android-latest` release, and with `site/` at weather.linh.vu (GitHub Pages).
 - The app updates itself from that release (`Updater.kt`): it compares the release's `version.json` with
   its own `versionCode`. Keep the names of both files, because installed apps look for them.
-- The weather comes from Open-Meteo's free API, without a key. Its license asks for the credit and
-  link the app's screen shows.
+- The weather comes from Open-Meteo's free API, without a key. Its license asks for a credit and
+  link. The owner wants none in the app or on the website, so `README.md` holds them.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station
   (aviationweather.gov), when one within 30 km has a recent report.
 - In the United States the hours come from the National Weather Service's grid (api.weather.gov), and Open-Meteo
@@ -32,11 +32,13 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.
+- New weather comes from a repeating job that needs a network (`RefreshJob.kt`), so Android holds it back offline and
+  runs it as soon as there is a network when it is overdue. Another redraws the widget every hour without one.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
   which needs no key. Photon's server is only for occasional searches, and OpenStreetMap's license asks for the credit
-  the app's screen shows. Google's suggestions would need a key, which this public repository can't hold.
+  in `README.md`. Google's suggestions would need a key, which this public repository can't hold.
 - The example place everywhere is New York, NY.
 - `drawable-nodpi/widget_preview.png`, the picture in the widget list, the README and the site, is
   the `widget` test's screenshot. Copy it again from `app/build/screenshots/` when the look changes.

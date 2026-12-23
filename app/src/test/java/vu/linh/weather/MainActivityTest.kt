@@ -6,16 +6,18 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.os.Looper
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.LinkedBlockingQueue
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -46,7 +49,7 @@ class MainActivityTest {
     @Test
     fun `remembers the chosen days and refresh interval`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        activity.findViewById<EditText>(R.id.days_shown).setText("7")
+        activity.findViewById<Spinner>(R.id.days_shown).setSelection(6)
         activity.findViewById<Spinner>(R.id.refresh_every).setSelection(0)
         shadowOf(Looper.getMainLooper()).idle()
         val store = WeatherStore(activity)
@@ -59,25 +62,83 @@ class MainActivityTest {
     }
 
     @Test
-    fun `takes a typed number, and corrects one that is out of range`() {
+    fun `offers the numbers that each setting can have, and remembers the chosen one`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val store = WeatherStore(activity)
-        val hours = activity.findViewById<EditText>(R.id.hours_shown)
-        hours.requestFocus()
-        hours.setText("")
-        assertEquals(0, store.hoursShown)
-        hours.setText("12")
-        assertEquals(12, store.hoursShown)
-        hours.setText("99")
-        hours.clearFocus()
-        assertEquals(48, store.hoursShown)
-        assertEquals("48", hours.text.toString())
-        activity.findViewById<EditText>(R.id.days_per_line).setText("5")
-        assertEquals(5, store.daysPerLine)
-        activity.findViewById<EditText>(R.id.hours_per_line).setText("8")
-        assertEquals(8, store.hoursPerLine)
-        activity.findViewById<EditText>(R.id.hour_step).setText("3")
-        assertEquals(3, store.hourStep)
+
+        fun choose(
+            id: Int,
+            number: String,
+        ): List<String> {
+            val spinner = activity.findViewById<Spinner>(id)
+            val numbers = List(spinner.count) { spinner.getItemAtPosition(it).toString() }
+            spinner.setSelection(numbers.indexOf(number))
+            shadowOf(Looper.getMainLooper()).idle()
+            return listOf(numbers.first(), numbers.last())
+        }
+        assertEquals("4", activity.findViewById<Spinner>(R.id.days_per_line).selectedItem)
+        assertEquals(listOf("1", "14"), choose(R.id.days_shown, "9"))
+        assertEquals(listOf("1", "7"), choose(R.id.days_per_line, "5"))
+        assertEquals(listOf("0", "48"), choose(R.id.hours_shown, "12"))
+        assertEquals(listOf("1", "12"), choose(R.id.hours_per_line, "8"))
+        assertEquals(listOf("1", "24"), choose(R.id.hour_step, "3"))
+        val chosen = listOf(store.daysShown, store.daysPerLine, store.hoursShown, store.hoursPerLine, store.hourStep)
+        assertEquals(listOf(9, 5, 12, 8, 3), chosen)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `turns a circle on the refresh button until the weather is there`() {
+        WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
+        val screen = Robolectric.buildActivity(MainActivity::class.java).create()
+        val activity = screen.get()
+        val answers = LinkedBlockingQueue<Boolean>()
+        activity.getWeather = answers::take
+        // Opening the screen refreshes too.
+        screen.start().resume().visible()
+        val button = activity.findViewById<View>(R.id.refresh_now)
+        val circle = activity.findViewById<ProgressBar>(R.id.refreshing)
+        // Android draws the real one with an animation, which stays empty here.
+        circle.indeterminateDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setStroke(6, Color.CYAN)
+            }
+        for ((answer, message) in listOf(
+            true to "This is the latest weather.",
+            false to "Could not get the weather. Check your connection.",
+        )) {
+            assertTrue(circle.isShown)
+            assertFalse(button.isEnabled)
+            answers.add(true)
+            waitUntil { !circle.isShown }
+            assertTrue(button.isEnabled)
+
+            button.performClick()
+            assertTrue(circle.isShown)
+            shadowOf(Looper.getMainLooper()).idle()
+            val inButton = Rect().also(circle::getGlobalVisibleRect)
+            assertFalse(inButton.isEmpty)
+            assertTrue(Rect().also(button::getGlobalVisibleRect).contains(inButton))
+            button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height * 2), true)
+            circle.indeterminateDrawable.setBounds(0, 0, circle.width, circle.height)
+            activity.window.decorView.saveScreenshot("app-refreshing")
+            answers.add(answer)
+            waitUntil { !circle.isShown }
+            assertEquals(message, activity.findViewById<TextView>(R.id.refresh_status).text)
+            button.performClick()
+        }
+        answers.add(true)
+        waitUntil { !circle.isShown }
+
+        activity.findViewById<Switch>(R.id.feels_like).performClick()
+        answers.add(false)
+        waitUntil { !circle.isShown }
+        val status = activity.findViewById<TextView>(R.id.status)
+        assertEquals("Could not get the weather. Check your connection.", status.text)
+        button.performClick()
+        assertEquals("the old problem is gone", "", status.text)
+        answers.add(true)
     }
 
     @Test
@@ -86,7 +147,8 @@ class MainActivityTest {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         WeatherStore(activity).daysShown = 7
         WeatherStore(activity).saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
-        activity.findViewById<EditText>(R.id.hours_shown).setText("6")
+        activity.findViewById<Spinner>(R.id.hours_shown).setSelection(6)
+        shadowOf(Looper.getMainLooper()).idle()
 
         fun firstDay() =
             activity
