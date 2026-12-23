@@ -35,6 +35,14 @@
         <item>Every 12 hours</item>
         <item>Every 24 hours</item>
     </string-array>
+    <string name="refresh_now">Refresh now</string>
+    <string name="weather_refreshed">This is the latest weather.</string>
+    <string name="temperature_unit">Temperatures in</string>
+    <!-- In the order of TemperatureUnit. -->
+    <string-array name="unit_choices">
+        <item>°C</item>
+        <item>°F</item>
+    </string-array>
     <string name="set_home">Set home address</string>
     <string name="home_is">Home: %1$s</string>
     <string name="home_address">Home address</string>

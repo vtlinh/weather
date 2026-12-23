@@ -30,7 +30,7 @@ class WeatherUpdaterTest {
         store.pickCity(NEW_YORK)
         assertTrue(WeatherUpdater.refresh(context) { sample("forecast.json") })
         assertEquals("New York, NY", store.forecast?.placeName)
-        assertEquals(25, store.forecast?.weather?.temperature)
+        assertEquals(24.6, store.forecast?.weather?.temperature)
     }
 
     @Test

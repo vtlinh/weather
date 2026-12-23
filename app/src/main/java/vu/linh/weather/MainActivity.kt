@@ -80,6 +80,15 @@ class MainActivity : Activity() {
             RefreshJob.reschedule(this)
         }
 
+        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(whenDone = R.string.weather_refreshed) }
+
+        val unitLabels = resources.getStringArray(R.array.unit_choices).toList()
+        choose(R.id.temperature_unit, unitLabels, store.temperatureUnit.ordinal) {
+            store.temperatureUnit = TemperatureUnit.entries[it]
+            WeatherWidget.redrawAll(this)
+            showWeather()
+        }
+
         findViewById<View>(R.id.home).setOnClickListener { askForHome() }
         val showsHome = findViewById<Switch>(R.id.shows_home)
         showsHome.isChecked = store.showsHome
@@ -110,7 +119,7 @@ class MainActivity : Activity() {
     ) {
         val spinner = findViewById<Spinner>(id)
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, choices)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        adapter.setDropDownViewResource(R.layout.choice)
         spinner.adapter = adapter
         spinner.setSelection(selected)
         spinner.onItemSelectedListener =
@@ -214,12 +223,12 @@ class MainActivity : Activity() {
         refresh()
     }
 
-    private fun refresh() {
+    private fun refresh(whenDone: Int? = null) {
         showStatus(R.string.getting_weather)
         refreshes.runThenShow({ WeatherUpdater.refresh(applicationContext) }) { refreshed ->
             showStatus(
                 when {
-                    refreshed -> null
+                    refreshed -> whenDone
                     store.place == null -> R.string.location_not_found
                     else -> R.string.no_weather
                 },
@@ -235,6 +244,7 @@ class MainActivity : Activity() {
         val height = WeatherWidget.designHeight(this, width) * resources.displayMetrics.density
         preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
         preview.addView(WeatherWidget.draw(this, width).apply(this, preview))
+        findViewById<View>(R.id.refresh_now).isEnabled = store.followsPhone || store.place != null
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
     }

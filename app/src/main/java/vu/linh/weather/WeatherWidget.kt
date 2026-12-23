@@ -139,16 +139,20 @@ class WeatherWidget : AppWidgetProvider() {
             val isCurrent = Duration.between(forecast.fetchedAt, now) < staleAfter
             views.setTextViewText(R.id.place, placeLine(context, forecast, isCurrent))
 
+            val unit = store.temperatureUnit
             val weather = forecast.weatherAt(now)
             views.setIcon(context, R.id.icon, weather.condition, weather.isDay)
-            views.setTextViewText(R.id.temperature, context.getString(R.string.degrees, weather.temperature))
+            views.setTextViewText(
+                R.id.temperature,
+                context.getString(R.string.degrees, unit.degrees(weather.temperature)),
+            )
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
             val showsHome = home != null && Duration.between(home.fetchedAt, now) < staleAfter
             views.setVisible(R.id.home, showsHome)
             if (home != null && showsHome) {
                 val homeWeather = home.weatherAt(now)
-                val temperature = context.getString(R.string.home_temperature, homeWeather.temperature)
+                val temperature = context.getString(R.string.home_temperature, unit.degrees(homeWeather.temperature))
                 views.setTextViewText(R.id.home_temperature, temperature)
                 views.setIcon(context, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
             }
@@ -163,7 +167,7 @@ class WeatherWidget : AppWidgetProvider() {
                         // Today shows the weather there is, not the worst the day may bring.
                         val showsNow = isCurrent && day == days.first()
                         val condition = if (showsNow) weather.condition else day.condition
-                        drawDay(context, day, condition, isDay = !showsNow || weather.isDay)
+                        drawDay(context, day, unit, condition, isDay = !showsNow || weather.isDay)
                     }
                 line.fillLine(R.id.line, columns, lines.first().size)
                 views.addView(R.id.days, line)
@@ -171,7 +175,7 @@ class WeatherWidget : AppWidgetProvider() {
 
             for ((line, hoursOfLine) in HOURS_LINES.zip(hours)) {
                 views.removeAllViews(line)
-                views.fillLine(line, hoursOfLine.map { drawHour(context, it) }, hours.first().size)
+                views.fillLine(line, hoursOfLine.map { drawHour(context, it, unit) }, hours.first().size)
             }
             return views
         }
@@ -221,6 +225,7 @@ class WeatherWidget : AppWidgetProvider() {
         private fun drawDay(
             context: Context,
             day: Day,
+            unit: TemperatureUnit,
             condition: Condition,
             isDay: Boolean,
         ): RemoteViews {
@@ -228,19 +233,23 @@ class WeatherWidget : AppWidgetProvider() {
             val weekday = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
             views.setTextViewText(R.id.time, weekday)
             views.setIcon(context, R.id.icon, condition, isDay)
-            views.setTextViewText(R.id.temperatures, highLow(context, day))
+            views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
             return views
         }
 
         private fun drawHour(
             context: Context,
             hour: Hour,
+            unit: TemperatureUnit,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_column)
             val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h a"
             views.setTextViewText(R.id.time, DateTimeFormatter.ofPattern(pattern).format(hour.time))
             views.setIcon(context, R.id.icon, hour.condition, hour.isDay)
-            views.setTextViewText(R.id.temperatures, context.getString(R.string.degrees, hour.temperature))
+            views.setTextViewText(
+                R.id.temperatures,
+                context.getString(R.string.degrees, unit.degrees(hour.temperature)),
+            )
             return views
         }
 
@@ -248,10 +257,11 @@ class WeatherWidget : AppWidgetProvider() {
         private fun highLow(
             context: Context,
             day: Day,
+            unit: TemperatureUnit,
         ): CharSequence {
-            val text = SpannableStringBuilder(context.getString(R.string.degrees, day.high))
+            val text = SpannableStringBuilder(context.getString(R.string.degrees, unit.degrees(day.high)))
             val lowStart = text.length
-            text.append(context.getString(R.string.degrees, day.low))
+            text.append(context.getString(R.string.degrees, unit.degrees(day.low)))
             for (span in listOf(RelativeSizeSpan(0.8f), TypefaceSpan("sans-serif-light"))) {
                 text.setSpan(span, lowStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }

@@ -18,7 +18,7 @@ class OpenMeteoTest {
 
     @Test
     fun `reads the current weather`() {
-        assertEquals(25, weather.temperature)
+        assertEquals(24.6, weather.temperature, 0.0)
         assertEquals(Condition.CLOUDY, weather.condition)
         assertTrue(weather.isDay)
     }
@@ -27,9 +27,9 @@ class OpenMeteoTest {
     fun `shows three days starting with today`() {
         assertEquals(
             listOf(
-                Day(LocalDate.of(2026, 12, 23), Condition.LIGHT_RAIN, 32, 24),
-                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31, 25),
-                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27, 23),
+                Day(LocalDate.of(2026, 12, 23), Condition.LIGHT_RAIN, 31.6, 24.1),
+                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 24.8),
+                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 22.9),
             ),
             weather.daysFrom(SAMPLE_TIME, 3),
         )
@@ -42,7 +42,7 @@ class OpenMeteoTest {
         // A likely storm without a drop is only its clouds.
         val expected = listOf(Condition.PARTLY_CLOUDY, Condition.LIGHT_RAIN, Condition.CLOUDY, Condition.SNOW)
         assertEquals(expected, hours.map(Hour::condition))
-        assertEquals(23, hours.first().temperature)
+        assertEquals(23.0, hours.first().temperature, 0.0)
     }
 
     @Test

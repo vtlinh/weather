@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 data class Place(
     val name: String,
@@ -19,8 +20,9 @@ data class Place(
 data class Day(
     val date: LocalDate,
     val condition: Condition,
-    val high: Int,
-    val low: Int,
+    /** Like all temperatures here in °C; [TemperatureUnit] makes them ready to show. */
+    val high: Double,
+    val low: Double,
 )
 
 data class Hour(
@@ -28,11 +30,11 @@ data class Hour(
     val time: LocalDateTime,
     val condition: Condition,
     val isDay: Boolean,
-    val temperature: Int,
+    val temperature: Double,
 )
 
 data class Weather(
-    val temperature: Int,
+    val temperature: Double,
     val condition: Condition,
     val isDay: Boolean,
     val zone: ZoneId,
@@ -66,6 +68,15 @@ data class Weather(
         val current = now.atZone(zone).toLocalDateTime()
         return hours.filter { it.time > current }.take(count)
     }
+}
+
+enum class TemperatureUnit {
+    CELSIUS,
+    FAHRENHEIT,
+    ;
+
+    /** Whole degrees of this unit. */
+    fun degrees(celsius: Double): Int = (if (this == CELSIUS) celsius else celsius * 9 / 5 + 32).roundToInt()
 }
 
 enum class Condition(

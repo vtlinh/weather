@@ -34,6 +34,17 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `shows Fahrenheit when chosen, from the exact temperature`() {
+        store.temperatureUnit = TemperatureUnit.FAHRENHEIT
+        store.hoursShown = 6
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val texts = draw(400f, 182f, "widget-fahrenheit").shownTexts()
+        // 24.6 °C is 76 °F, while the 25 °C it rounds to is 77 °F.
+        assertEquals("76°", texts[1])
+        assertTrue(texts.toString(), "73°" in texts)
+    }
+
+    @Test
     fun `fits every size without clipping`() {
         // The widest texts: two-digit frost and a long name.
         store.saveForecast(
