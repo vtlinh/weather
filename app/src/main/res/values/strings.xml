@@ -29,8 +29,11 @@
         <item>Every 15 minutes</item>
         <item>Every 30 minutes</item>
         <item>Every hour</item>
-        <item>Every 3 hours</item>
-        <item>Every 6 hours</item>
+        <item>Every 2 hours</item>
+        <item>Every 4 hours</item>
+        <item>Every 8 hours</item>
+        <item>Every 12 hours</item>
+        <item>Every 24 hours</item>
     </string-array>
     <string name="set_home">Set home address</string>
     <string name="home_is">Home: %1$s</string>

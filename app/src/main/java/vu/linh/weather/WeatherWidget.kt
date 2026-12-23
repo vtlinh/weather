@@ -139,7 +139,7 @@ class WeatherWidget : AppWidgetProvider() {
             val isCurrent = Duration.between(forecast.fetchedAt, now) < staleAfter
             views.setTextViewText(R.id.place, placeLine(context, forecast, isCurrent))
 
-            val weather = forecast.weather
+            val weather = forecast.weatherAt(now)
             views.setIcon(context, R.id.icon, weather.condition, weather.isDay)
             views.setTextViewText(R.id.temperature, context.getString(R.string.degrees, weather.temperature))
 
@@ -147,9 +147,10 @@ class WeatherWidget : AppWidgetProvider() {
             val showsHome = home != null && Duration.between(home.fetchedAt, now) < staleAfter
             views.setVisible(R.id.home, showsHome)
             if (home != null && showsHome) {
-                val temperature = context.getString(R.string.home_temperature, home.weather.temperature)
+                val homeWeather = home.weatherAt(now)
+                val temperature = context.getString(R.string.home_temperature, homeWeather.temperature)
                 views.setTextViewText(R.id.home_temperature, temperature)
-                views.setIcon(context, R.id.home_icon, home.weather.condition, home.weather.isDay)
+                views.setIcon(context, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
             }
 
             views.removeAllViews(R.id.days)

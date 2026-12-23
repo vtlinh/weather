@@ -9,7 +9,15 @@ data class Forecast(
     val placeName: String,
     val fetchedAt: Instant,
     val weather: Weather,
-)
+) {
+    /** The weather at [now]: as fetched while that is recent, then what was forecast for this hour. */
+    fun weatherAt(now: Instant): Weather =
+        if (Duration.between(fetchedAt, now) < RECENT) weather else weather.forecastFor(now)
+
+    private companion object {
+        val RECENT: Duration = Duration.ofHours(2)
+    }
+}
 
 /** [json] is Open-Meteo's answer, which must have parsed. [observed] is what a weather station sees, if any. */
 data class FetchedForecast(
@@ -56,8 +64,12 @@ class WeatherStore(
         get() = preferences.getInt("days_shown", 3)
         set(value) = preferences.edit().putInt("days_shown", value).apply()
 
+    /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
     var refreshEvery: Duration
-        get() = Duration.ofMinutes(preferences.getLong("refresh_minutes", 60))
+        get() {
+            val saved = Duration.ofMinutes(preferences.getLong("refresh_minutes", 60))
+            return REFRESH_CHOICES.last { it <= saved }
+        }
         set(value) = preferences.edit().putLong("refresh_minutes", value.toMinutes()).apply()
 
     fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
@@ -128,4 +140,10 @@ class WeatherStore(
             .put("latitude", latitude)
             .put("longitude", longitude)
             .toString()
+
+    companion object {
+        /** In the order of R.array.refresh_choices. Android runs nothing more often than every 15 minutes. */
+        val REFRESH_CHOICES: List<Duration> =
+            listOf(15L, 30L, 60L, 120L, 240L, 480L, 720L, 1440L).map(Duration::ofMinutes)
+    }
 }

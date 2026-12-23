@@ -35,6 +35,10 @@ class MainActivityTest {
         activity.findViewById<Spinner>(R.id.refresh_every).setSelection(0)
         shadowOf(Looper.getMainLooper()).idle()
         val store = WeatherStore(activity)
+        assertEquals(
+            WeatherStore.REFRESH_CHOICES.size,
+            activity.resources.getStringArray(R.array.refresh_choices).size,
+        )
         assertEquals(7, store.daysShown)
         assertEquals(Duration.ofMinutes(15), store.refreshEvery)
     }
