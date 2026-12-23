@@ -185,6 +185,9 @@ class MainActivity : Activity() {
                 true
             } catch (_: IOException) {
                 false
+            } catch (_: SecurityException) {
+                // The person can take the permission back at any moment.
+                false
             }
         }
         updates.runThenShow(install) { started -> if (!started) updateStatus.setText(R.string.update_failed) }
