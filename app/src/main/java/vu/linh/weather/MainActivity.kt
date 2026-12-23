@@ -10,13 +10,16 @@ import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ListView
+import android.widget.Spinner
 import android.widget.TextView
 import org.json.JSONException
 import java.io.IOException
+import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -51,12 +54,56 @@ class MainActivity : Activity() {
             true
         }
 
+        val dayChoices = (1..MAX_DAYS).toList()
+        choose(R.id.days_shown, dayChoices.map(Int::toString), dayChoices.indexOf(store.daysShown)) {
+            store.daysShown = dayChoices[it]
+            WeatherWidget.redrawAll(this)
+            showWeather()
+        }
+        val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
+        choose(R.id.refresh_every, refreshLabels, REFRESH_MINUTES.indexOf(store.refreshEvery.toMinutes())) {
+            store.refreshEvery = Duration.ofMinutes(REFRESH_MINUTES[it])
+            RefreshJob.reschedule(this)
+        }
+
         val widgets = AppWidgetManager.getInstance(this)
         val addWidget = findViewById<View>(R.id.add_widget)
         addWidget.visibility = if (widgets.isRequestPinAppWidgetSupported) View.VISIBLE else View.GONE
         addWidget.setOnClickListener {
             widgets.requestPinAppWidget(ComponentName(this, WeatherWidget::class.java), null, null)
         }
+    }
+
+    /** Fills a list of [choices] and calls [onChange] with the position of a newly chosen one. */
+    private fun choose(
+        id: Int,
+        choices: List<String>,
+        selected: Int,
+        onChange: (Int) -> Unit,
+    ) {
+        val spinner = findViewById<Spinner>(id)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, choices)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        spinner.setSelection(selected)
+        spinner.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                // Android also reports the selection the screen opens with.
+                private var current = selected
+
+                override fun onItemSelected(
+                    parent: AdapterView<*>,
+                    view: View?,
+                    position: Int,
+                    itemId: Long,
+                ) {
+                    if (position == current) return
+                    current = position
+                    onChange(position)
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>) = Unit
+            }
     }
 
     override fun onResume() {
@@ -102,7 +149,8 @@ class MainActivity : Activity() {
     private fun showWeather() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
-        preview.addView(WeatherWidget.draw(this).apply(this, preview))
+        val width = (resources.configuration.screenWidthDp - 2 * SCREEN_PADDING).toFloat()
+        preview.addView(WeatherWidget.draw(this, width).apply(this, preview))
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
     }
@@ -135,6 +183,8 @@ class MainActivity : Activity() {
     }
 
     private fun showCities(found: List<City>) {
+        // The results need the room.
+        findViewById<View>(R.id.settings).visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
         cities.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, found.map(City::fullName))
         cities.setOnItemClickListener { _, _, position, _ ->
             store.pickCity(found[position].place)
@@ -159,6 +209,16 @@ class MainActivity : Activity() {
 
     private companion object {
         const val REQUEST_LOCATION = 1
+
+        /** Two fewer than Open-Meteo has, so that all still show after two days without a connection. */
+        const val MAX_DAYS = 14
+
+        /** In the order of R.array.refresh_choices. Android runs nothing more often than every 15 minutes. */
+        val REFRESH_MINUTES = listOf(15L, 30L, 60L, 180L, 360L)
+
+        /** In dp, as in activity_main.xml. */
+        const val SCREEN_PADDING = 16
+
         const val REQUEST_BACKGROUND_LOCATION = 2
     }
 }

@@ -6,10 +6,9 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** Keeps the widgets current: every hour, and once right away when a widget appears. */
+/** Keeps the widgets current: as often as the person wants, and once right away when a widget appears. */
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
@@ -23,7 +22,7 @@ class RefreshJob : JobService() {
 
     companion object {
         private const val NOW = 1
-        private const val HOURLY = 2
+        private const val REPEATING = 2
 
         fun start(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
@@ -34,15 +33,22 @@ class RefreshJob : JobService() {
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .build(),
             )
-            if (scheduler.getPendingJob(HOURLY) == null) {
+            val interval = WeatherStore(context).refreshEvery.toMillis()
+            if (scheduler.getPendingJob(REPEATING)?.intervalMillis != interval) {
                 // Needs no network: without one it still moves the widget on to the next day.
                 scheduler.schedule(
                     JobInfo
-                        .Builder(HOURLY, job)
-                        .setPeriodic(TimeUnit.HOURS.toMillis(1))
+                        .Builder(REPEATING, job)
+                        .setPeriodic(interval)
                         .build(),
                 )
             }
+        }
+
+        /** Takes on a new [WeatherStore.refreshEvery]. Without a widget nothing is running, and nothing starts. */
+        fun reschedule(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            if (scheduler.getPendingJob(REPEATING) != null) start(context)
         }
 
         fun stop(context: Context) = context.getSystemService(JobScheduler::class.java).cancelAll()

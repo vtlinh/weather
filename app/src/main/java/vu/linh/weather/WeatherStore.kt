@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.content.Context
 import org.json.JSONObject
+import java.time.Duration
 import java.time.Instant
 
 data class Forecast(
@@ -41,6 +42,15 @@ class WeatherStore(
 
     /** The old place's weather must not stand in for the new one's, however long that takes to arrive. */
     private fun forgetForecast() = preferences.edit().remove("forecast").apply()
+
+    /** How many days the widget shows, today included. */
+    var daysShown: Int
+        get() = preferences.getInt("days_shown", 3)
+        set(value) = preferences.edit().putInt("days_shown", value).apply()
+
+    var refreshEvery: Duration
+        get() = Duration.ofMinutes(preferences.getLong("refresh_minutes", 60))
+        set(value) = preferences.edit().putLong("refresh_minutes", value.toMinutes()).apply()
 
     fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
 

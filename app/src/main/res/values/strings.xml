@@ -16,6 +16,15 @@
     <string name="searching">Searching…</string>
     <string name="no_city_found">No city with that name.</string>
     <string name="search_failed">Could not search. Check your connection.</string>
+    <string name="days_shown">Days to show, from today</string>
+    <string name="refresh_every">Get new weather</string>
+    <string-array name="refresh_choices">
+        <item>Every 15 minutes</item>
+        <item>Every 30 minutes</item>
+        <item>Every hour</item>
+        <item>Every 3 hours</item>
+        <item>Every 6 hours</item>
+    </string-array>
     <string name="add_widget">Add the widget to the home screen</string>
     <string name="attribution">Weather data by https://open-meteo.com</string>
 

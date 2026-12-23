@@ -13,14 +13,14 @@ import kotlin.math.roundToInt
  * Open-Meteo's free API, which needs no key. Reading an answer can throw [JSONException].
  */
 object OpenMeteo {
-    /** Seven days, so the widget still has the right three after days without a connection. */
+    /** The most days there are, so the widget still has enough after days without a connection. */
     fun forecastUrl(place: Place): String =
         "https://api.open-meteo.com/v1/forecast" +
             // About a kilometre: all a forecast needs, and no more than that about where the person is.
             "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, place.latitude, place.longitude) +
             "&current=temperature_2m,weather_code,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-            "&timezone=auto&forecast_days=7"
+            "&timezone=auto&forecast_days=16"
 
     fun parseForecast(json: String): Weather =
         try {

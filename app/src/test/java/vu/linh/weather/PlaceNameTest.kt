@@ -24,8 +24,9 @@ class PlaceNameTest {
 
     @Test
     fun `names the state in the United States and the country elsewhere`() {
-        assertEquals("Austin, Texas", placeName("Austin", "Texas", "United States", "US"))
-        assertEquals("New York, New York", placeName("New York", "New York", "United States", "US"))
+        assertEquals("Austin, TX", placeName("Austin", "Texas", "United States", "US"))
+        assertEquals("New York, NY", placeName("New York", "New York", "United States", "US"))
+        assertEquals("New York, Nueva York", placeName("New York", "Nueva York", "Estados Unidos", "US"))
         assertEquals("London, Canada", placeName("London", "Ontario", "Canada", "CA"))
         assertEquals("Singapore", placeName("Singapore", null, "Singapore", "SG"))
         assertNull(placeName(null, "Texas", "United States", "US"))
@@ -35,28 +36,28 @@ class PlaceNameTest {
 
     @Test
     fun `finds the city in whichever of the phone's answers has it`() {
-        assertEquals("London, United Kingdom", placeName(listOf(address(null), address("London"))))
-        assertNull(placeName(listOf(address(null))))
+        assertEquals("New York, NY", placeName(listOf(address(null, "New Jersey"), address("New York", "New York"))))
+        assertNull(placeName(listOf(address(null, "New York"))))
         assertNull(placeName(emptyList()))
     }
 
     @Test
     fun `asks the web when the phone has no name`() {
-        phoneIsInLondon()
-        val answer = """{"city":"","locality":"London","countryName":"United Kingdom","countryCode":"GB","x":null}"""
+        phoneIsInNewYork()
+        val answer = """{"city":"","locality":"New York","principalSubdivision":"New York","countryCode":"US","x":null}"""
         assertTrue(
             WeatherUpdater.refresh(context) { url ->
                 if ("bigdatacloud" !in url) return@refresh forecastOnly(url)
-                assertTrue(url, "latitude=51.51&longitude=-0.13&localityLanguage=en" in url)
+                assertTrue(url, "latitude=40.71&longitude=-74.01&localityLanguage=en" in url)
                 answer
             },
         )
-        assertEquals("London, United Kingdom", store.forecast?.placeName)
+        assertEquals("New York, NY", store.forecast?.placeName)
     }
 
     @Test
     fun `keeps the last place rather than one without a name`() {
-        phoneIsInLondon()
+        phoneIsInNewYork()
         assertFalse(WeatherUpdater.refresh(context, ::forecastOnly))
         assertNull(store.place)
         assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}"""))
@@ -65,14 +66,14 @@ class PlaceNameTest {
     private fun forecastOnly(url: String): String =
         if ("open-meteo" in url) sample("forecast.json") else throw IOException("offline")
 
-    private fun phoneIsInLondon() {
+    private fun phoneIsInNewYork() {
         shadowOf(context).grantPermissions(ACCESS_COARSE_LOCATION)
         val manager = shadowOf(context.getSystemService(LocationManager::class.java))
         manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
         manager.simulateLocation(
             Location(LocationManager.NETWORK_PROVIDER).apply {
-                latitude = LONDON.latitude
-                longitude = LONDON.longitude
+                latitude = NEW_YORK.latitude
+                longitude = NEW_YORK.longitude
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
             },
@@ -80,10 +81,13 @@ class PlaceNameTest {
         store.followPhone()
     }
 
-    private fun address(city: String?) =
-        Address(Locale.UK).apply {
-            locality = city
-            countryName = "United Kingdom"
-            countryCode = "GB"
-        }
+    private fun address(
+        city: String?,
+        state: String,
+    ) = Address(Locale.US).apply {
+        locality = city
+        adminArea = state
+        countryName = "United States"
+        countryCode = "US"
+    }
 }
