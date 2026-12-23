@@ -30,32 +30,32 @@ class OpenMeteoTest {
     ) = weather.daysFrom(SAMPLE_TIME.plus(Duration.ofHours(hour - 9L)), count)
 
     @Test
-    fun `sums up only waking hours, and today only those left`() {
+    fun `sums up only waking hours, with their average chance of rain, and today only those left`() {
         assertEquals(
             listOf(
-                Day(LocalDate.of(2026, 12, 23), Condition.CLOUDY, 31.6, 24.1, 70),
+                Day(LocalDate.of(2026, 12, 23), Condition.CLOUDY, 31.6, 24.6, 24),
                 // Not the storm at 1 AM.
-                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 24.8, 15),
-                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 22.9, 70),
+                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 26.1, 9),
+                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 23.8, 63),
             ),
             daysAt(9),
         )
-        val evening = daysAt(20).first()
-        assertEquals(15, evening.chanceOfRain)
+        val evening = daysAt(19).first()
+        assertEquals("of 70 and 15", 43, evening.chanceOfRain)
         assertTrue("${evening.high}", evening.high < 29)
     }
 
     @Test
-    fun `starts with the night after 10 PM, until 6 AM`() {
-        for ((hour, date) in mapOf(22 to 23, 25 to 24)) {
+    fun `starts with the night after 9 PM, until 7 AM`() {
+        for ((hour, date, chance) in listOf(Triple(21, 23, 37), Triple(25, 24, 52))) {
             val (night, nextDay) = daysAt(hour)
             assertEquals(LocalDate.of(2026, 12, date), night.date)
             assertTrue(night.isNight)
-            assertEquals(85, night.chanceOfRain)
+            assertEquals(chance, night.chanceOfRain)
             assertEquals(LocalDate.of(2026, 12, 24), nextDay.date)
             assertEquals(Condition.PARTLY_CLOUDY, nextDay.condition)
         }
-        assertEquals(false, daysAt(21).first().isNight)
+        assertEquals(false, daysAt(20).first().isNight)
     }
 
     @Test

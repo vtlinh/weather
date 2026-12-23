@@ -70,13 +70,12 @@ class WeatherUpdaterTest {
     private fun jobs() = context.getSystemService(JobScheduler::class.java).allPendingJobs
 
     @Test
-    fun `fetches only with a network, and moves the widget on without one`() {
+    fun `fetches only with a network`() {
         RefreshJob.start(context)
         RefreshJob.start(context)
-        val everyHour = Duration.ofHours(1).toMillis()
-        assertEquals(listOf(everyHour, everyHour), jobs().filter { it.isPeriodic }.map { it.intervalMillis })
+        assertEquals(listOf(Duration.ofHours(1).toMillis()), jobs().filter { it.isPeriodic }.map { it.intervalMillis })
         // Once right away, and the repeating one.
-        assertEquals(2, jobs().count { it.requiredNetwork != null })
+        assertEquals(listOf(true, true), jobs().map { it.requiredNetwork != null })
         RefreshJob.stop(context)
         assertEquals(emptyList<JobInfo>(), jobs())
     }

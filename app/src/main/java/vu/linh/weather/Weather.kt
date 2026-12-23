@@ -114,7 +114,7 @@ data class Weather(
             sumUp(dayStart, day.date.atTime(BEDTIME, 0)) ?: day
         }
 
-    /** What most of the hours from [start] until [end] are like. Null when the forecast doesn't have them all. */
+    /** What most of the hours from [start] until [end] are like, with their average chance of rain. Null when the forecast doesn't have them all. */
     private fun sumUp(
         start: LocalDateTime,
         end: LocalDateTime,
@@ -128,7 +128,12 @@ data class Weather(
             condition = hoursOf.entries.maxWith(compareBy({ it.value }, { it.key })).key,
             high = within.maxOf(Hour::temperature),
             low = within.minOf(Hour::temperature),
-            chanceOfRain = within.mapNotNull(Hour::chanceOfRain).maxOrNull(),
+            chanceOfRain =
+                within
+                    .mapNotNull(Hour::chanceOfRain)
+                    .takeIf { it.isNotEmpty() }
+                    ?.average()
+                    ?.roundToInt(),
         )
     }
 
@@ -144,8 +149,8 @@ data class Weather(
 
     private companion object {
         /** Hours of the day that the person gets up and goes to bed. */
-        const val MORNING = 6
-        const val BEDTIME = 22
+        const val MORNING = 7
+        const val BEDTIME = 21
     }
 }
 

@@ -14,6 +14,9 @@ data class Forecast(
     fun weatherAt(now: Instant): Weather =
         if (Duration.between(fetchedAt, now) < RECENT) weather else weather.forecastFor(now)
 
+    /** Whether it still says anything about [now]. It reaches about two weeks ahead. */
+    fun covers(now: Instant): Boolean = weather.daysFrom(now, 1).isNotEmpty()
+
     private companion object {
         val RECENT: Duration = Duration.ofHours(2)
     }
@@ -171,14 +174,30 @@ class WeatherStore(
     private fun write(
         prefix: String,
         forecast: FetchedForecast,
-    ) = preferences
-        .edit()
-        .putString(prefix + "forecast", forecast.json)
-        .putString(prefix + "observed", forecast.observed?.name)
-        .putString(prefix + "us_hours", forecast.usHours)
-        .putString(prefix + "forecast_place", forecast.placeName)
-        .putLong(prefix + "forecast_time", forecast.fetchedAt.toEpochMilli())
-        .apply()
+    ) {
+        val editor = preferences.edit()
+        if (forecast.usHours != null || !hasRecentUsHours(prefix, forecast)) {
+            editor
+                .putString(prefix + "us_hours", forecast.usHours)
+                .putLong(prefix + "us_hours_time", forecast.fetchedAt.toEpochMilli())
+        }
+        editor
+            .putString(prefix + "forecast", forecast.json)
+            .putString(prefix + "observed", forecast.observed?.name)
+            .putString(prefix + "forecast_place", forecast.placeName)
+            .putLong(prefix + "forecast_time", forecast.fetchedAt.toEpochMilli())
+            .apply()
+    }
+
+    /** Whether the saved hours of [WeatherGov] can stand in for those that [forecast] had to do without. */
+    private fun hasRecentUsHours(
+        prefix: String,
+        forecast: FetchedForecast,
+    ): Boolean {
+        val savedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "us_hours_time", 0))
+        return preferences.getString(prefix + "forecast_place", null) == forecast.placeName &&
+            Duration.between(savedAt, forecast.fetchedAt) < US_HOURS_LAST
+    }
 
     private fun readPlace(key: String): Place? {
         val json = JSONObject(preferences.getString(key, null) ?: return null)
@@ -193,6 +212,9 @@ class WeatherStore(
             .toString()
 
     companion object {
+        /** After that, Open-Meteo's new hours are the better ones. */
+        private val US_HOURS_LAST = Duration.ofHours(6)
+
         /** In the order of R.array.refresh_choices. Android runs nothing more often than every 15 minutes. */
         val REFRESH_CHOICES: List<Duration> =
             listOf(15L, 30L, 60L, 120L, 240L, 480L, 720L, 1440L).map(Duration::ofMinutes)

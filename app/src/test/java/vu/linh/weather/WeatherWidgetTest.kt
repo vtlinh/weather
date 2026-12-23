@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.os.Looper
@@ -34,7 +35,7 @@ class WeatherWidgetTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         assertEquals(
             listOf("New York, NY", "25°") +
-                listOf("Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"),
+                listOf("Wed", "32°25°", "Thu", "31°26°", "Fri", "27°24°"),
             draw(400f, 118f, "widget").shownTexts(),
         )
     }
@@ -184,7 +185,7 @@ class WeatherWidgetTest {
     fun `shows every day without knowing its size`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val texts = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, FrameLayout(context)).shownTexts()
-        assertEquals(listOf("New York, NY", "25°", "Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"), texts)
+        assertEquals(listOf("New York, NY", "25°", "Wed", "32°25°", "Thu", "31°26°", "Fri", "27°24°"), texts)
     }
 
     @Test
@@ -233,7 +234,7 @@ class WeatherWidgetTest {
         val widget = draw(384f, 200f, "widget-everything")
         widget.assertNothingClipped("everything")
         assertEquals("28°", widget.textsIn(R.id.temperature).single())
-        assertEquals("34°26°", widget.textsIn(R.id.temperatures).first())
+        assertEquals("34°27°", widget.textsIn(R.id.temperatures).first())
         assertEquals(4 + 6, widget.textsIn(R.id.chance).count { it.endsWith("%") })
         draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
         draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
@@ -406,12 +407,61 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `goes on with the saved forecast while no new one comes, until that ends`() {
+        store.hoursShown = 3
+        store.home = Place("Boston, MA", 42.36, -71.06)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveHomeForecast(FetchedForecast("Boston, MA", sample("forecast.json"), SAMPLE_TIME))
+
+        fun after(
+            hours: Long,
+            screenshot: String,
+        ) = draw(400f, 200f, screenshot, SAMPLE_TIME.plus(Duration.ofHours(hours)))
+
+        fun View.times() = findViewById<ViewGroup>(R.id.hours).shownTexts().filter { "AM" in it || "PM" in it }
+        assertEquals(listOf("10 AM", "11 AM", "12 PM"), after(0, "widget-saved-0h").times())
+        assertEquals(listOf("1 PM", "2 PM", "3 PM"), after(3, "widget-saved-3h").times())
+        val nextDay = after(26, "widget-saved-26h")
+        assertEquals(listOf("12 PM", "1 PM", "2 PM"), nextDay.times())
+        val texts = nextDay.shownTexts()
+        assertTrue("$texts", texts.first().startsWith("New York, NY · Wed "))
+        assertTrue("$texts", texts.any { it.startsWith("Home ") })
+        assertTrue("Thu" in texts && "Wed" !in texts)
+        val weekLater = after(24 * 7, "widget-saved-week").shownTexts().first()
+        assertEquals("New York, NY · Dec 23", weekLater)
+        assertEquals(listOf("No weather yet. Tap to check."), after(24 * 40, "widget-saved-too-long").shownTexts())
+    }
+
+    @Test
+    fun `moves on at every full hour, for as long as there is a widget`() {
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        WeatherWidget.redrawAll(context)
+        assertEquals("no widget", 0, alarms.scheduledAlarms.size)
+        shadowOf(AppWidgetManager.getInstance(context)).createWidget(WeatherWidget::class.java, R.layout.widget)
+        WeatherWidget.redrawAll(context)
+        val alarm = alarms.scheduledAlarms.single()
+        assertEquals(0, alarm.triggerAtMs % Duration.ofHours(1).toMillis())
+        assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 0..Duration.ofHours(1).toMillis())
+        // The alarm goes off, which sets the next one.
+        shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.clear()
+        alarm.operation!!.send()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        WeatherWidget().onDisabled(context)
+        assertEquals(0, alarms.scheduledAlarms.size)
+    }
+
+    @Test
     fun `shows the forecast for this hour when new weather comes seldom`() {
         store.refreshEvery = Duration.ofHours(24)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
         val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
         assertEquals(listOf("New York, NY", "31°"), widget.shownTexts().take(2))
-        assertEquals(listOf("Clear", "Cloudy"), widget.icons().take(2))
+        // Two of the hours left are cloudy and two have light rain, which is the worse.
+        assertEquals(listOf("Clear", "Light rain"), widget.icons().take(2))
         val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(8)))
         assertEquals(listOf("Light rain", "Light rain"), rainy.icons().take(2))
     }

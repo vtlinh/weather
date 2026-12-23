@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -10,6 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.IOException
+import java.time.Duration
 import java.time.LocalDateTime
 
 @RunWith(RobolectricTestRunner::class)
@@ -54,6 +56,29 @@ class WeatherGovTest {
         assertEquals(Condition.RAIN, hours(10).last().condition)
         store.showsFeelsLike = true
         assertEquals("two degrees warmer, as Open-Meteo says", 26.4, hours(1).single().temperature, 0.05)
+    }
+
+    @Test
+    fun `keeps the last hours for a while when new ones don't come`() {
+        fun save(
+            hoursLater: Long,
+            usHours: String?,
+        ) = store.saveForecast(
+            FetchedForecast(
+                NEW_YORK.name,
+                sample("forecast.json"),
+                SAMPLE_TIME.plus(Duration.ofHours(hoursLater)),
+                usHours = usHours,
+            ),
+        )
+        save(0, sample("us_hours.json"))
+        val known = hours(3)
+        save(3, null)
+        assertEquals(known, hours(3))
+        save(5, null)
+        assertEquals(known, hours(3))
+        save(6, null)
+        assertNotEquals(known, hours(3))
     }
 
     @Test

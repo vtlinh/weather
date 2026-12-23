@@ -355,6 +355,7 @@ class MainActivity : Activity() {
                 when {
                     refreshed -> null
                     store.place == null -> R.string.location_not_found
+                    store.forecast != null -> R.string.showing_saved_weather
                     else -> R.string.no_weather
                 }
             if (isAsked) refreshStatus.setText(problem ?: R.string.weather_refreshed) else showStatus(problem)
