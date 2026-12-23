@@ -1,5 +1,7 @@
 package vu.linh.weather
 
+import android.appwidget.AppWidgetManager
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -7,14 +9,17 @@ import android.widget.ImageView
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 // The oldest Android too: a widget may only call the view methods that version allows.
@@ -72,28 +77,76 @@ class WeatherWidgetTest {
         assertEquals("Light rain", draw(400f, 118f, "widget-observed-old", later).icons()[1])
     }
 
-    private fun View.icons() = descendants().filterIsInstance<ImageView>().mapNotNull { it.contentDescription }
+    private fun View.icons() =
+        descendants().filterIsInstance<ImageView>().filter { it.isShownIn(this) }.mapNotNull { it.contentDescription }
+
+    /** The arrows shown, and what the widget shows first after a tap on one. */
+    private fun arrowsOf(
+        width: Float,
+        start: Start = Start(),
+    ): Map<Int, Start> {
+        val arrows = mutableMapOf<Int, Start>()
+        WeatherWidget.draw(context, width, SAMPLE_TIME, start) { arrow, next -> arrows[arrow] = next }
+        return arrows
+    }
+
+    private fun View.columnsIn(line: Int) = findViewById<ViewGroup>(line).childCount
 
     @Test
-    fun `wraps the days that don't fit on a line`() {
+    fun `keeps the days on one line, with arrows when they don't all fit`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        // Days shown, the widget's size, and the days on each line.
+        // Days wanted, the widget's size, and the days shown at once.
         val cases =
             listOf(
-                Triple(1, 384 to 100, listOf(1)),
-                Triple(5, 384 to 100, listOf(5)),
-                Triple(7, 384 to 100, listOf(4, 3)),
-                Triple(14, 384 to 200, listOf(5, 5, 4)),
-                Triple(4, 220 to 100, listOf(2, 2)),
+                Triple(1, 384 to 100, 1),
+                Triple(4, 384 to 100, 4),
+                Triple(7, 384 to 100, 3),
+                Triple(14, 600 to 200, 6),
+                Triple(4, 220 to 100, 3),
             )
-        for ((days, size, lines) in cases) {
+        for ((days, size, shown) in cases) {
             store.daysShown = days
             val (width, height) = size
             val widget = draw(width.toFloat(), height.toFloat(), "widget-$days-days")
-            val shown = widget.findViewById<ViewGroup>(R.id.days)
-            assertEquals(lines, (0 until shown.childCount).map { (shown.getChildAt(it) as ViewGroup).childCount })
+            assertEquals("$days days", shown, widget.columnsIn(R.id.days))
+            assertEquals("$days days", shown < days, R.id.later_days in arrowsOf(width.toFloat()))
             widget.assertNothingClipped("$days days")
         }
+    }
+
+    @Test
+    fun `the arrows loop through every day, and leave the hours where they are`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.daysShown = 7
+        store.hoursShown = 24
+        // Three at a time, and the last three to fill the line.
+        for ((arrow, order) in mapOf(R.id.later_days to listOf(3, 4, 0), R.id.earlier_days to listOf(4, 1, 0))) {
+            var start = Start(hour = 6)
+            for (day in order) {
+                start = arrowsOf(384f, start).getValue(arrow)
+                assertEquals(Start(day, 6), start)
+            }
+        }
+        val turned = draw(384f, 182f, "widget-turned", start = Start(day = 3, hour = 6))
+        assertEquals("Sat", turned.findViewById<ViewGroup>(R.id.days).shownTexts().first())
+        turned.assertNothingClipped("turned")
+    }
+
+    @Test
+    fun `an arrow on the home screen turns the widget`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        store.daysShown = 7
+        val manager = shadowOf(AppWidgetManager.getInstance(context))
+        val id = manager.createWidget(WeatherWidget::class.java, R.layout.widget)
+        WeatherWidget.redrawAll(context)
+
+        fun view() = manager.getViewFor(id)
+
+        fun firstDay() = view().findViewById<ViewGroup>(R.id.days).shownTexts().firstOrNull()
+        val today = firstDay()
+        view().findViewById<View>(R.id.later_days).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotEquals(today, firstDay())
     }
 
     @Test
@@ -104,21 +157,51 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `adds lines of hours`() {
+    fun `adds a line of hours, a chosen step apart`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        for ((hours, size, lines) in listOf(
-            Triple(6, 384 to 180, listOf(6)),
-            Triple(12, 384 to 246, listOf(6, 6)),
-            Triple(24, 384 to 310, listOf(8, 8, 8)),
-            Triple(24, 220 to 374, listOf(6, 6, 6, 6)),
+        for ((hours, width, shown) in listOf(
+            Triple(3, 384, 3),
+            Triple(6, 384, 6),
+            Triple(24, 384, 6),
+            Triple(24, 220, 6),
         )) {
             store.hoursShown = hours
-            val (width, height) = size
-            val widget = draw(width.toFloat(), height.toFloat(), "widget-$hours-hours-$width")
-            val shown = listOf(R.id.hours_1, R.id.hours_2, R.id.hours_3, R.id.hours_4)
-            assertEquals(lines, shown.map { widget.findViewById<ViewGroup>(it).childCount }.filter { it > 0 })
+            val widget = draw(width.toFloat(), 180f, "widget-$hours-hours-$width")
+            assertEquals("$hours hours at $width", shown, widget.columnsIn(R.id.hours))
             widget.assertNothingClipped("$hours hours at $width")
         }
+        store.hoursShown = 4
+        store.hourStep = 3
+        val line = draw(384f, 180f, "widget-every-3-hours").findViewById<ViewGroup>(R.id.hours)
+        assertEquals(
+            listOf("12 PM", "3 PM", "6 PM", "9 PM"),
+            line.shownTexts().filterIndexed { index, _ ->
+                index % 2 ==
+                    0
+            },
+        )
+    }
+
+    @Test
+    fun `lines up at both sides`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 6
+        val widget = draw(384f, 182f, "widget-sides")
+        val side = 18 * context.resources.displayMetrics.density
+        val texts = widget.shownTextViews()
+
+        fun View.leftInWidget(): Float = if (this === widget) 0f else left + (parent as View).leftInWidget()
+        val lefts = texts.map { it.leftInWidget() + it.totalPaddingLeft + it.layout.getLineLeft(0) }
+        val rights = texts.map { it.leftInWidget() + it.totalPaddingLeft + it.layout.getLineRight(0) }
+        assertEquals("the place, the first hour and its temperature", 3, lefts.count { abs(it - side) < 2 })
+        assertEquals(
+            "the last day and hour, and their temperatures",
+            4,
+            rights.count {
+                abs(it - (widget.width - side)) <
+                    2
+            },
+        )
     }
 
     @Test
@@ -194,9 +277,10 @@ class WeatherWidgetTest {
         height: Float,
         screenshot: String,
         now: Instant = SAMPLE_TIME,
+        start: Start = Start(),
     ): View {
         val parent = FrameLayout(context)
-        val widget = WeatherWidget.draw(context, width, now).apply(context, parent)
+        val widget = WeatherWidget.draw(context, width, now, start).apply(context, parent)
         parent.addView(widget)
         val density = context.resources.displayMetrics.density
         parent.measure(exactly(width * density), exactly(height * density))

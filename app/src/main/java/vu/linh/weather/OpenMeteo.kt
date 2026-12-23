@@ -21,8 +21,8 @@ object OpenMeteo {
             "?latitude=%.3f&longitude=%.3f".format(Locale.ROOT, place.latitude, place.longitude) +
             "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-            // Three days of hours, so there are enough after a day or two without a connection.
-            "&hourly=temperature_2m,weather_code,is_day,precipitation,cloud_cover&forecast_hours=72" +
+            // The hours of all those days, for a widget that shows only every few hours.
+            "&hourly=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
             "&timezone=auto&forecast_days=16"
 
     fun parseForecast(json: String): Weather =

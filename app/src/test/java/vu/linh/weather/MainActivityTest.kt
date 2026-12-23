@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.graphics.Rect
@@ -9,11 +10,15 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Looper
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
+import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.time.Duration
 import java.time.Instant
 
@@ -38,7 +44,7 @@ class MainActivityTest {
     @Test
     fun `remembers the chosen days and refresh interval`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        activity.findViewById<Spinner>(R.id.days_shown).setSelection(6)
+        activity.findViewById<EditText>(R.id.days_shown).setText("7")
         activity.findViewById<Spinner>(R.id.refresh_every).setSelection(0)
         shadowOf(Looper.getMainLooper()).idle()
         val store = WeatherStore(activity)
@@ -48,6 +54,66 @@ class MainActivityTest {
         )
         assertEquals(7, store.daysShown)
         assertEquals(Duration.ofMinutes(15), store.refreshEvery)
+    }
+
+    @Test
+    fun `takes a typed number, and corrects one that is out of range`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val store = WeatherStore(activity)
+        val hours = activity.findViewById<EditText>(R.id.hours_shown)
+        hours.requestFocus()
+        hours.setText("")
+        assertEquals(0, store.hoursShown)
+        hours.setText("12")
+        assertEquals(12, store.hoursShown)
+        hours.setText("99")
+        hours.clearFocus()
+        assertEquals(48, store.hoursShown)
+        assertEquals("48", hours.text.toString())
+        activity.findViewById<EditText>(R.id.hour_step).setText("3")
+        assertEquals(3, store.hourStep)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `the arrows turn the widget on the screen too, and Google Maps opens with the address`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        WeatherStore(activity).daysShown = 7
+        WeatherStore(activity).saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        activity.findViewById<EditText>(R.id.hours_shown).setText("6")
+
+        fun firstDay() =
+            activity
+                .findViewById<ViewGroup>(R.id.days)
+                .descendants()
+                .filterIsInstance<TextView>()
+                .first()
+                .text
+        val today = firstDay()
+        activity.findViewById<View>(R.id.later_days).performClick()
+        assertNotEquals(today, firstDay())
+
+        activity.findViewById<View>(R.id.home_button).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.window!!.decorView.saveScreenshot("home-dialog")
+        dialog.findViewById<EditText>(R.id.address).setText("20 W 34th St")
+        dialog.findViewById<View>(R.id.open_maps).performClick()
+        assertEquals(
+            "https://www.google.com/maps/search/?api=1&query=20%20W%2034th%20St",
+            shadowOf(activity).nextStartedActivity.dataString,
+        )
+    }
+
+    @Test
+    fun `removes the home address`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        WeatherStore(activity).home = NEW_YORK
+        activity.findViewById<View>(R.id.home_button).performClick()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(WeatherStore(activity).home)
+        assertEquals("Set home address", activity.findViewById<TextView>(R.id.home_button).text)
     }
 
     @Test
@@ -67,7 +133,7 @@ class MainActivityTest {
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the items of a list have room at their sides`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val spinner = activity.findViewById<Spinner>(R.id.days_shown)
+        val spinner = activity.findViewById<Spinner>(R.id.refresh_every)
         val item = spinner.adapter.getDropDownView(3, null, spinner)
         assertEquals(24 * activity.resources.displayMetrics.density, item.paddingLeft.toFloat())
         assertEquals(item.paddingLeft, item.paddingRight)

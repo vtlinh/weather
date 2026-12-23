@@ -60,13 +60,14 @@ data class Weather(
         return forecast.filter { it.date >= today }.take(count)
     }
 
-    /** Up to [count] hours, from the next full one on. */
+    /** Up to [count] full hours, each [step] after the one before it, and the first [step] from the hour of [now]. */
     fun hoursFrom(
         now: Instant,
         count: Int,
+        step: Int = 1,
     ): List<Hour> {
         val current = now.atZone(zone).toLocalDateTime()
-        return hours.filter { it.time > current }.take(count)
+        return hours.filter { it.time > current }.filterIndexed { index, _ -> (index + 1) % step == 0 }.take(count)
     }
 }
 

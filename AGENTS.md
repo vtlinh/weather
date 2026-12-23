@@ -7,8 +7,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - Native Kotlin and Android's own views. A widget is drawn by the launcher from `RemoteViews`, so
   only the view classes and attributes those support work in it.
 - The brand (name, purpose, colors) is in `app/src/main/res/values/brand.xml`, its dark colors in
-  `values-night/brand.xml`, and the logo in `drawable/logo.xml`. Everything in the app that
-  shows the brand reads it from there; `site/index.html` repeats the name and purpose. The application id `vu.linh.weather` never changes: Android would treat a
+  `values-night/brand.xml`, and the logo in `drawable/logo*.xml`, which `site/icon.svg` repeats. Everything in the app that
+  shows the brand reads it from there; `site/index.html` repeats the name and purpose, and `site/icons/` the weather icons. The application id `vu.linh.weather` never changes: Android would treat a
   new one as a different app.
 - `signing.p12` signs every build and is never replaced, because Android refuses an update signed
   with another key.
@@ -27,7 +27,10 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The reported width only
-  decides how many days share a line.
+  decides how many days and hours a line shows.
+- A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
+  which redraws it with other days or hours. Any other redraw starts again from today.
+- Home can be shared from Google Maps, which needs no key: the app follows the shared link to its position.
 - The example place everywhere is New York, NY.
 - `drawable-nodpi/widget_preview.png`, the picture in the widget list, the README and the site, is
   the `widget` test's screenshot. Copy it again from `app/build/screenshots/` when the look changes.
