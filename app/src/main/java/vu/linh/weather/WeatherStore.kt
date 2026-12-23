@@ -64,9 +64,23 @@ class WeatherStore(
         get() = preferences.getInt("days_shown", 3)
         set(value) = preferences.edit().putInt("days_shown", value).apply()
 
+    /** How many of them stand on the line at once. Arrows lead to the others. */
+    var daysPerLine: Int
+        get() = preferences.getInt("days_per_line", 4)
+        set(value) = preferences.edit().putInt("days_per_line", value).apply()
+
     var temperatureUnit: TemperatureUnit
         get() = TemperatureUnit.valueOf(preferences.getString("temperature_unit", null) ?: "CELSIUS")
         set(value) = preferences.edit().putString("temperature_unit", value.name).apply()
+
+    /** Whether temperatures are what they feel like. */
+    var showsFeelsLike: Boolean
+        get() = preferences.getBoolean("shows_feels_like", false)
+        set(value) = preferences.edit().putBoolean("shows_feels_like", value).apply()
+
+    var showsChanceOfRain: Boolean
+        get() = preferences.getBoolean("shows_chance_of_rain", false)
+        set(value) = preferences.edit().putBoolean("shows_chance_of_rain", value).apply()
 
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
     var refreshEvery: Duration
@@ -102,6 +116,11 @@ class WeatherStore(
         get() = preferences.getInt("hours_shown", 0)
         set(value) = preferences.edit().putInt("hours_shown", value).apply()
 
+    /** As [daysPerLine]. */
+    var hoursPerLine: Int
+        get() = preferences.getInt("hours_per_line", 6)
+        set(value) = preferences.edit().putInt("hours_per_line", value).apply()
+
     /** How many hours lie between two that the widget shows. */
     var hourStep: Int
         get() = preferences.getInt("hour_step", 1)
@@ -123,7 +142,7 @@ class WeatherStore(
         return Forecast(
             placeName = preferences.getString(prefix + "forecast_place", null).orEmpty(),
             fetchedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0)),
-            weather = OpenMeteo.parseForecast(json).seenAs(observed),
+            weather = OpenMeteo.parseForecast(json, showsFeelsLike).seenAs(observed),
         )
     }
 

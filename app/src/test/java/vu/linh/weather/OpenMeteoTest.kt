@@ -27,9 +27,9 @@ class OpenMeteoTest {
     fun `shows three days starting with today`() {
         assertEquals(
             listOf(
-                Day(LocalDate.of(2026, 12, 23), Condition.LIGHT_RAIN, 31.6, 24.1),
-                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 24.8),
-                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 22.9),
+                Day(LocalDate.of(2026, 12, 23), Condition.LIGHT_RAIN, 31.6, 24.1, 90),
+                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 24.8, 10),
+                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 22.9, 90),
             ),
             weather.daysFrom(SAMPLE_TIME, 3),
         )

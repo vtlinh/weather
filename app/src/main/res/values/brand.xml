@@ -6,6 +6,8 @@
 
     <color name="widget_background">#000000</color>
     <color name="widget_text">#FFFFFF</color>
+    <color name="widget_day">#B4BEC9</color>
+    <color name="widget_chance">#7DB8F5</color>
     <color name="screen">#FAFAFA</color>
     <color name="text_primary">#212121</color>
     <color name="text_secondary">#616161</color>

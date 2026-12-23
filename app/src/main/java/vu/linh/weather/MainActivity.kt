@@ -7,7 +7,6 @@ import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -21,6 +20,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Spinner
@@ -49,6 +49,9 @@ class MainActivity : Activity() {
     private var start = Start()
     private val search by lazy { findViewById<EditText>(R.id.search) }
 
+    /** What the home address dialog searches with. Tests replace it. */
+    internal var addressSearch: (String) -> List<City> = { findAddresses(applicationContext, it) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -69,7 +72,9 @@ class MainActivity : Activity() {
         }
 
         askForNumber(R.id.days_shown, 1..MAX_DAYS, store::daysShown)
+        askForNumber(R.id.days_per_line, 1..MAX_DAYS_PER_LINE, store::daysPerLine)
         askForNumber(R.id.hours_shown, 0..MAX_HOURS, store::hoursShown)
+        askForNumber(R.id.hours_per_line, 1..MAX_HOURS_PER_LINE, store::hoursPerLine)
         askForNumber(R.id.hour_step, 1..MAX_HOUR_STEP, store::hourStep)
         val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
         choose(R.id.refresh_every, refreshLabels, WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery)) {
@@ -87,12 +92,9 @@ class MainActivity : Activity() {
         }
 
         findViewById<View>(R.id.home_button).setOnClickListener { askForHome() }
-        val showsHome = findViewById<Switch>(R.id.shows_home)
-        showsHome.isChecked = store.showsHome
-        showsHome.setOnCheckedChangeListener { _, isChecked ->
-            store.showsHome = isChecked
-            refresh()
-        }
+        turnOnOrOff(R.id.feels_like, store::showsFeelsLike)
+        turnOnOrOff(R.id.chance_of_rain, store::showsChanceOfRain)
+        turnOnOrOff(R.id.shows_home, store::showsHome)
         showHome()
 
         findViewById<View>(R.id.update).setOnClickListener {
@@ -105,19 +107,6 @@ class MainActivity : Activity() {
         addWidget.setOnClickListener {
             widgets.requestPinAppWidget(ComponentName(this, WeatherWidget::class.java), null, null)
         }
-        if (savedInstanceState == null) offerSharedPlace(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        offerSharedPlace(intent)
-    }
-
-    /** Offers to make home the place that the person shared with the app. */
-    private fun offerSharedPlace(intent: Intent) {
-        if (intent.action != Intent.ACTION_SEND) return
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-        search({ GoogleMaps.findShared(applicationContext, text) }, R.string.set_as_home, ::setHome)
     }
 
     /** Lets the person type [setting], which takes on every number in [range] at once. */
@@ -144,6 +133,21 @@ class MainActivity : Activity() {
             hideKeyboard(field)
             field.clearFocus()
             true
+        }
+    }
+
+    /** Also refreshes, because the last forecast can lack what the person turned on. */
+    private fun turnOnOrOff(
+        id: Int,
+        setting: KMutableProperty0<Boolean>,
+    ) {
+        val switch = findViewById<Switch>(id)
+        switch.isChecked = setting.get()
+        switch.setOnCheckedChangeListener { _, isChecked ->
+            setting.set(isChecked)
+            WeatherWidget.redrawAll(this)
+            showWeather()
+            if (store.followsPhone || store.place != null) refresh()
         }
     }
 
@@ -301,11 +305,10 @@ class MainActivity : Activity() {
     private fun showWeather() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
-        val width = (resources.configuration.screenWidthDp - 2 * SCREEN_PADDING).toFloat()
         val height = WeatherWidget.designHeight(this) * resources.displayMetrics.density
         preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
         val arrows = mutableMapOf<Int, Start>()
-        val widget = WeatherWidget.draw(this, width, start = start) { arrow, next -> arrows[arrow] = next }
+        val widget = WeatherWidget.draw(this, start = start) { arrow, next -> arrows[arrow] = next }
         preview.addView(widget.apply(this, preview))
         for ((arrow, next) in arrows) {
             preview.findViewById<View>(arrow).setOnClickListener {
@@ -327,7 +330,10 @@ class MainActivity : Activity() {
 
     private fun askForHome() {
         val form = layoutInflater.inflate(R.layout.home, null)
-        val address = form.findViewById<EditText>(R.id.address)
+        val address = form.findViewById<AutoCompleteTextView>(R.id.address)
+        val suggestions = AddressSuggestions(this, addressSearch)
+        address.setAdapter(suggestions)
+        address.addTextChangedListener(suggestions)
         val dialog =
             AlertDialog
                 .Builder(this)
@@ -335,29 +341,15 @@ class MainActivity : Activity() {
                 .setView(form)
                 .setPositiveButton(R.string.search) { _, _ ->
                     val text = address.text.trim().toString()
-                    if (text.isNotEmpty()) search({ findHome(text) }, R.string.set_as_home, ::setHome)
+                    if (text.isNotEmpty()) search({ addressSearch(text) }, R.string.set_as_home, ::setHome)
                 }.setNegativeButton(R.string.cancel, null)
         if (store.home != null) dialog.setNeutralButton(R.string.remove_home) { _, _ -> setHome(null) }
         val shown = dialog.show()
-        form.findViewById<View>(R.id.open_maps).setOnClickListener {
+        address.setOnItemClickListener { _, _, position, _ ->
             shown.dismiss()
-            openGoogleMaps(address.text.trim().toString())
+            setHome(suggestions.placeAt(position))
         }
     }
-
-    private fun findHome(text: String): List<City> =
-        if (GoogleMaps.isLink(text)) {
-            GoogleMaps.findShared(applicationContext, text)
-        } else {
-            findAddress(applicationContext, text)
-        }
-
-    private fun openGoogleMaps(address: String) =
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, GoogleMaps.searchUrl(address)))
-        } catch (_: ActivityNotFoundException) {
-            showStatus(R.string.no_maps)
-        }
 
     private fun setHome(home: Place?) {
         store.home = home
@@ -430,10 +422,11 @@ class MainActivity : Activity() {
         const val MAX_DAYS = 14
 
         const val MAX_HOURS = 48
-        const val MAX_HOUR_STEP = 24
 
-        /** In dp, as in activity_main.xml. */
-        const val SCREEN_PADDING = 16
+        /** More get too small to read. */
+        const val MAX_DAYS_PER_LINE = 7
+        const val MAX_HOURS_PER_LINE = 12
+        const val MAX_HOUR_STEP = 24
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3

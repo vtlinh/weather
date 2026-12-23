@@ -89,12 +89,6 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `finds an address as a city when the phone knows none`() {
-        val found = findAddress(context, "London") { sample("cities.json") }
-        assertEquals("London, United Kingdom", found.first().place.name)
-    }
-
-    @Test
     fun `a new refresh interval replaces the running one, and starts nothing without a widget`() {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         store.refreshEvery = Duration.ofMinutes(15)

@@ -23,6 +23,8 @@ data class Day(
     /** Like all temperatures here in °C; [TemperatureUnit] makes them ready to show. */
     val high: Double,
     val low: Double,
+    /** In percent, also for snow. Null when it isn't known. */
+    val chanceOfRain: Int? = null,
 )
 
 data class Hour(
@@ -31,6 +33,8 @@ data class Hour(
     val condition: Condition,
     val isDay: Boolean,
     val temperature: Double,
+    /** As in [Day]. */
+    val chanceOfRain: Int? = null,
 )
 
 data class Weather(
@@ -51,13 +55,21 @@ data class Weather(
         return copy(temperature = hour.temperature, condition = hour.condition, isDay = hour.isDay)
     }
 
-    /** Up to [count] days from today on, in the place's own time zone. Fewer once the forecast runs out. */
+    /**
+     * Up to [count] days from today on, in the place's own time zone. Fewer once the forecast runs out. Today's chance
+     * of rain is only for the hours left.
+     */
     fun daysFrom(
         now: Instant,
         count: Int,
     ): List<Day> {
-        val today = now.atZone(zone).toLocalDate()
-        return forecast.filter { it.date >= today }.take(count)
+        val current = now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
+        val today = current.toLocalDate()
+        val left = hours.filter { it.time >= current && it.time.toLocalDate() == today }
+        val chance = left.mapNotNull(Hour::chanceOfRain).maxOrNull()
+        return forecast.filter { it.date >= today }.take(count).map {
+            if (it.date == today && chance != null) it.copy(chanceOfRain = chance) else it
+        }
     }
 
     /** Up to [count] full hours, each [step] after the one before it, and the first [step] from the hour of [now]. */

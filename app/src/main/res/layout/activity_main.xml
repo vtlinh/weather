@@ -118,6 +118,35 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:labelFor="@+id/days_per_line"
+                    android:text="@string/days_per_line"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp" />
+
+                <EditText
+                    android:id="@id/days_per_line"
+                    android:layout_width="72dp"
+                    android:layout_height="48dp"
+                    android:gravity="center"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="3"
+                    android:selectAllOnFocus="true"
+                    android:textColor="@color/text_primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:labelFor="@+id/hours_shown"
                     android:text="@string/hours_shown"
                     android:textColor="@color/text_primary"
@@ -125,6 +154,35 @@
 
                 <EditText
                     android:id="@id/hours_shown"
+                    android:layout_width="72dp"
+                    android:layout_height="48dp"
+                    android:gravity="center"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="3"
+                    android:selectAllOnFocus="true"
+                    android:textColor="@color/text_primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:labelFor="@+id/hours_per_line"
+                    android:text="@string/hours_per_line"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp" />
+
+                <EditText
+                    android:id="@id/hours_per_line"
                     android:layout_width="72dp"
                     android:layout_height="48dp"
                     android:gravity="center"
@@ -187,6 +245,24 @@
                     android:layout_height="48dp" />
             </LinearLayout>
 
+            <Switch
+                android:id="@+id/feels_like"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/feels_like"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
+            <Switch
+                android:id="@+id/chance_of_rain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/chance_of_rain"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -245,7 +321,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- The credit Open-Meteo's license asks for, with its link. -->
+    <!-- The credits Open-Meteo's and OpenStreetMap's licenses ask for, with their links. -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
