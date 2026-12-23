@@ -66,7 +66,7 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `starting twice keeps one hourly job`() {
+    fun `starting twice keeps one repeating job`() {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         RefreshJob.start(context)
         RefreshJob.start(context)

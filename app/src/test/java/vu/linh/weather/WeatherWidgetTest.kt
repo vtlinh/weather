@@ -15,7 +15,8 @@ import java.time.Duration
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "xxhdpi")
+// The oldest Android too: a widget may only call the view methods that version allows.
+@Config(qualifiers = "xxhdpi", sdk = [31, 36])
 class WeatherWidgetTest {
     private val context = RuntimeEnvironment.getApplication()
     private val store = WeatherStore(context)

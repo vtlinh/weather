@@ -38,13 +38,16 @@ class PlaceNameTest {
     fun `finds the city in whichever of the phone's answers has it`() {
         assertEquals("New York, NY", placeName(listOf(address(null, "New Jersey"), address("New York", "New York"))))
         assertNull(placeName(listOf(address(null, "New York"))))
+        val withoutState = address("New York", "New York").apply { adminArea = null }
+        assertEquals("New York, NY", placeName(listOf(withoutState, address("New York", "New York"))))
         assertNull(placeName(emptyList()))
     }
 
     @Test
     fun `asks the web when the phone has no name`() {
         phoneIsInNewYork()
-        val answer = """{"city":"","locality":"New York","principalSubdivision":"New York","countryCode":"US","x":null}"""
+        val answer =
+            """{"city":null,"locality":"New York","principalSubdivision":"New York","countryCode":"US"}"""
         assertTrue(
             WeatherUpdater.refresh(context) { url ->
                 if ("bigdatacloud" !in url) return@refresh forecastOnly(url)

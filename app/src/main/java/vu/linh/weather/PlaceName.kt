@@ -29,8 +29,9 @@ fun joinName(vararg parts: String?): String =
 fun placeName(addresses: List<Address>): String? {
     // Region and country come from the same answer as the city: another answer can be across a border.
     for (cityOf in listOf(Address::getLocality, Address::getSubLocality, Address::getSubAdminArea)) {
-        val address = addresses.firstOrNull { !cityOf(it).isNullOrBlank() } ?: continue
-        return placeName(cityOf(address), address.adminArea, address.countryName, address.countryCode)
+        addresses
+            .firstNotNullOfOrNull { placeName(cityOf(it), it.adminArea, it.countryName, it.countryCode) }
+            ?.let { return it }
     }
     return null
 }
