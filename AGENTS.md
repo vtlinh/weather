@@ -1,0 +1,32 @@
+# Repo notes for agents
+
+Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
+
+## Choices to keep
+
+- Native Kotlin and Android's own views. A widget is drawn by the launcher from `RemoteViews`, so
+  only the view classes and attributes those support work in it.
+- The brand (name, purpose, colors) is in `app/src/main/res/values/brand.xml`, its dark colors in
+  `values-night/brand.xml`, and the logo in `drawable/logo.xml`. Everything that shows the brand
+  reads it from there. The application id `dev.vtlinh.weather` never changes: Android would treat a
+  new one as a different app.
+- `signing.p12` signs every build and is never replaced, because Android refuses an update signed
+  with another key.
+- This repository is public: no secrets, and no location or city of the owner's in code, tests,
+  screenshots or pull requests.
+- `versionCode` is the CI run number. Every push to `main` that changes more than Markdown replaces
+  the APK on the `android-latest` release, which the README links to.
+
+## Checks
+
+Run before calling a task done; the `build` job runs the same:
+
+```sh
+scripts/ktlint.sh        # format; -F fixes
+./gradlew lintRelease testReleaseUnitTest assembleRelease
+```
+
+- Gradle needs the Android SDK and `dl.google.com`. Where a cloud session can't reach that host,
+  the pull request's `build` job is the check.
+- Tests run on the JVM with Robolectric, which draws real pixels. A test of anything the person sees
+  also saves a screenshot with `saveScreenshot`, in light and dark when they differ.

@@ -1,0 +1,27 @@
+# Weather
+
+An Android home screen widget that shows the weather now and for the next days.
+
+**[Download the latest APK](https://github.com/vtlinh/weather/releases/download/android-latest/weather.apk)**
+and open it on a phone with Android 12 or later. A newer APK installs over the old one.
+
+## Build
+
+You need JDK 21 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.properties`).
+
+```sh
+scripts/ktlint.sh        # check the format; -F fixes it
+./gradlew lintRelease testReleaseUnitTest assembleRelease
+```
+
+The APK is `app/build/outputs/apk/release/app-release.apk`, and the tests save screenshots of the
+app in `app/build/screenshots/`. To put the app on a connected phone, run
+`adb install -r app/build/outputs/apk/release/app-release.apk`.
+
+<!-- factory: Contributing with Claude (process updates merge here; keep both markers) -->
+## Contributing with Claude
+
+Agents in a Claude project on claude.ai can take a change to this repository from idea to merged pull request: you ask for it in the project chat, and a worker opens the pull request, reviews it, and asks you to merge it once the checks and reviews pass.
+
+[Contributing with Claude](docs/contributing-with-claude.md) shows how to set up a project and work in it.
+<!-- /factory: Contributing with Claude -->
