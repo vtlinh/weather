@@ -13,7 +13,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Required checks: `build`.
 
-- Sign-off review: none, so every PR waits for the person to merge it.
+- Sign-off review: none. The person chose on 2026-12-23 that agents merge their own PRs without asking, once `build` and the reviews in "PR lifecycle" pass. This stands in for the sign-off that [Autoland](.agents/projects/autoland.md) asks for.
 
 - PR preview: none. The `reports` artifact of a PR's `ci` run holds screenshots of the app's screens, and its `apk` artifact installs over the released app.
 
