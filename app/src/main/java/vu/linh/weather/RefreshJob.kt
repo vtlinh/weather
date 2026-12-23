@@ -58,10 +58,12 @@ class RefreshJob : JobService() {
             store: WeatherStore,
             now: Instant,
         ): Boolean {
-            val fetchedAt = store.forecast?.fetchedAt ?: return true
             if (store.refreshEvery <= LONGEST_PERIOD) return true
-            // Android runs the job some time within each period, so take the run nearest to the due time.
-            return Duration.between(fetchedAt, now) >= store.refreshEvery - LONGEST_PERIOD.dividedBy(2)
+            // Android runs the job some time within each period, so a run just before the due time counts.
+            val dueAge = store.refreshEvery - LONGEST_PERIOD.dividedBy(2)
+
+            fun isOld(forecast: Forecast?) = forecast == null || Duration.between(forecast.fetchedAt, now) >= dueAge
+            return isOld(store.forecast) || (store.homeWhenAway != null && isOld(store.homeForecast))
         }
 
         /** Takes on a new [WeatherStore.refreshEvery]. Without a widget nothing is running, and nothing starts. */

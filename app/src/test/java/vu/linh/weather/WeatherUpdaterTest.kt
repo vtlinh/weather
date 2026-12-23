@@ -108,13 +108,26 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `fetches as often as chosen, and at every run when that is hourly or more`() {
+    fun `fetches as often as chosen, and at every run when that is every hour or sooner`() {
         assertTrue("nothing fetched yet", RefreshJob.isDue(store, SAMPLE_TIME))
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         assertTrue(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofMinutes(5))))
         store.refreshEvery = Duration.ofHours(8)
         assertFalse(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofHours(7))))
         assertTrue(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofMinutes(7 * 60 + 45))))
+    }
+
+    @Test
+    fun `tries again for home's weather when only that is missing`() {
+        store.refreshEvery = Duration.ofHours(24)
+        store.home = Place("Paris, France", 48.85, 2.35)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val nextRun = SAMPLE_TIME.plus(Duration.ofHours(1))
+        assertTrue(RefreshJob.isDue(store, nextRun))
+        store.saveHomeForecast(FetchedForecast("Paris, France", sample("forecast.json"), SAMPLE_TIME))
+        assertFalse(RefreshJob.isDue(store, nextRun))
     }
 
     @Test
