@@ -111,7 +111,34 @@ function daysOf({ current, daily, hourly }) {
   return [...night, ...days].slice(0, 3);
 }
 
+const KEPT = "new-york-weather";
+const thisHour = () => Math.floor(Date.now() / (60 * 60 * 1000));
+
+/** What this browser already fetched in this hour, if anything. */
+function keptWeather() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT));
+    return kept?.hour === thisHour() ? kept.weather : null;
+  } catch {
+    return null; // The browser keeps nothing for this page.
+  }
+}
+
+/** Fetched once an hour at most. */
 export async function newYorkWeather() {
+  const kept = keptWeather();
+  if (kept) return kept;
+  const hour = thisHour();
+  const weather = await fetchWeather();
+  try {
+    localStorage.setItem(KEPT, JSON.stringify({ hour, weather }));
+  } catch {
+    // As above: then the next visit fetches it again.
+  }
+  return weather;
+}
+
+async function fetchWeather() {
   const [forecast, observed] = await Promise.all([getJson(FORECAST), observedCondition()]);
   const { current } = forecast;
   const condition = observed ?? modelledCondition(current);
