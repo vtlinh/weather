@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 data class Place(
     val name: String,
@@ -40,6 +41,13 @@ data class Weather(
 ) {
     /** With what a weather station sees now, when one does, in place of the model's estimate. */
     fun seenAs(observed: Condition?): Weather = if (observed == null) this else copy(condition = observed)
+
+    /** With what was forecast for the hour of [now], or unchanged when the forecast doesn't reach it. */
+    fun forecastFor(now: Instant): Weather {
+        val current = now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
+        val hour = hours.find { it.time == current } ?: return this
+        return copy(temperature = hour.temperature, condition = hour.condition, isDay = hour.isDay)
+    }
 
     /** Up to [count] days from today on, in the place's own time zone. Fewer once the forecast runs out. */
     fun daysFrom(

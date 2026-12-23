@@ -101,10 +101,26 @@ class WeatherUpdaterTest {
         RefreshJob.reschedule(context)
         assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
         RefreshJob.start(context)
-        store.refreshEvery = Duration.ofHours(6)
+        store.refreshEvery = Duration.ofHours(24)
         RefreshJob.reschedule(context)
         val intervals = scheduler.allPendingJobs.filter { it.isPeriodic }.map { it.intervalMillis }
-        assertEquals(listOf(Duration.ofHours(6).toMillis()), intervals)
+        assertEquals("still redraws every hour", listOf(Duration.ofHours(1).toMillis()), intervals)
+    }
+
+    @Test
+    fun `fetches as often as chosen, and at every run when that is hourly or more`() {
+        assertTrue("nothing fetched yet", RefreshJob.isDue(store, SAMPLE_TIME))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        assertTrue(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofMinutes(5))))
+        store.refreshEvery = Duration.ofHours(8)
+        assertFalse(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofHours(7))))
+        assertTrue(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofMinutes(7 * 60 + 45))))
+    }
+
+    @Test
+    fun `an interval that is no longer offered becomes the next shorter one`() {
+        store.refreshEvery = Duration.ofHours(3)
+        assertEquals(Duration.ofHours(2), store.refreshEvery)
     }
 
     @Test

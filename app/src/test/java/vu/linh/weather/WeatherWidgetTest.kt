@@ -141,6 +141,17 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `shows the forecast for this hour when new weather comes seldom`() {
+        store.refreshEvery = Duration.ofHours(24)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
+        val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
+        assertEquals(listOf("New York, NY", "17°"), widget.shownTexts().take(2))
+        assertEquals(listOf("Clear", "Clear"), widget.icons().take(2))
+        val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(2)))
+        assertEquals(listOf("Light rain", "Light rain"), rainy.icons().take(2))
+    }
+
+    @Test
     fun `asks for a place, then waits for its weather`() {
         assertEquals(listOf("Tap to choose a place"), draw(400f, 118f, "widget-new").shownTexts())
         store.pickCity(NEW_YORK)

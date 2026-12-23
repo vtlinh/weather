@@ -75,8 +75,8 @@ class MainActivity : Activity() {
             showWeather()
         }
         val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
-        choose(R.id.refresh_every, refreshLabels, REFRESH_MINUTES.indexOf(store.refreshEvery.toMinutes())) {
-            store.refreshEvery = Duration.ofMinutes(REFRESH_MINUTES[it])
+        choose(R.id.refresh_every, refreshLabels, WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery)) {
+            store.refreshEvery = WeatherStore.REFRESH_CHOICES[it]
             RefreshJob.reschedule(this)
         }
 
@@ -332,9 +332,6 @@ class MainActivity : Activity() {
 
         /** In the order of R.array.hour_choices. */
         val HOURS = listOf(0, 6, 12, 24)
-
-        /** In the order of R.array.refresh_choices. Android runs nothing more often than every 15 minutes. */
-        val REFRESH_MINUTES = listOf(15L, 30L, 60L, 180L, 360L)
 
         /** In dp, as in activity_main.xml. */
         const val SCREEN_PADDING = 16

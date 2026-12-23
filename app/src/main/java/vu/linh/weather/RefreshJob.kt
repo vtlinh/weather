@@ -7,13 +7,16 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import java.time.Duration
+import java.time.Instant
 import kotlin.concurrent.thread
 
 /** Keeps the widgets current: as often as the person wants, and once right away when a widget appears. */
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
-            val refreshed = WeatherUpdater.refresh(applicationContext)
+            val isDue = params.jobId == NOW || isDue(WeatherStore(applicationContext), Instant.now())
+            val refreshed = isDue && WeatherUpdater.refresh(applicationContext)
+            if (!isDue) WeatherWidget.redrawAll(applicationContext)
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             jobFinished(params, params.jobId == NOW && !refreshed)
         }
@@ -26,6 +29,9 @@ class RefreshJob : JobService() {
         private const val NOW = 1
         private const val REPEATING = 2
 
+        /** However seldom the person wants new weather, the widget moves on to the next hour and day. */
+        private val LONGEST_PERIOD = Duration.ofHours(1)
+
         fun start(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val job = ComponentName(context, RefreshJob::class.java)
@@ -35,16 +41,27 @@ class RefreshJob : JobService() {
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .build(),
             )
-            val interval = WeatherStore(context).refreshEvery.toMillis()
-            if (scheduler.getPendingJob(REPEATING)?.intervalMillis != interval) {
-                // Needs no network: without one it still moves the widget on to the next day.
+            val period = minOf(WeatherStore(context).refreshEvery, LONGEST_PERIOD).toMillis()
+            if (scheduler.getPendingJob(REPEATING)?.intervalMillis != period) {
+                // Needs no network: without one it still moves the widget on.
                 scheduler.schedule(
                     JobInfo
                         .Builder(REPEATING, job)
-                        .setPeriodic(interval)
+                        .setPeriodic(period)
                         .build(),
                 )
             }
+        }
+
+        /** Whether a run of the repeating job should fetch new weather, not only redraw the widget. */
+        fun isDue(
+            store: WeatherStore,
+            now: Instant,
+        ): Boolean {
+            val fetchedAt = store.forecast?.fetchedAt ?: return true
+            if (store.refreshEvery <= LONGEST_PERIOD) return true
+            // Android runs the job some time within each period, so take the run nearest to the due time.
+            return Duration.between(fetchedAt, now) >= store.refreshEvery - LONGEST_PERIOD.dividedBy(2)
         }
 
         /** Takes on a new [WeatherStore.refreshEvery]. Without a widget nothing is running, and nothing starts. */
