@@ -151,10 +151,10 @@
 
                 <ImageView
                     android:id="@+id/earlier_days"
-                    android:layout_width="30dp"
+                    android:layout_width="24dp"
                     android:layout_height="match_parent"
                     android:contentDescription="@string/earlier_days"
-                    android:paddingEnd="22dp"
+                    android:paddingEnd="16dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/earlier"
                     android:visibility="gone" />
@@ -169,10 +169,10 @@
 
                 <ImageView
                     android:id="@+id/later_days"
-                    android:layout_width="30dp"
+                    android:layout_width="24dp"
                     android:layout_height="match_parent"
                     android:contentDescription="@string/later_days"
-                    android:paddingStart="22dp"
+                    android:paddingStart="16dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/later"
                     android:visibility="gone" />
@@ -193,10 +193,10 @@
 
         <ImageView
             android:id="@+id/earlier_hours"
-            android:layout_width="30dp"
+            android:layout_width="24dp"
             android:layout_height="match_parent"
             android:contentDescription="@string/earlier_hours"
-            android:paddingEnd="22dp"
+            android:paddingEnd="16dp"
             android:scaleType="centerInside"
             android:src="@drawable/earlier"
             android:visibility="gone" />
@@ -211,10 +211,10 @@
 
         <ImageView
             android:id="@+id/later_hours"
-            android:layout_width="30dp"
+            android:layout_width="24dp"
             android:layout_height="match_parent"
             android:contentDescription="@string/later_hours"
-            android:paddingStart="22dp"
+            android:paddingStart="16dp"
             android:scaleType="centerInside"
             android:src="@drawable/later"
             android:visibility="gone" />

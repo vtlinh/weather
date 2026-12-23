@@ -228,6 +228,20 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `keeps days and hours apart beside the arrows`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.daysShown = 5
+        store.hoursShown = 12
+        for (width in listOf(250f, 340f, 384f)) {
+            val widget = draw(width, 182f, "widget-apart-${width.toInt()}")
+            val gap = 3 * widget.resources.displayMetrics.density
+            widget.assertApart(R.id.days, R.id.temperatures, gap)
+            widget.assertApart(R.id.days, R.id.time, gap)
+            widget.assertApart(R.id.hours, R.id.time, gap)
+        }
+    }
+
+    @Test
     fun `says when the current weather is from once it is old`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val place = draw(400f, 118f, "widget-old", SAMPLE_TIME.plus(Duration.ofHours(4))).shownTexts().first()
@@ -298,6 +312,26 @@ class WeatherWidgetTest {
                 "${view.text} is whole in $case",
                 view.layout.getLineWidth(0) <= view.width && view.layout.height <= view.height,
             )
+        }
+    }
+
+    /** That the texts of neighboring days or hours keep [gap] pixels apart. */
+    private fun View.assertApart(
+        line: Int,
+        text: Int,
+        gap: Float,
+    ) {
+        val columns = findViewById<ViewGroup>(line)
+        val ends =
+            (0 until columns.childCount).map { index ->
+                val column = columns.getChildAt(index)
+                val view = column.findViewById<TextView>(text)
+                val start = column.left + view.left + view.layout.getLineLeft(0)
+                Triple(view.text, start, start + view.layout.getLineWidth(0))
+            }
+        assertTrue("a line of several", ends.size > 1)
+        ends.zipWithNext { (name, _, end), (next, start) ->
+            assertTrue("$name and $next are ${start - end} apart", start - end >= gap)
         }
     }
 
