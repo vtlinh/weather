@@ -27,7 +27,7 @@ jobs:
       - name: Format
         run: scripts/ktlint.sh
       - name: Lint, test and build
-        run: ./gradlew lintRelease testReleaseUnitTest assembleRelease
+        run: ./gradlew lintRelease testDebugUnitTest assembleRelease
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

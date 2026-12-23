@@ -23,7 +23,7 @@ Run before calling a task done; the `build` job runs the same:
 
 ```sh
 scripts/ktlint.sh        # format; -F fixes
-./gradlew lintRelease testReleaseUnitTest assembleRelease
+./gradlew lintRelease testDebugUnitTest assembleRelease
 ```
 
 - Gradle needs the Android SDK and `dl.google.com`. Where a cloud session can't reach that host,

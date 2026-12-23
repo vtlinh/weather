@@ -11,7 +11,7 @@ You need JDK 21 and the Android SDK (`ANDROID_HOME`, or `sdk.dir` in `local.prop
 
 ```sh
 scripts/ktlint.sh        # check the format; -F fixes it
-./gradlew lintRelease testReleaseUnitTest assembleRelease
+./gradlew lintRelease testDebugUnitTest assembleRelease
 ```
 
 The APK is `app/build/outputs/apk/release/app-release.apk`, and the tests save screenshots of the
