@@ -2,8 +2,14 @@
 
 An Android home screen widget that shows the weather now and for the next days.
 
-**[Download the latest APK](https://github.com/vtlinh/weather/releases/download/android-latest/weather.apk)**
-and open it on a phone with Android 12 or later. A newer APK installs over the old one.
+![The widget](app/src/main/res/drawable-nodpi/widget_preview.png)
+
+Download the app at **[weather.linh.vu](https://weather.linh.vu)**, or as an
+[APK from the latest release](https://github.com/vtlinh/weather/releases/download/android-latest/weather.apk),
+on a phone with Android 12 or later. A newer download installs over the old one.
+
+Open the app and choose your location or a city, then add the widget to the home screen.
+[Open-Meteo](https://open-meteo.com) provides the weather.
 
 ## Build
 

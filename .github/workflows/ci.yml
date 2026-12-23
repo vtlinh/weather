@@ -47,10 +47,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: apk
@@ -59,3 +64,13 @@ jobs:
           gh release view android-latest >/dev/null 2>&1 ||
             gh release create android-latest --title "Latest Android build" --notes "Built from main."
           gh release upload android-latest weather.apk --clobber
+      # The repository's Pages settings hold the domain, weather.linh.vu.
+      - name: Put the APK and the widget's picture beside the page
+        run: |
+          cp weather.apk site/
+          cp app/src/main/res/drawable-nodpi/widget_preview.png site/widget.png
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5

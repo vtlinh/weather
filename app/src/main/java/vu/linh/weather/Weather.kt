@@ -1,0 +1,63 @@
+package vu.linh.weather
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+data class Place(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+)
+
+data class Day(
+    val date: LocalDate,
+    val condition: Condition,
+    val high: Int,
+    val low: Int,
+)
+
+data class Weather(
+    val temperature: Int,
+    val condition: Condition,
+    val isDay: Boolean,
+    val zone: ZoneId,
+    private val forecast: List<Day>,
+) {
+    /** The three days from today on, in the place's own time zone. Fewer once the forecast runs out. */
+    fun daysFrom(now: Instant): List<Day> {
+        val today = now.atZone(zone).toLocalDate()
+        return forecast.filter { it.date >= today }.take(3)
+    }
+}
+
+enum class Condition(
+    val label: Int,
+    val dayIcon: Int,
+    val nightIcon: Int = dayIcon,
+) {
+    CLEAR(R.string.clear, R.drawable.weather_clear_day, R.drawable.weather_clear_night),
+    PARTLY_CLOUDY(R.string.partly_cloudy, R.drawable.weather_partly_cloudy_day, R.drawable.weather_partly_cloudy_night),
+    CLOUDY(R.string.cloudy, R.drawable.weather_cloudy),
+    FOG(R.string.fog, R.drawable.weather_fog),
+    LIGHT_RAIN(R.string.light_rain, R.drawable.weather_light_rain),
+    RAIN(R.string.rain, R.drawable.weather_rain),
+    SNOW(R.string.snow, R.drawable.weather_snow),
+    THUNDERSTORM(R.string.thunderstorm, R.drawable.weather_thunderstorm),
+    ;
+
+    companion object {
+        /** From a WMO weather code, as listed at https://open-meteo.com/en/docs. */
+        fun of(wmoCode: Int): Condition =
+            when (wmoCode) {
+                0, 1 -> CLEAR
+                2 -> PARTLY_CLOUDY
+                45, 48 -> FOG
+                in 51..57, 61, 66, 80 -> LIGHT_RAIN
+                63, 65, 67, 81, 82 -> RAIN
+                in 71..77, 85, 86 -> SNOW
+                in 95..99 -> THUNDERSTORM
+                else -> CLOUDY
+            }
+    }
+}
