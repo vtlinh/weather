@@ -46,6 +46,15 @@ class OpenMeteoTest {
     }
 
     @Test
+    fun `leaves out hours the model has no weather for`() {
+        val json = JSONObject(sample("forecast.json"))
+        val temperatures = json.getJSONObject("hourly").getJSONArray("temperature_2m")
+        temperatures.put(temperatures.length() - 1, JSONObject.NULL)
+        val all = weather.hoursFrom(SAMPLE_TIME, 1000)
+        assertEquals(all.dropLast(1), OpenMeteo.parseForecast(json.toString()).hoursFrom(SAMPLE_TIME, 1000))
+    }
+
+    @Test
     fun `reads a forecast an older version of the app fetched`() {
         val json = JSONObject(sample("forecast.json"))
         json.remove("hourly")

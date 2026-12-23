@@ -102,6 +102,11 @@ class WeatherStore(
         get() = preferences.getInt("hours_shown", 0)
         set(value) = preferences.edit().putInt("hours_shown", value).apply()
 
+    /** How many hours lie between two that the widget shows. */
+    var hourStep: Int
+        get() = preferences.getInt("hour_step", 1)
+        set(value) = preferences.edit().putInt("hour_step", value).apply()
+
     val forecast: Forecast?
         get() = readForecast("")
 

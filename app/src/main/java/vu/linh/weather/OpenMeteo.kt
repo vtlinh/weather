@@ -21,8 +21,8 @@ object OpenMeteo {
             "?latitude=%.3f&longitude=%.3f".format(Locale.ROOT, place.latitude, place.longitude) +
             "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-            // Three days of hours, so there are enough after a day or two without a connection.
-            "&hourly=temperature_2m,weather_code,is_day,precipitation,cloud_cover&forecast_hours=72" +
+            // The hours of all those days, for a widget that shows only every few hours.
+            "&hourly=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
             "&timezone=auto&forecast_days=16"
 
     fun parseForecast(json: String): Weather =
@@ -72,7 +72,9 @@ object OpenMeteo {
         val clouds = hourly.getJSONArray("cloud_cover")
         val days = hourly.getJSONArray("is_day")
         val temperatures = hourly.getJSONArray("temperature_2m")
-        return List(times.length()) {
+        // The model can end before the last day does.
+        val known = (0 until times.length()).filterNot { i -> listOf(codes, days, temperatures).any { it.isNull(i) } }
+        return known.map {
             Hour(
                 time = LocalDateTime.parse(times.getString(it)),
                 condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),

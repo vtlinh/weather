@@ -68,16 +68,8 @@ class PhoneLocation(
     private fun isRecent(location: Location): Boolean =
         SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < TimeUnit.HOURS.toNanos(1)
 
-    private fun nameOf(location: Location): String? = nameFromPhone(location) ?: nameFromWeb(location)
-
-    private fun nameFromPhone(location: Location): String? =
-        try {
-            // The replacement needs Android 13, and this already runs in the background.
-            @Suppress("DEPRECATION")
-            Geocoder(context).getFromLocation(location.latitude, location.longitude, 5)?.let(::placeName)
-        } catch (_: IOException) {
-            null
-        }
+    private fun nameOf(location: Location): String? =
+        nameFromPhone(context, location.latitude, location.longitude) ?: nameFromWeb(location)
 
     private fun nameFromWeb(location: Location): String? {
         val language = Locale.getDefault().language
@@ -90,3 +82,17 @@ class PhoneLocation(
         }
     }
 }
+
+/** The city that the phone says is there, as [placeName] writes it. Blocking. */
+fun nameFromPhone(
+    context: Context,
+    latitude: Double,
+    longitude: Double,
+): String? =
+    try {
+        // The replacement needs Android 13, and this already runs in the background.
+        @Suppress("DEPRECATION")
+        Geocoder(context).getFromLocation(latitude, longitude, 5)?.let(::placeName)
+    } catch (_: IOException) {
+        null
+    }
