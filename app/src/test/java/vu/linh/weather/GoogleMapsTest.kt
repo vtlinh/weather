@@ -35,6 +35,8 @@ class GoogleMapsTest {
     fun `reads a dropped pin, also behind the page that asks for consent`() {
         assertEquals(40.7484, find("https://maps.google.com/?q=40.7484,-73.9857").single().place.latitude, 0.0)
         val short = "https://maps.app.goo.gl/abc123"
+        val pin = "https://www.google.com/maps/search/40.7484,+-73.9857?entry=tts"
+        assertEquals(-73.9857, find(short, mapOf(short to pin)).single().place.longitude, 0.0)
         val consent = "https://consent.google.com/m?continue=https://www.google.com/maps/@40.7484,-73.9857,15z&gl=DE"
         assertEquals(-73.9857, find(short, mapOf(short to consent)).single().place.longitude, 0.0)
     }
@@ -45,6 +47,14 @@ class GoogleMapsTest {
         val long = "https://www.google.com/maps?q=20+W+34th+St,+New+York&ftid=0x89c259a9:0x1"
         assertEquals("found 20 W 34th St, New York", find(short, mapOf(short to long)).single().fullName)
         assertEquals("found 20 W 34th St, New York", find("20 W 34th St\nNew York").single().fullName)
+    }
+
+    @Test
+    fun `prefers the position in a later link to the address in an earlier one`() {
+        val short = "https://maps.app.goo.gl/abc123"
+        val named = "https://www.google.com/maps/place/Main+Street"
+        val placed = "$named/@40.7,-73.9,17z/data=!3d40.7484!4d-73.9857"
+        assertEquals(40.7484, find(short, mapOf(short to named, named to placed)).single().place.latitude, 0.0)
     }
 
     @Test

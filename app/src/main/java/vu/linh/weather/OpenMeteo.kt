@@ -72,7 +72,9 @@ object OpenMeteo {
         val clouds = hourly.getJSONArray("cloud_cover")
         val days = hourly.getJSONArray("is_day")
         val temperatures = hourly.getJSONArray("temperature_2m")
-        return List(times.length()) {
+        // The model can end before the last day does.
+        val known = (0 until times.length()).filterNot { i -> listOf(codes, days, temperatures).any { it.isNull(i) } }
+        return known.map {
             Hour(
                 time = LocalDateTime.parse(times.getString(it)),
                 condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),

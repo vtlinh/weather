@@ -5,7 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
     android:layout_height="match_parent"
-    android:layout_weight="0.75"
+    android:layout_weight="0.85"
     android:orientation="vertical">
 
     <TextView

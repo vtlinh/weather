@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -103,6 +104,19 @@ class MainActivityTest {
             "https://www.google.com/maps/search/?api=1&query=20%20W%2034th%20St",
             shadowOf(activity).nextStartedActivity.dataString,
         )
+    }
+
+    @Test
+    fun `says in a dialog that a shared place was not found, where the weather's progress can't overwrite it`() {
+        val shared = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "")
+        Robolectric.buildActivity(MainActivity::class.java, shared).setup()
+        val deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        while (ShadowDialog.getLatestDialog() == null && System.nanoTime() < deadline) {
+            Thread.sleep(10)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
+        assertEquals("No place with that name.", message.text.toString())
     }
 
     @Test

@@ -15,9 +15,11 @@ object GoogleMaps {
         listOf(
             Regex("""!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)"""),
             Regex("""[?&](?:q|query|ll)=(?:loc:)?(-?\d+\.\d+),\s*(-?\d+\.\d+)"""),
+            Regex("""/maps/search/(-?\d+\.\d+),\s*(-?\d+\.\d+)"""),
             Regex("""/@(-?\d+\.\d+),(-?\d+\.\d+)"""),
         )
     private val ADDRESSES = listOf(Regex("""[?&](?:q|query)=([^&]+)"""), Regex("""/maps/place/([^/@]+)"""))
+    private val HOST = Regex("""(.+\.)?(goo\.gl|google(\.[a-z]{2,3}){1,2})""")
     private const val MOST_REDIRECTS = 5
 
     fun searchUrl(text: String): Uri =
@@ -33,17 +35,10 @@ object GoogleMaps {
 
     private fun isGoogle(url: String): Boolean {
         val parsed = Uri.parse(url)
-        val host = parsed.host.orEmpty().lowercase()
-        return parsed.scheme == "https" &&
-            (
-                host == "goo.gl" ||
-                    host.endsWith(
-                        ".goo.gl",
-                    ) || Regex("""(.+\.)?google(\.[a-z]{2,3}){1,2}""").matches(host)
-            )
+        return parsed.scheme == "https" && HOST.matches(parsed.host.orEmpty().lowercase())
     }
 
-    /** The place in a text shared from Google Maps, if it can be told. Blocking; throws [IOException] offline. */
+    /** The place in a text shared from Google Maps, if it can be told. Blocking; throws [IOException] when it can't ask. */
     fun findShared(
         context: Context,
         text: String,
@@ -65,18 +60,11 @@ object GoogleMaps {
             val position = positionIn(current)
             if (position != null) {
                 val (latitude, longitude) = position
-                val name = nameOf(latitude, longitude) ?: return emptyList()
+                val name = nameOf(latitude, longitude) ?: throw IOException("The phone can't name the place")
                 return listOf(City(Place(name, latitude, longitude), fullName = label.ifEmpty { name }))
             }
             address = addressIn(current) ?: address
-            url =
-                if (address ==
-                    null
-                ) {
-                    redirectOf(current)?.let { URL(URL(current), it).toString() }?.takeIf(::isGoogle)
-                } else {
-                    null
-                }
+            url = redirectOf(current)?.let { URL(URL(current), it).toString() }?.takeIf(::isGoogle)
         }
         val known = address ?: label
         return if (known.isEmpty()) emptyList() else findAddress(known)

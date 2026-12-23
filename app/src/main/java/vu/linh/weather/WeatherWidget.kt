@@ -86,7 +86,7 @@ class WeatherWidget : AppWidgetProvider() {
 
         /** In dp, what widget.xml keeps free at both sides together, and what a line's two arrows take. */
         private const val SIDES = 36f
-        private const val ARROWS_WIDTH = 48f
+        private const val ARROWS_WIDTH = 60f
 
         /** The share of the rest of the width that widget.xml gives the days. */
         private const val DAYS_SHARE = 0.58f

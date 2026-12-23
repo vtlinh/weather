@@ -129,7 +129,9 @@ class MainActivity : Activity() {
         val field = findViewById<EditText>(id)
         field.setText(setting.get().toString())
         field.doAfterChange { text ->
-            val number = text.toIntOrNull()?.coerceIn(range) ?: return@doAfterChange
+            val typed = text.toIntOrNull() ?: return@doAfterChange
+            val number = typed.coerceIn(range)
+            if (typed > number) field.setText(number.toString())
             if (number == setting.get()) return@doAfterChange
             setting.set(number)
             start = Start()
@@ -390,14 +392,16 @@ class MainActivity : Activity() {
             }
         }
         searches.runThenShow(findOrFail) { found ->
-            showStatus(
-                when {
-                    found == null -> R.string.search_failed
-                    found.isEmpty() -> R.string.no_city_found
-                    else -> null
-                },
-            )
-            if (found.isNullOrEmpty()) return@runThenShow
+            showStatus(null)
+            if (found.isNullOrEmpty()) {
+                // Not in the status line, which the weather's own progress overwrites.
+                AlertDialog
+                    .Builder(this)
+                    .setMessage(if (found == null) R.string.search_failed else R.string.no_city_found)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@runThenShow
+            }
             AlertDialog
                 .Builder(this)
                 .setTitle(title)
