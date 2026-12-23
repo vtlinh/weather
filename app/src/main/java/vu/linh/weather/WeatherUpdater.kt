@@ -34,8 +34,10 @@ object WeatherUpdater {
         try {
             val json = get(OpenMeteo.forecastUrl(place))
             OpenMeteo.parseForecast(json)
-            store.saveForecast(place.name, json, Instant.now())
-            true
+            // The person may have picked another place while this one's answer was on its way.
+            val stillWanted = store.place == place
+            if (stillWanted) store.saveForecast(place.name, json, Instant.now())
+            stillWanted
         } catch (_: IOException) {
             false
         } catch (_: JSONException) {

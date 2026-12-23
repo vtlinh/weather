@@ -53,7 +53,19 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `keeps one hourly job while there are widgets`() {
+    fun `drops an answer for a city the person has left meanwhile`() {
+        store.pickCity(LONDON)
+        val refreshed =
+            WeatherUpdater.refresh(context) {
+                store.pickCity(Place("Paris, France", 48.85, 2.35))
+                sample("forecast.json")
+            }
+        assertFalse(refreshed)
+        assertNull(store.forecast)
+    }
+
+    @Test
+    fun `starting twice keeps one hourly job`() {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         RefreshJob.start(context)
         RefreshJob.start(context)
