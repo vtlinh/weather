@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- WeatherWidget.kt sets every size here that depends on how large the widget is. -->
+<!-- The weights are the design's sizes in dp, on a widget 118dp high. They scale everything to the
+     space the launcher gives, which the app can't know: some launchers report another size. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
@@ -9,20 +10,32 @@
     android:orientation="vertical"
     android:theme="@android:style/Theme.DeviceDefault">
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="11" />
+
     <TextView
         android:id="@+id/place"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="17"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
         android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="18dp"
+        android:includeFontPadding="false"
         android:maxLines="1"
         android:textColor="@color/widget_text"
-        tools:text="London, United Kingdom" />
+        tools:text="New York, NY" />
 
     <TextView
         android:id="@+id/message"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_weight="90"
         android:gravity="center"
         android:padding="8dp"
         android:textColor="@color/widget_text"
@@ -33,29 +46,45 @@
         android:id="@+id/weather"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_weight="90"
         android:baselineAligned="false"
-        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="42"
+            android:layout_height="match_parent"
+            android:layout_weight="17"
             android:gravity="center"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:weightSum="90">
 
             <ImageView
                 android:id="@+id/icon"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="36"
+                android:scaleType="fitEnd"
                 tools:ignore="ContentDescription" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="25"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:weightSum="90">
 
             <TextView
                 android:id="@+id/temperature"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="48"
+                android:autoSizeMaxTextSize="200dp"
+                android:autoSizeMinTextSize="5dp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-light"
+                android:gravity="start|center_vertical"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/widget_text"
@@ -65,8 +94,9 @@
         <LinearLayout
             android:id="@+id/days"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="58"
-            android:orientation="horizontal" />
+            android:gravity="center"
+            android:orientation="vertical" />
     </LinearLayout>
 </LinearLayout>

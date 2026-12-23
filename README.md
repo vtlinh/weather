@@ -9,7 +9,8 @@ Download the app at **[weather.linh.vu](https://weather.linh.vu)**, or as an
 on a phone with Android 12 or later. A newer download installs over the old one.
 
 Open the app and choose your location or a city, then add the widget to the home screen.
-[Open-Meteo](https://open-meteo.com) provides the weather.
+[Open-Meteo](https://open-meteo.com) provides the weather, and
+[BigDataCloud](https://www.bigdatacloud.com) names your location when the phone can't.
 
 ## Build
 

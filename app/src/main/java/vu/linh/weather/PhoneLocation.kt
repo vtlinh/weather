@@ -10,13 +10,16 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
 import android.os.SystemClock
+import org.json.JSONException
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 class PhoneLocation(
     private val context: Context,
+    private val get: (String) -> String = ::httpGet,
 ) {
     val isAllowed: Boolean
         get() = context.checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED
@@ -24,10 +27,11 @@ class PhoneLocation(
     val isAllowedInBackground: Boolean
         get() = context.checkSelfPermission(ACCESS_BACKGROUND_LOCATION) == PERMISSION_GRANTED
 
-    /** Where the phone is now, or null when it can't tell or may not say. Blocking. */
+    /** Where the phone is now, or null when that or its name can't be found. Blocking. */
     fun find(): Place? {
         val location = currentLocation() ?: return null
-        return Place(nameOf(location), location.latitude, location.longitude)
+        val name = nameOf(location) ?: return null
+        return Place(name, location.latitude, location.longitude)
     }
 
     private fun currentLocation(): Location? {
@@ -59,16 +63,25 @@ class PhoneLocation(
     private fun isRecent(location: Location): Boolean =
         SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < TimeUnit.HOURS.toNanos(1)
 
-    private fun nameOf(location: Location): String {
-        val address =
-            try {
-                // The replacement needs Android 13, and this already runs in the background.
-                @Suppress("DEPRECATION")
-                Geocoder(context).getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
-            } catch (_: IOException) {
-                null
-            }
-        val city = address?.locality ?: address?.subAdminArea ?: address?.adminArea
-        return joinName(city, address?.countryName).ifEmpty { context.getString(R.string.my_location) }
+    private fun nameOf(location: Location): String? = nameFromPhone(location) ?: nameFromWeb(location)
+
+    private fun nameFromPhone(location: Location): String? =
+        try {
+            // The replacement needs Android 13, and this already runs in the background.
+            @Suppress("DEPRECATION")
+            Geocoder(context).getFromLocation(location.latitude, location.longitude, 5)?.let(::placeName)
+        } catch (_: IOException) {
+            null
+        }
+
+    private fun nameFromWeb(location: Location): String? {
+        val language = Locale.getDefault().language
+        return try {
+            BigDataCloud.parsePlaceName(get(BigDataCloud.placeNameUrl(location.latitude, location.longitude, language)))
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
     }
 }

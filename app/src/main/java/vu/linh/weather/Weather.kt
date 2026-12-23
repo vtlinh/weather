@@ -24,10 +24,13 @@ data class Weather(
     val zone: ZoneId,
     private val forecast: List<Day>,
 ) {
-    /** The three days from today on, in the place's own time zone. Fewer once the forecast runs out. */
-    fun daysFrom(now: Instant): List<Day> {
+    /** Up to [count] days from today on, in the place's own time zone. Fewer once the forecast runs out. */
+    fun daysFrom(
+        now: Instant,
+        count: Int,
+    ): List<Day> {
         val today = now.atZone(zone).toLocalDate()
-        return forecast.filter { it.date >= today }.take(3)
+        return forecast.filter { it.date >= today }.take(count)
     }
 }
 

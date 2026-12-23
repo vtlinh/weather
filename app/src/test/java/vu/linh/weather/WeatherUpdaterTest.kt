@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.IOException
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class WeatherUpdaterTest {
@@ -26,16 +27,16 @@ class WeatherUpdaterTest {
 
     @Test
     fun `keeps the forecast of the picked city`() {
-        store.pickCity(LONDON)
+        store.pickCity(NEW_YORK)
         assertTrue(WeatherUpdater.refresh(context) { sample("forecast.json") })
-        assertEquals("London, United Kingdom", store.forecast?.placeName)
+        assertEquals("New York, NY", store.forecast?.placeName)
         assertEquals(25, store.forecast?.weather?.temperature)
     }
 
     @Test
     fun `keeps the last forecast when a new one can't be fetched or read`() {
-        store.pickCity(LONDON)
-        store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
+        store.pickCity(NEW_YORK)
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
         assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
         assertFalse(WeatherUpdater.refresh(context) { "<html>Sign in to the Wi-Fi</html>" })
         assertEquals(SAMPLE_TIME, store.forecast?.fetchedAt)
@@ -43,9 +44,9 @@ class WeatherUpdaterTest {
 
     @Test
     fun `forgets the old city's weather when another is picked`() {
-        store.pickCity(LONDON)
-        store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
-        store.pickCity(LONDON)
+        store.pickCity(NEW_YORK)
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.pickCity(NEW_YORK)
         assertNotNull(store.forecast)
         store.pickCity(Place("Paris, France", 48.85, 2.35))
         assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
@@ -54,7 +55,7 @@ class WeatherUpdaterTest {
 
     @Test
     fun `drops an answer for a city the person has left meanwhile`() {
-        store.pickCity(LONDON)
+        store.pickCity(NEW_YORK)
         val refreshed =
             WeatherUpdater.refresh(context) {
                 store.pickCity(Place("Paris, France", 48.85, 2.35))
@@ -65,13 +66,26 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `starting twice keeps one hourly job`() {
+    fun `starting twice keeps one repeating job`() {
         val scheduler = context.getSystemService(JobScheduler::class.java)
         RefreshJob.start(context)
         RefreshJob.start(context)
         assertEquals(1, scheduler.allPendingJobs.count { it.isPeriodic })
         RefreshJob.stop(context)
         assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
+    }
+
+    @Test
+    fun `a new refresh interval replaces the running one, and starts nothing without a widget`() {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        store.refreshEvery = Duration.ofMinutes(15)
+        RefreshJob.reschedule(context)
+        assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
+        RefreshJob.start(context)
+        store.refreshEvery = Duration.ofHours(6)
+        RefreshJob.reschedule(context)
+        val intervals = scheduler.allPendingJobs.filter { it.isPeriodic }.map { it.intervalMillis }
+        assertEquals(listOf(Duration.ofHours(6).toMillis()), intervals)
     }
 
     @Test

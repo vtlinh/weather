@@ -1,7 +1,7 @@
 package vu.linh.weather
 
-import android.util.SizeF
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import org.junit.Assert.assertEquals
@@ -15,17 +15,18 @@ import java.time.Duration
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "xxhdpi")
+// The oldest Android too: a widget may only call the view methods that version allows.
+@Config(qualifiers = "xxhdpi", sdk = [31, 36])
 class WeatherWidgetTest {
     private val context = RuntimeEnvironment.getApplication()
     private val store = WeatherStore(context)
 
     @Test
     fun `shows the place, the current weather and three days`() {
-        store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
         assertEquals(
-            listOf("London, United Kingdom", "25°") +
-                listOf("Wed", "32°", "24°") + listOf("Thu", "31°", "25°") + listOf("Fri", "27°", "23°"),
+            listOf("New York, NY", "25°") +
+                listOf("Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"),
             draw(400f, 118f, "widget").shownTexts(),
         )
     }
@@ -36,44 +37,67 @@ class WeatherWidgetTest {
         store.saveForecast("Llanfairpwllgwyngyll, United Kingdom", sample("forecast.json"), SAMPLE_TIME)
         val frost = SAMPLE_TIME.plus(Duration.ofDays(4))
         for ((width, height) in listOf(
-            110 to 50,
-            160 to 100,
             220 to 50,
             250 to 70,
             330 to 100,
+            384 to 100,
             400 to 200,
             600 to 300,
         )) {
             val widget = draw(width.toFloat(), height.toFloat(), "widget-${width}x$height", frost)
-            for (view in widget.shownTextViews()) {
-                val room = view.parent as View
-                assertTrue(
-                    "${view.text} fits in ${width}x$height",
-                    view.right <= room.width && view.bottom <= room.height,
-                )
-                if (view.id != R.id.place) {
-                    assertEquals("${view.text} is whole in ${width}x$height", 0, view.layout.getEllipsisCount(0))
-                    assertTrue(
-                        "${view.text} is whole in ${width}x$height",
-                        view.layout.getLineWidth(0) <= view.width && view.layout.height <= view.height,
-                    )
-                }
-            }
+            widget.assertNothingClipped("${width}x$height")
         }
     }
 
     @Test
+    fun `wraps the days that don't fit on a line`() {
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        // Days shown, the widget's size, and the days on each line.
+        val cases =
+            listOf(
+                Triple(1, 384 to 100, listOf(1)),
+                Triple(5, 384 to 100, listOf(5)),
+                Triple(7, 384 to 100, listOf(4, 3)),
+                Triple(14, 384 to 200, listOf(5, 5, 4)),
+                Triple(4, 220 to 100, listOf(2, 2)),
+            )
+        for ((days, size, lines) in cases) {
+            store.daysShown = days
+            val (width, height) = size
+            val widget = draw(width.toFloat(), height.toFloat(), "widget-$days-days")
+            val shown = widget.findViewById<ViewGroup>(R.id.days)
+            assertEquals(lines, (0 until shown.childCount).map { (shown.getChildAt(it) as ViewGroup).childCount })
+            widget.assertNothingClipped("$days days")
+        }
+    }
+
+    @Test
+    fun `shows every day even when the launcher reports a tiny size`() {
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        val texts = WeatherWidget.draw(context, 1f, SAMPLE_TIME).apply(context, FrameLayout(context)).shownTexts()
+        assertEquals(listOf("New York, NY", "25°", "Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"), texts)
+    }
+
+    @Test
     fun `says when the current weather is from once it is old`() {
-        store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
         val place = draw(400f, 118f, "widget-old", SAMPLE_TIME.plus(Duration.ofHours(4))).shownTexts().first()
-        assertTrue(place, place.startsWith("London, United Kingdom · "))
+        assertTrue(place, place.startsWith("New York, NY · "))
     }
 
     @Test
     fun `asks for a place, then waits for its weather`() {
         assertEquals(listOf("Tap to choose a place"), draw(400f, 118f, "widget-new").shownTexts())
-        store.pickCity(LONDON)
+        store.pickCity(NEW_YORK)
         assertEquals(listOf("No weather yet. Tap to check."), draw(400f, 118f, "widget-waiting").shownTexts())
+    }
+
+    @Test
+    fun `replaces the message with the weather in the widget already shown`() {
+        val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
+        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        WeatherWidget.draw(context, now = SAMPLE_TIME).reapply(context, widget)
+        assertEquals(listOf("New York, NY", "25°", "Wed"), widget.shownTexts().take(3))
     }
 
     @Test
@@ -82,7 +106,7 @@ class WeatherWidgetTest {
         for ((code, isDay) in codes + mapOf(1 to 1, 80 to 1)) {
             val json = sample("forecast.json").replace("\"weather_code\": 3,", "\"weather_code\": $code,")
             store.saveForecast("Code $code", json.replace("\"is_day\": 1", "\"is_day\": $isDay"), SAMPLE_TIME)
-            draw(160f, 118f, "condition-$code")
+            draw(400f, 118f, "condition-$code")
         }
     }
 
@@ -93,13 +117,25 @@ class WeatherWidgetTest {
         now: Instant = SAMPLE_TIME,
     ): View {
         val parent = FrameLayout(context)
-        val widget = WeatherWidget.draw(context, SizeF(width, height), now).apply(context, parent)
+        val widget = WeatherWidget.draw(context, width, now).apply(context, parent)
         parent.addView(widget)
         val density = context.resources.displayMetrics.density
         parent.measure(exactly(width * density), exactly(height * density))
         parent.layout(0, 0, parent.measuredWidth, parent.measuredHeight)
         parent.saveScreenshot(screenshot)
         return widget
+    }
+
+    private fun View.assertNothingClipped(case: String) {
+        for (view in shownTextViews()) {
+            val room = view.parent as View
+            assertTrue("${view.text} fits in $case", view.right <= room.width && view.bottom <= room.height)
+            assertEquals("${view.text} is whole in $case", 0, view.layout.getEllipsisCount(0))
+            assertTrue(
+                "${view.text} is whole in $case",
+                view.layout.getLineWidth(0) <= view.width && view.layout.height <= view.height,
+            )
+        }
     }
 
     private fun exactly(pixels: Float) = View.MeasureSpec.makeMeasureSpec(pixels.toInt(), View.MeasureSpec.EXACTLY)

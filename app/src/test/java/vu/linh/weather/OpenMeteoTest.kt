@@ -30,15 +30,15 @@ class OpenMeteoTest {
                 Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31, 25),
                 Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27, 23),
             ),
-            weather.daysFrom(SAMPLE_TIME),
+            weather.daysFrom(SAMPLE_TIME, 3),
         )
     }
 
     @Test
     fun `an old forecast moves on with the date until it runs out`() {
-        val lastDay = weather.daysFrom(Instant.parse("2026-12-29T23:59:00Z"))
-        assertEquals(listOf(LocalDate.of(2026, 12, 29)), lastDay.map(Day::date))
-        assertEquals(emptyList<Day>(), weather.daysFrom(Instant.parse("2026-12-30T00:00:00Z")))
+        val lastDay = weather.daysFrom(Instant.parse("2027-01-08T04:59:00Z"), 3)
+        assertEquals(listOf(LocalDate.of(2027, 1, 7)), lastDay.map(Day::date))
+        assertEquals(emptyList<Day>(), weather.daysFrom(Instant.parse("2027-01-08T05:00:00Z"), 3))
     }
 
     @Test
@@ -46,8 +46,8 @@ class OpenMeteoTest {
         val language = Locale.getDefault()
         Locale.setDefault(Locale.GERMANY)
         try {
-            val url = OpenMeteo.forecastUrl(LONDON)
-            assertTrue(url, "latitude=51.51&longitude=-0.13&" in url)
+            val url = OpenMeteo.forecastUrl(NEW_YORK)
+            assertTrue(url, "latitude=40.71&longitude=-74.01&" in url)
         } finally {
             Locale.setDefault(language)
         }
@@ -55,7 +55,7 @@ class OpenMeteoTest {
 
     @Test
     fun `refuses an answer with an unknown time zone`() {
-        val json = sample("forecast.json").replace("Europe/London", "Mars/Olympus")
+        val json = sample("forecast.json").replace("America/New_York", "Mars/Olympus")
         assertThrows(JSONException::class.java) { OpenMeteo.parseForecast(json) }
     }
 
@@ -81,6 +81,8 @@ class OpenMeteoTest {
         assertEquals("London, United Kingdom", cities[0].place.name)
         assertEquals("London, England, United Kingdom", cities[0].fullName)
         assertEquals("London, Ontario, Canada", cities[1].fullName)
+        assertEquals("London, Canada", cities[1].place.name)
+        assertEquals("London, OH", cities[2].place.name)
         assertEquals(emptyList<City>(), OpenMeteo.parseCities("""{"generationtime_ms":0.5}"""))
     }
 }

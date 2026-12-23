@@ -8,9 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.format.DateFormat
+import android.text.style.RelativeSizeSpan
+import android.text.style.TypefaceSpan
 import android.util.SizeF
-import android.util.TypedValue.COMPLEX_UNIT_DIP
 import android.view.View
 import android.widget.RemoteViews
 import java.time.Duration
@@ -40,22 +43,25 @@ class WeatherWidget : AppWidgetProvider() {
     override fun onDisabled(context: Context) = RefreshJob.stop(context)
 
     companion object {
-        /** The widget the sizes below are drawn for; others scale them. */
-        val DESIGN_SIZE = SizeF(340f, 118f)
+        /** In dp, for a launcher that reports no size. */
+        private const val USUAL_WIDTH = 340f
 
-        /** Narrower than this, the widget shows only the current weather. */
-        private const val DAYS_MIN_WIDTH = 220f
+        /** The share of the width that widget.xml gives the days. */
+        private const val DAYS_SHARE = 0.58f
 
-        /** Lower than this, the widget leaves out the place's name. */
-        private const val PLACE_MIN_HEIGHT = 70f
+        /** In dp. Narrower than this, a day's temperatures get hard to read. */
+        private const val DAY_MIN_WIDTH = 44f
 
-        /** What the current weather alone is drawn for, in place of [DESIGN_SIZE]'s width. */
-        private const val WIDTH_WITHOUT_DAYS = 150f
+        /** Whatever width the launcher reports. */
+        private const val MIN_DAYS_PER_LINE = 3
 
-        /** What the weather without the place's name is drawn for, in place of [DESIGN_SIZE]'s height. */
-        private const val HEIGHT_WITHOUT_PLACE = 68f
+        /** What widget.xml and widget_line.xml give the weather's height and a line of days. */
+        private const val WEATHER_WEIGHT = 90f
+        private const val LINE_WEIGHT = 58f
+        private const val LINE_GAP = 6f
 
-        private val STALE_AFTER = Duration.ofHours(3)
+        /** How late a refresh can be before the widget says when the weather is from. */
+        private val REFRESH_MARGIN = Duration.ofHours(2)
 
         fun redrawAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -75,9 +81,9 @@ class WeatherWidget : AppWidgetProvider() {
                     Intent(context, MainActivity::class.java),
                     PendingIntent.FLAG_IMMUTABLE,
                 )
-            // One size for each way the phone can be held.
-            val sizes = sizesOf(manager.getAppWidgetOptions(id)).ifEmpty { listOf(DESIGN_SIZE) }
-            val views = sizes.associateWith { draw(context, it) }
+            // One for each way the phone can be held; the launcher shows the one that fits.
+            val sizes = sizesOf(manager.getAppWidgetOptions(id)).ifEmpty { listOf(SizeF(USUAL_WIDTH, 0f)) }
+            val views = sizes.associateWith { draw(context, it.width) }
             views.values.forEach { it.setOnClickPendingIntent(android.R.id.background, openApp) }
             manager.updateAppWidget(id, RemoteViews(views))
         }
@@ -90,97 +96,111 @@ class WeatherWidget : AppWidgetProvider() {
                 options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES)
             }.orEmpty().distinct()
 
-        /** The widget at [size] in dp, showing what [WeatherStore] holds. */
+        /**
+         * The widget, showing what [WeatherStore] holds. [width], in dp, only decides how many days share
+         * a line. The layout fits itself to the space it gets, because some launchers report a size far
+         * from the one they show the widget at.
+         */
         fun draw(
             context: Context,
-            size: SizeF,
+            width: Float = USUAL_WIDTH,
             now: Instant = Instant.now(),
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget)
             val store = WeatherStore(context)
             val forecast = store.forecast
-            val days = forecast?.weather?.daysFrom(now).orEmpty()
+            val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
+            val hasWeather = forecast != null && days.isNotEmpty()
+            // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
+            views.setVisible(R.id.place, hasWeather)
+            views.setVisible(R.id.weather, hasWeather)
+            views.setVisible(R.id.message, !hasWeather)
             if (forecast == null || days.isEmpty()) {
                 val choosePlace = store.place == null && !store.followsPhone
                 views.setTextViewText(
                     R.id.message,
                     context.getText(if (choosePlace) R.string.tap_to_choose_place else R.string.no_weather_yet),
                 )
-                views.setViewVisibility(R.id.message, View.VISIBLE)
-                views.setViewVisibility(R.id.weather, View.GONE)
-                views.setViewVisibility(R.id.place, View.GONE)
                 return views
             }
 
-            val showDays = size.width >= DAYS_MIN_WIDTH
-            val showPlace = size.height >= PLACE_MIN_HEIGHT
-            val scale =
-                minOf(
-                    size.width / if (showDays) DESIGN_SIZE.width else WIDTH_WITHOUT_DAYS,
-                    size.height / if (showPlace) DESIGN_SIZE.height else HEIGHT_WITHOUT_PLACE,
-                ).coerceIn(0.6f, 1.6f)
-
-            views.setViewVisibility(R.id.place, if (showPlace) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.place, placeLine(context, forecast, now))
-            views.setTextSize(R.id.place, 13f * scale)
-            val density = context.resources.displayMetrics.density
-            val sidePadding = (18 * scale * density).toInt()
-            views.setViewPadding(R.id.place, sidePadding, (13 * scale * density).toInt(), sidePadding, 0)
+            views.setTextViewText(R.id.place, placeLine(context, forecast, store.refreshEvery + REFRESH_MARGIN, now))
 
             val weather = forecast.weather
-            views.setIcon(context, weather.condition, weather.isDay, 36f * scale)
+            views.setIcon(context, weather.condition, weather.isDay)
             views.setTextViewText(R.id.temperature, context.getString(R.string.degrees, weather.temperature))
-            views.setTextSize(R.id.temperature, 40f * scale)
 
-            views.setViewVisibility(R.id.days, if (showDays) View.VISIBLE else View.GONE)
             views.removeAllViews(R.id.days)
-            if (showDays) days.forEach { views.addView(R.id.days, drawDay(context, it, scale)) }
+            val mostPerLine = (width * DAYS_SHARE / DAY_MIN_WIDTH).toInt().coerceAtLeast(MIN_DAYS_PER_LINE)
+            val lineCount = ceilDiv(days.size, mostPerLine)
+            // As even as possible, so that days on two lines get the most room.
+            val perLine = ceilDiv(days.size, lineCount)
+            views.setFloat(R.id.days, "setWeightSum", maxOf(WEATHER_WEIGHT, lineCount * (LINE_WEIGHT + LINE_GAP)))
+            for (daysOfLine in days.chunked(perLine)) {
+                val line = RemoteViews(context.packageName, R.layout.widget_line)
+                // The last line may have fewer days, which stay under the ones above.
+                line.setFloat(R.id.line, "setWeightSum", perLine.toFloat())
+                daysOfLine.forEach { line.addView(R.id.line, drawDay(context, it)) }
+                views.addView(R.id.days, line)
+            }
             return views
         }
+
+        private fun ceilDiv(
+            count: Int,
+            size: Int,
+        ) = (count + size - 1) / size
 
         private fun drawDay(
             context: Context,
             day: Day,
-            scale: Float,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_day)
             val weekday = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
             views.setTextViewText(R.id.weekday, weekday)
-            views.setTextSize(R.id.weekday, 13f * scale)
-            views.setIcon(context, day.condition, isDay = true, 20f * scale)
-            views.setTextViewText(R.id.high, context.getString(R.string.degrees, day.high))
-            views.setTextSize(R.id.high, 14.5f * scale)
-            views.setTextViewText(R.id.low, context.getString(R.string.degrees, day.low))
-            views.setTextSize(R.id.low, 11.5f * scale)
+            views.setIcon(context, day.condition, isDay = true)
+            views.setTextViewText(R.id.high_low, highLow(context, day))
             return views
+        }
+
+        /** The high, then the low, smaller and lighter. One text, so that both shrink together to fit. */
+        private fun highLow(
+            context: Context,
+            day: Day,
+        ): CharSequence {
+            val text = SpannableStringBuilder(context.getString(R.string.degrees, day.high))
+            val lowStart = text.length
+            text.append(context.getString(R.string.degrees, day.low))
+            for (span in listOf(RelativeSizeSpan(0.8f), TypefaceSpan("sans-serif-light"))) {
+                text.setSpan(span, lowStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            return text
         }
 
         /** The place, and once the current weather is no longer current, the time it is from. */
         private fun placeLine(
             context: Context,
             forecast: Forecast,
+            staleAfter: Duration,
             now: Instant,
         ): String {
-            if (Duration.between(forecast.fetchedAt, now) < STALE_AFTER) return forecast.placeName
+            if (Duration.between(forecast.fetchedAt, now) < staleAfter) return forecast.placeName
             val time = DateFormat.getTimeFormat(context).format(Date.from(forecast.fetchedAt))
             return context.getString(R.string.place_at_time, forecast.placeName, time)
         }
 
-        private fun RemoteViews.setTextSize(
+        private fun RemoteViews.setVisible(
             id: Int,
-            dp: Float,
-        ) = setTextViewTextSize(id, COMPLEX_UNIT_DIP, dp)
+            visible: Boolean,
+        ) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
         private fun RemoteViews.setIcon(
             context: Context,
             condition: Condition,
             isDay: Boolean,
-            dp: Float,
         ) {
             setImageViewResource(R.id.icon, if (isDay) condition.dayIcon else condition.nightIcon)
             setContentDescription(R.id.icon, context.getText(condition.label))
-            setViewLayoutWidth(R.id.icon, dp, COMPLEX_UNIT_DIP)
-            setViewLayoutHeight(R.id.icon, dp, COMPLEX_UNIT_DIP)
         }
     }
 }
