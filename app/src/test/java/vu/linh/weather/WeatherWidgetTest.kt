@@ -3,8 +3,10 @@ package vu.linh.weather
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +25,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the place, the current weather and three days`() {
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         assertEquals(
             listOf("New York, NY", "25°") +
                 listOf("Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"),
@@ -34,7 +36,9 @@ class WeatherWidgetTest {
     @Test
     fun `fits every size without clipping`() {
         // The widest texts: two-digit frost and a long name.
-        store.saveForecast("Llanfairpwllgwyngyll, United Kingdom", sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(
+            FetchedForecast("Llanfairpwllgwyngyll, United Kingdom", sample("forecast.json"), SAMPLE_TIME),
+        )
         val frost = SAMPLE_TIME.plus(Duration.ofDays(4))
         for ((width, height) in listOf(
             220 to 50,
@@ -50,8 +54,18 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `shows what is seen now as today's weather, while it is current`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
+        assertEquals(listOf("Clear", "Clear", "Partly cloudy", "Rain"), draw(400f, 118f, "widget-observed").icons())
+        val later = SAMPLE_TIME.plus(Duration.ofHours(4))
+        assertEquals("Light rain", draw(400f, 118f, "widget-observed-old", later).icons()[1])
+    }
+
+    private fun View.icons() = descendants().filterIsInstance<ImageView>().mapNotNull { it.contentDescription }
+
+    @Test
     fun `wraps the days that don't fit on a line`() {
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         // Days shown, the widget's size, and the days on each line.
         val cases =
             listOf(
@@ -73,14 +87,55 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows every day even when the launcher reports a tiny size`() {
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val texts = WeatherWidget.draw(context, 1f, SAMPLE_TIME).apply(context, FrameLayout(context)).shownTexts()
         assertEquals(listOf("New York, NY", "25°", "Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"), texts)
     }
 
     @Test
+    fun `adds lines of hours`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        for ((hours, size, lines) in listOf(
+            Triple(6, 384 to 180, listOf(6)),
+            Triple(12, 384 to 246, listOf(6, 6)),
+            Triple(24, 384 to 310, listOf(8, 8, 8)),
+            Triple(24, 220 to 374, listOf(6, 6, 6, 6)),
+        )) {
+            store.hoursShown = hours
+            val (width, height) = size
+            val widget = draw(width.toFloat(), height.toFloat(), "widget-$hours-hours-$width")
+            val shown = listOf(R.id.hours_1, R.id.hours_2, R.id.hours_3, R.id.hours_4)
+            assertEquals(lines, shown.map { widget.findViewById<ViewGroup>(it).childCount }.filter { it > 0 })
+            widget.assertNothingClipped("$hours hours at $width")
+        }
+    }
+
+    @Test
+    fun `shows home only in another state or country`() {
+        val clear = FetchedForecast("Boston, MA", sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.home = Place("Boston, MA", 42.36, -71.06)
+        store.saveHomeForecast(clear)
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        assertFalse("Home 25°" in draw(384f, 100f, "widget-picked").shownTexts())
+
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val away = draw(384f, 100f, "widget-away")
+        assertTrue("Home 25°" in away.shownTexts())
+        away.assertNothingClipped("away")
+        store.showsHome = false
+        assertFalse("Home 25°" in draw(384f, 100f, "widget-home-off").shownTexts())
+        store.showsHome = true
+        store.savePhonePlace(Place("Worcester, MA", 42.26, -71.8))
+        assertFalse("Home 25°" in draw(384f, 100f, "widget-near-home").shownTexts())
+    }
+
+    @Test
     fun `says when the current weather is from once it is old`() {
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val place = draw(400f, 118f, "widget-old", SAMPLE_TIME.plus(Duration.ofHours(4))).shownTexts().first()
         assertTrue(place, place.startsWith("New York, NY · "))
     }
@@ -95,7 +150,7 @@ class WeatherWidgetTest {
     @Test
     fun `replaces the message with the weather in the widget already shown`() {
         val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         WeatherWidget.draw(context, now = SAMPLE_TIME).reapply(context, widget)
         assertEquals(listOf("New York, NY", "25°", "Wed"), widget.shownTexts().take(3))
     }
@@ -105,7 +160,9 @@ class WeatherWidgetTest {
         val codes = mapOf(0 to 0, 2 to 0, 3 to 1, 45 to 1, 61 to 1, 63 to 1, 71 to 1, 95 to 1)
         for ((code, isDay) in codes + mapOf(1 to 1, 80 to 1)) {
             val json = sample("forecast.json").replace("\"weather_code\": 3,", "\"weather_code\": $code,")
-            store.saveForecast("Code $code", json.replace("\"is_day\": 1", "\"is_day\": $isDay"), SAMPLE_TIME)
+            store.saveForecast(
+                FetchedForecast("Code $code", json.replace("\"is_day\": 1", "\"is_day\": $isDay"), SAMPLE_TIME),
+            )
             draw(400f, 118f, "condition-$code")
         }
     }

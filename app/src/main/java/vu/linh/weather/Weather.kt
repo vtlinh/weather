@@ -2,13 +2,18 @@ package vu.linh.weather
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 data class Place(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-)
+) {
+    /** The state in the United States and the country elsewhere, as [placeName] writes them. */
+    val area: String
+        get() = name.substringAfterLast(", ")
+}
 
 data class Day(
     val date: LocalDate,
@@ -17,13 +22,25 @@ data class Day(
     val low: Int,
 )
 
+data class Hour(
+    /** The local time at the place. */
+    val time: LocalDateTime,
+    val condition: Condition,
+    val isDay: Boolean,
+    val temperature: Int,
+)
+
 data class Weather(
     val temperature: Int,
     val condition: Condition,
     val isDay: Boolean,
     val zone: ZoneId,
     private val forecast: List<Day>,
+    private val hours: List<Hour>,
 ) {
+    /** With what a weather station sees now, when one does, in place of the model's estimate. */
+    fun seenAs(observed: Condition?): Weather = if (observed == null) this else copy(condition = observed)
+
     /** Up to [count] days from today on, in the place's own time zone. Fewer once the forecast runs out. */
     fun daysFrom(
         now: Instant,
@@ -32,21 +49,31 @@ data class Weather(
         val today = now.atZone(zone).toLocalDate()
         return forecast.filter { it.date >= today }.take(count)
     }
+
+    /** Up to [count] hours, from the next full one on. */
+    fun hoursFrom(
+        now: Instant,
+        count: Int,
+    ): List<Hour> {
+        val current = now.atZone(zone).toLocalDateTime()
+        return hours.filter { it.time > current }.take(count)
+    }
 }
 
 enum class Condition(
     val label: Int,
     val dayIcon: Int,
     val nightIcon: Int = dayIcon,
+    val isWet: Boolean = false,
 ) {
     CLEAR(R.string.clear, R.drawable.weather_clear_day, R.drawable.weather_clear_night),
     PARTLY_CLOUDY(R.string.partly_cloudy, R.drawable.weather_partly_cloudy_day, R.drawable.weather_partly_cloudy_night),
     CLOUDY(R.string.cloudy, R.drawable.weather_cloudy),
     FOG(R.string.fog, R.drawable.weather_fog),
-    LIGHT_RAIN(R.string.light_rain, R.drawable.weather_light_rain),
-    RAIN(R.string.rain, R.drawable.weather_rain),
-    SNOW(R.string.snow, R.drawable.weather_snow),
-    THUNDERSTORM(R.string.thunderstorm, R.drawable.weather_thunderstorm),
+    LIGHT_RAIN(R.string.light_rain, R.drawable.weather_light_rain, isWet = true),
+    RAIN(R.string.rain, R.drawable.weather_rain, isWet = true),
+    SNOW(R.string.snow, R.drawable.weather_snow, isWet = true),
+    THUNDERSTORM(R.string.thunderstorm, R.drawable.weather_thunderstorm, isWet = true),
     ;
 
     companion object {
@@ -60,6 +87,13 @@ enum class Condition(
                 63, 65, 67, 81, 82 -> RAIN
                 in 71..77, 85, 86 -> SNOW
                 in 95..99 -> THUNDERSTORM
+                else -> CLOUDY
+            }
+
+        fun ofClouds(percent: Int): Condition =
+            when {
+                percent < 25 -> CLEAR
+                percent < 75 -> PARTLY_CLOUDY
                 else -> CLOUDY
             }
     }

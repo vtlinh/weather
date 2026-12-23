@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import java.time.Duration
 import kotlin.concurrent.thread
 
 /** Keeps the widgets current: as often as the person wants, and once right away when a widget appears. */
@@ -13,6 +14,7 @@ class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
             val refreshed = WeatherUpdater.refresh(applicationContext)
+            Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             jobFinished(params, params.jobId == NOW && !refreshed)
         }
         return true

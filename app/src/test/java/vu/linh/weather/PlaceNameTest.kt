@@ -67,7 +67,7 @@ class PlaceNameTest {
     }
 
     private fun forecastOnly(url: String): String =
-        if ("open-meteo" in url) sample("forecast.json") else throw IOException("offline")
+        if ("api.open-meteo" in url) sample("forecast.json") else throw IOException("offline")
 
     private fun phoneIsInNewYork() {
         shadowOf(context).grantPermissions(ACCESS_COARSE_LOCATION)

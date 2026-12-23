@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -35,6 +36,29 @@ class OpenMeteoTest {
     }
 
     @Test
+    fun `shows the hours from the next full one`() {
+        val hours = weather.hoursFrom(SAMPLE_TIME.plusSeconds(600), 4)
+        assertEquals(listOf(10, 11, 12, 13), hours.map { it.time.hour })
+        // A likely storm without a drop is only its clouds.
+        val expected = listOf(Condition.PARTLY_CLOUDY, Condition.LIGHT_RAIN, Condition.CLOUDY, Condition.SNOW)
+        assertEquals(expected, hours.map(Hour::condition))
+        assertEquals(23, hours.first().temperature)
+    }
+
+    @Test
+    fun `reads a forecast an older version of the app fetched`() {
+        val json = JSONObject(sample("forecast.json"))
+        json.remove("hourly")
+        json.getJSONObject("current").apply {
+            remove("precipitation")
+            remove("cloud_cover")
+        }
+        val old = OpenMeteo.parseForecast(json.toString())
+        assertEquals(Condition.CLOUDY, old.condition)
+        assertEquals(emptyList<Hour>(), old.hoursFrom(SAMPLE_TIME, 6))
+    }
+
+    @Test
     fun `an old forecast moves on with the date until it runs out`() {
         val lastDay = weather.daysFrom(Instant.parse("2027-01-08T04:59:00Z"), 3)
         assertEquals(listOf(LocalDate.of(2027, 1, 7)), lastDay.map(Day::date))
@@ -47,7 +71,7 @@ class OpenMeteoTest {
         Locale.setDefault(Locale.GERMANY)
         try {
             val url = OpenMeteo.forecastUrl(NEW_YORK)
-            assertTrue(url, "latitude=40.71&longitude=-74.01&" in url)
+            assertTrue(url, "latitude=40.714&longitude=-74.006&" in url)
         } finally {
             Locale.setDefault(language)
         }
@@ -57,6 +81,23 @@ class OpenMeteoTest {
     fun `refuses an answer with an unknown time zone`() {
         val json = sample("forecast.json").replace("America/New_York", "Mars/Olympus")
         assertThrows(JSONException::class.java) { OpenMeteo.parseForecast(json) }
+    }
+
+    @Test
+    fun `shows no rain or storm while nothing falls`() {
+        fun now(
+            precipitation: Double,
+            clouds: Int,
+        ): Condition {
+            val json = JSONObject(sample("forecast.json"))
+            val current = json.getJSONObject("current")
+            current.put("weather_code", 95).put("precipitation", precipitation).put("cloud_cover", clouds)
+            return OpenMeteo.parseForecast(json.toString()).condition
+        }
+        assertEquals(Condition.THUNDERSTORM, now(0.4, 100))
+        assertEquals(Condition.CLOUDY, now(0.0, 90))
+        assertEquals(Condition.PARTLY_CLOUDY, now(0.0, 40))
+        assertEquals(Condition.CLEAR, now(0.0, 10))
     }
 
     @Test

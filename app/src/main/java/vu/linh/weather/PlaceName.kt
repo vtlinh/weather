@@ -47,7 +47,7 @@ object BigDataCloud {
         language: String,
     ): String =
         "https://api.bigdatacloud.net/data/reverse-geocode-client" +
-            // About a kilometre, as for the forecast.
+            // About a kilometer: enough for a city's name.
             "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, latitude, longitude) +
             "&localityLanguage=$language"
 

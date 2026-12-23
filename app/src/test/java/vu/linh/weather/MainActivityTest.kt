@@ -42,7 +42,7 @@ class MainActivityTest {
     private fun checkScreen(screenshot: String) {
         val application = RuntimeEnvironment.getApplication()
         // A forecast without a chosen place: the screen shows it and doesn't go online for a new one.
-        WeatherStore(application).saveForecast(NEW_YORK.name, sample("forecast.json"), Instant.now())
+        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
         shadowOf(AppWidgetManager.getInstance(application)).setRequestPinAppWidgetSupported(true)
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val screen = activity.window.decorView
