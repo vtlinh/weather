@@ -42,6 +42,12 @@ class WeatherStationsTest {
     }
 
     @Test
+    fun `searches as far east and west in the north`() {
+        val url = WeatherStations.url(Place("Helsinki, Finland", 60.0, 25.0))
+        assertTrue(url, url.endsWith("bbox=59.70,24.40,60.30,25.60"))
+    }
+
+    @Test
     fun `a refresh keeps what the station sees, and works without one`() {
         val context = RuntimeEnvironment.getApplication()
         val store = WeatherStore(context)

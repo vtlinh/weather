@@ -6,14 +6,15 @@ import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.cos
 
 /**
  * What airport weather stations see, from the free API of the US Aviation Weather Center, which covers the
  * world. Open-Meteo's "current" weather is a model's estimate and can show a storm where there is none.
  */
 object WeatherStations {
-    /** In degrees, a little more than [NEARBY_METERS] away from the poles. */
-    private const val SEARCH_MARGIN = 0.4
+    /** In degrees of latitude, a little more than [NEARBY_METERS]. */
+    private const val SEARCH_MARGIN = 0.3
 
     /** Farther away, the sky is too often another one. */
     private const val NEARBY_METERS = 30_000f
@@ -21,14 +22,17 @@ object WeatherStations {
     /** Stations report every hour, some every half hour. */
     private val RECENT = Duration.ofMinutes(100)
 
-    fun url(place: Place): String =
-        "https://aviationweather.gov/api/data/metar?format=json&bbox=%.1f,%.1f,%.1f,%.1f".format(
+    fun url(place: Place): String {
+        // Degrees of longitude get shorter toward the poles, where this stops short of dividing by zero.
+        val margin = SEARCH_MARGIN / cos(Math.toRadians(place.latitude)).coerceAtLeast(0.1)
+        return "https://aviationweather.gov/api/data/metar?format=json&bbox=%.2f,%.2f,%.2f,%.2f".format(
             Locale.ROOT,
             place.latitude - SEARCH_MARGIN,
-            place.longitude - SEARCH_MARGIN,
+            place.longitude - margin,
             place.latitude + SEARCH_MARGIN,
-            place.longitude + SEARCH_MARGIN,
+            place.longitude + margin,
         )
+    }
 
     /** What the nearest station with a recent, usable report sees. Null when there is none. */
     fun parse(
