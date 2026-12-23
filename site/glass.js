@@ -234,7 +234,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
   }
   let last = performance.now();
   let frame = requestAnimationFrame(function next(now) {
-    const seconds = Math.min(0.05, (now - last) / 1000);
+    const seconds = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
     draw(seconds, now);
     strike(seconds);

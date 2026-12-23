@@ -28,11 +28,11 @@ import java.time.Instant
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
     @Test
-    @Config(qualifiers = "w360dp-h800dp-notnight-xhdpi")
+    @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
     fun `light screen fits`() = checkScreen("app-light")
 
     @Test
-    @Config(qualifiers = "w360dp-h800dp-night-xhdpi")
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `dark screen fits`() = checkScreen("app-dark")
 
     @Test
@@ -51,7 +51,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `remembers the unit, and refreshes only once there is a place`() {
+    fun `remembers the unit, and offers a refresh only once there is a place`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         activity.findViewById<Spinner>(R.id.temperature_unit).setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
@@ -64,7 +64,7 @@ class MainActivityTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h800dp-night-xhdpi")
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the items of a list have room at their sides`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val spinner = activity.findViewById<Spinner>(R.id.days_shown)
@@ -102,6 +102,8 @@ class MainActivityTest {
         assertTrue(shown.any { it.id == R.id.search } && shown.any { it.id == R.id.use_my_location })
         for (view in shown.filter { it.text.isNotEmpty() }) {
             val visible = Rect()
+            // Scrolls there if need be, as the person would.
+            view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true)
             assertTrue("${view.text} is on the screen", view.getGlobalVisibleRect(visible))
             assertEquals("${view.text} is not clipped", view.height, visible.height())
         }

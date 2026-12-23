@@ -9,10 +9,11 @@ const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
 
 // To see another weather than New York has now: ?sky=snow, and &sun=-20 for the sun's height in degrees.
 const asked = new URLSearchParams(location.search);
-const askedSky = asked.get("sky") in LABELS ? asked.get("sky") : null;
+const askedSky = Object.hasOwn(LABELS, asked.get("sky")) ? asked.get("sky") : null;
 const sunNow = () => (asked.has("sun") ? Number(asked.get("sun")) || 0 : sunHeight(new Date()));
 
-let condition = askedSky ?? "partly-cloudy";
+// Until New York's weather is here, that of the widget's picture.
+let condition = askedSky ?? "cloudy";
 let stop = () => {};
 
 function draw() {
@@ -59,8 +60,11 @@ function showWidget(weather) {
     column.className = "day";
     text("weekday", day.weekday, column);
     icon(day.condition, day.isDay, column);
-    text("high", `${day.high}°`, column);
-    text("low", `${day.low}°`, column.lastChild);
+    const temperatures = document.createElement("span");
+    temperatures.className = "temperatures";
+    temperatures.append(`${day.high}°`);
+    text("low", `${day.low}°`, temperatures);
+    column.append(temperatures);
     widget.append(column);
   }
   document.getElementById("widget").replaceWith(widget);

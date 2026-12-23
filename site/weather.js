@@ -1,5 +1,6 @@
 // The weather in New York right now, for the page's widget and the scene behind it.
-// The same sources and rules as the app: OpenMeteo.kt and WeatherStations.kt.
+// Read as the app reads it, in OpenMeteo.kt and WeatherStations.kt. Only the station's report comes from another
+// service, because the app's doesn't answer web pages.
 
 const FORECAST =
   "https://api.open-meteo.com/v1/forecast?latitude=40.779&longitude=-73.969" +
@@ -46,12 +47,14 @@ function modelledCondition(current) {
 
 /** Null when the station's words name no weather this page draws. */
 function conditionOfWords(words) {
+  if (/vicinity/i.test(words)) return null;
   if (/thunder/i.test(words)) return "thunderstorm";
   if (/snow|sleet|ice pellets/i.test(words)) return "snow";
   if (/light rain|drizzle/i.test(words)) return "light-rain";
   if (/rain|showers/i.test(words)) return "rain";
   if (/fog/i.test(words) && !/mist/i.test(words)) return "fog";
-  if (/partly|few clouds/i.test(words)) return "partly-cloudy";
+  if (/few clouds/i.test(words)) return "clear";
+  if (/partly/i.test(words)) return "partly-cloudy";
   if (/cloudy|overcast/i.test(words)) return "cloudy";
   if (/clear|fair|sunny/i.test(words)) return "clear";
   return null;
