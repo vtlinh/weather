@@ -1,0 +1,70 @@
+package vu.linh.weather
+
+import android.content.Context
+import org.json.JSONObject
+import java.time.Instant
+
+data class Forecast(
+    val placeName: String,
+    val fetchedAt: Instant,
+    val weather: Weather,
+)
+
+/** What the app remembers: the place the person wants, and the last forecast fetched. */
+class WeatherStore(
+    context: Context,
+) {
+    private val preferences = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
+
+    val followsPhone: Boolean
+        get() = preferences.getBoolean("follows_phone", false)
+
+    /** The picked city, or where the phone was last found when following it. Null until one is known. */
+    val place: Place?
+        get() = readPlace(if (followsPhone) "phone_place" else "city")
+
+    fun followPhone() = preferences.edit().putBoolean("follows_phone", true).apply()
+
+    fun pickCity(city: Place) =
+        preferences
+            .edit()
+            .putBoolean("follows_phone", false)
+            .putString("city", city.toJson())
+            .apply()
+
+    fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
+
+    val forecast: Forecast?
+        get() {
+            val json = preferences.getString("forecast", null) ?: return null
+            return Forecast(
+                placeName = preferences.getString("forecast_place", null).orEmpty(),
+                fetchedAt = Instant.ofEpochMilli(preferences.getLong("forecast_time", 0)),
+                weather = OpenMeteo.parseForecast(json),
+            )
+        }
+
+    /** [json] is Open-Meteo's answer, which must have parsed. */
+    fun saveForecast(
+        placeName: String,
+        json: String,
+        fetchedAt: Instant,
+    ) = preferences
+        .edit()
+        .putString("forecast", json)
+        .putString("forecast_place", placeName)
+        .putLong("forecast_time", fetchedAt.toEpochMilli())
+        .apply()
+
+    private fun readPlace(key: String): Place? {
+        val json = JSONObject(preferences.getString(key, null) ?: return null)
+        return Place(json.getString("name"), json.getDouble("latitude"), json.getDouble("longitude"))
+    }
+
+    private fun Place.toJson() =
+        JSONObject()
+            .put("name", name)
+            .put("latitude", latitude)
+            .put("longitude", longitude)
+            .toString()
+}

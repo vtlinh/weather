@@ -8,11 +8,11 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
 val screenshots = file("build/screenshots")
 
 android {
-    namespace = "dev.vtlinh.weather"
+    namespace = "vu.linh.weather"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.vtlinh.weather"
+        applicationId = "vu.linh.weather"
         minSdk = 31
         targetSdk = 36
         versionCode = buildNumber
@@ -45,7 +45,14 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("screenshots.dir", screenshots.path) }
+            all {
+                it.systemProperty("screenshots.dir", screenshots.path)
+                // Robolectric downloads Android itself: use the mirror settings.gradle.kts uses.
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2",
+                )
+            }
         }
     }
 }

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tap_to_choose_place">Tap to choose a place</string>
+    <string name="getting_weather">Getting the weather…</string>
+    <string name="no_weather">Could not get the weather. Check your connection.</string>
+    <string name="place_at_time">%1$s · %2$s</string>
+    <string name="degrees">%1$d°</string>
+
+    <string name="use_my_location">Use my location</string>
+    <string name="location_denied">To use your location, allow it for Weather in the phone\'s settings, or search for a city.</string>
+    <string name="location_not_found">Could not find where the phone is. Turn on its location, or search for a city.</string>
+    <string name="allow_always">Keep up when I travel</string>
+    <string name="allow_always_help">The widget only notices a move when you open the app. To change that, choose “Allow all the time”.</string>
+    <string name="my_location">My location</string>
+    <string name="search_city">Search for a city</string>
+    <string name="searching">Searching…</string>
+    <string name="no_city_found">No city with that name.</string>
+    <string name="search_failed">Could not search. Check your connection.</string>
+    <string name="add_widget">Add the widget to the home screen</string>
+    <string name="attribution">Weather data by https://open-meteo.com</string>
+
+    <string name="clear">Clear</string>
+    <string name="partly_cloudy">Partly cloudy</string>
+    <string name="cloudy">Cloudy</string>
+    <string name="fog">Fog</string>
+    <string name="light_rain">Light rain</string>
+    <string name="rain">Rain</string>
+    <string name="snow">Snow</string>
+    <string name="thunderstorm">Thunderstorm</string>
+</resources>

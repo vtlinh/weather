@@ -1,0 +1,44 @@
+package vu.linh.weather
+
+import android.content.Context
+import org.json.JSONException
+import java.io.IOException
+import java.time.Instant
+
+object WeatherUpdater {
+    /**
+     * Fetches the forecast for the place the person wants and redraws the widgets. Blocking. False when
+     * there is a place but no new forecast for it, so trying again may help.
+     *
+     * One at a time, so that a slow answer for a place the person has left never lands on top of the new one.
+     */
+    @Synchronized
+    fun refresh(
+        context: Context,
+        get: (String) -> String = OpenMeteo::get,
+    ): Boolean {
+        val store = WeatherStore(context)
+        if (store.followsPhone) PhoneLocation(context).find()?.let(store::savePhonePlace)
+        val place = store.place
+        val refreshed = place != null && fetch(store, place, get)
+        // Also without a new forecast: the day or the age of the old one may have changed.
+        WeatherWidget.redrawAll(context)
+        return refreshed || (place == null && !store.followsPhone)
+    }
+
+    private fun fetch(
+        store: WeatherStore,
+        place: Place,
+        get: (String) -> String,
+    ): Boolean =
+        try {
+            val json = get(OpenMeteo.forecastUrl(place))
+            OpenMeteo.parseForecast(json)
+            store.saveForecast(place.name, json, Instant.now())
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: JSONException) {
+            false
+        }
+}

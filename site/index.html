@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Weather</title>
+<meta name="description" content="The weather, on your home screen.">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100dvh; display: grid; place-content: center; justify-items: center;
+    gap: 24px; padding: 24px; text-align: center;
+    background: #1c232b; color: #eee; font: 17px/1.5 system-ui, sans-serif;
+  }
+  img { width: min(100%, 440px); height: auto; }
+  h1 { font-size: 34px; font-weight: 600; line-height: 1.2; }
+  a {
+    padding: 14px 36px; border-radius: 12px; background: #dce8f6; color: #14202e;
+    font-weight: 600; text-decoration: none;
+  }
+  a:hover { background: #fff; }
+  a:focus-visible { outline: 3px solid #f5b940; outline-offset: 3px; }
+  small { color: #b4bec9; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Weather</h1>
+<p>The weather, on your home screen.</p>
+<!-- The workflow puts both files beside this page: the widget's preview picture and the app. -->
+<img src="widget.png" width="1200" height="354" alt="The widget: London, cloudy, 25 degrees, and a three-day forecast.">
+<a href="weather.apk" download>Download for Android</a>
+<small>For Android 12 and later. A newer download installs over the old one.</small>
+</body>
+</html>
