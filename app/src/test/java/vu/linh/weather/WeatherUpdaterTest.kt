@@ -1,7 +1,9 @@
 package vu.linh.weather
 
+import android.Manifest.permission.ACCESS_NETWORK_STATE
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -65,14 +67,24 @@ class WeatherUpdaterTest {
         assertNull(store.forecast)
     }
 
+    private fun jobs() = context.getSystemService(JobScheduler::class.java).allPendingJobs
+
     @Test
-    fun `starting twice keeps one repeating job`() {
-        val scheduler = context.getSystemService(JobScheduler::class.java)
+    fun `fetches only with a network, and moves the widget on without one`() {
         RefreshJob.start(context)
         RefreshJob.start(context)
-        assertEquals(1, scheduler.allPendingJobs.count { it.isPeriodic })
+        val everyHour = Duration.ofHours(1).toMillis()
+        assertEquals(listOf(everyHour, everyHour), jobs().filter { it.isPeriodic }.map { it.intervalMillis })
+        // Once right away, and the repeating one.
+        assertEquals(2, jobs().count { it.requiredNetwork != null })
         RefreshJob.stop(context)
-        assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
+        assertEquals(emptyList<JobInfo>(), jobs())
+    }
+
+    @Test
+    fun `may schedule a job that needs a network, which Android 14 and later refuse without this permission`() {
+        val app = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        assertTrue(ACCESS_NETWORK_STATE in app.requestedPermissions.orEmpty())
     }
 
     @Test
@@ -90,38 +102,27 @@ class WeatherUpdaterTest {
 
     @Test
     fun `a new refresh interval replaces the running one, and starts nothing without a widget`() {
-        val scheduler = context.getSystemService(JobScheduler::class.java)
         store.refreshEvery = Duration.ofMinutes(15)
         RefreshJob.reschedule(context)
-        assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
+        assertEquals(emptyList<JobInfo>(), jobs())
         RefreshJob.start(context)
         store.refreshEvery = Duration.ofHours(24)
         RefreshJob.reschedule(context)
-        val intervals = scheduler.allPendingJobs.filter { it.isPeriodic }.map { it.intervalMillis }
-        assertEquals("still redraws every hour", listOf(Duration.ofHours(1).toMillis()), intervals)
+        val fetching = jobs().single { it.isPeriodic && it.requiredNetwork != null }
+        assertEquals(Duration.ofHours(24).toMillis(), fetching.intervalMillis)
     }
 
     @Test
-    fun `fetches as often as chosen, and at every run when that is every hour or sooner`() {
-        assertTrue("nothing fetched yet", RefreshJob.isDue(store, SAMPLE_TIME))
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        assertTrue(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofMinutes(5))))
-        store.refreshEvery = Duration.ofHours(8)
-        assertFalse(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofHours(7))))
-        assertTrue(RefreshJob.isDue(store, SAMPLE_TIME.plus(Duration.ofMinutes(7 * 60 + 45))))
-    }
-
-    @Test
-    fun `tries again for home's weather when only that is missing`() {
-        store.refreshEvery = Duration.ofHours(24)
+    fun `tries again when only home's weather is missing`() {
         store.home = Place("Paris, France", 48.85, 2.35)
-        store.followPhone()
-        store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        val nextRun = SAMPLE_TIME.plus(Duration.ofHours(1))
-        assertTrue(RefreshJob.isDue(store, nextRun))
-        store.saveHomeForecast(FetchedForecast("Paris, France", sample("forecast.json"), SAMPLE_TIME))
-        assertFalse(RefreshJob.isDue(store, nextRun))
+        store.pickCity(NEW_YORK)
+        val refreshed =
+            WeatherUpdater.refresh(context) {
+                if ("latitude=48.85" in it) throw IOException("offline")
+                sample("forecast.json")
+            }
+        assertFalse(refreshed)
+        assertNotNull(store.forecast)
     }
 
     @Test

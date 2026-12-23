@@ -94,17 +94,11 @@
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
-                <EditText
+                <Spinner
                     android:id="@id/days_shown"
-                    android:layout_width="72dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="48dp"
-                    android:gravity="center"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLength="3"
-                    android:selectAllOnFocus="true"
-                    android:textColor="@color/text_primary" />
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
             <LinearLayout
@@ -123,17 +117,11 @@
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
-                <EditText
+                <Spinner
                     android:id="@id/days_per_line"
-                    android:layout_width="72dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="48dp"
-                    android:gravity="center"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLength="3"
-                    android:selectAllOnFocus="true"
-                    android:textColor="@color/text_primary" />
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
             <LinearLayout
@@ -152,17 +140,11 @@
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
-                <EditText
+                <Spinner
                     android:id="@id/hours_shown"
-                    android:layout_width="72dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="48dp"
-                    android:gravity="center"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLength="3"
-                    android:selectAllOnFocus="true"
-                    android:textColor="@color/text_primary" />
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
             <LinearLayout
@@ -181,17 +163,11 @@
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
-                <EditText
+                <Spinner
                     android:id="@id/hours_per_line"
-                    android:layout_width="72dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="48dp"
-                    android:gravity="center"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLength="3"
-                    android:selectAllOnFocus="true"
-                    android:textColor="@color/text_primary" />
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
             <LinearLayout
@@ -210,17 +186,11 @@
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
-                <EditText
+                <Spinner
                     android:id="@id/hour_step"
-                    android:layout_width="72dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="48dp"
-                    android:gravity="center"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLength="3"
-                    android:selectAllOnFocus="true"
-                    android:textColor="@color/text_primary" />
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
             <LinearLayout
@@ -242,7 +212,8 @@
                 <Spinner
                     android:id="@id/temperature_unit"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp" />
+                    android:layout_height="48dp"
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
             <Switch
@@ -282,14 +253,39 @@
                 <Spinner
                     android:id="@id/refresh_every"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp" />
+                    android:layout_height="48dp"
+                    android:gravity="end|center_vertical" />
             </LinearLayout>
 
-            <Button
-                android:id="@+id/refresh_now"
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <Button
+                    android:id="@+id/refresh_now"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/refresh_now" />
+
+                <!-- Raised above the button, which has a shadow and would cover it. -->
+                <ProgressBar
+                    android:id="@+id/refreshing"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="20dp"
+                    android:contentDescription="@string/getting_weather"
+                    android:elevation="8dp"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/refresh_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/refresh_now" />
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
 
             <Button
                 android:id="@+id/home_button"
@@ -320,15 +316,4 @@
                 android:textSize="14sp" />
         </LinearLayout>
     </ScrollView>
-
-    <!-- The credits Open-Meteo's and OpenStreetMap's licenses ask for, with their links. -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:autoLink="web"
-        android:gravity="center"
-        android:padding="12dp"
-        android:text="@string/attribution"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp" />
 </LinearLayout>

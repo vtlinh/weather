@@ -311,7 +311,7 @@ class WeatherWidgetTest {
         store.saveHomeForecast(clear)
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        assertFalse("Home 25°" in draw(384f, 100f, "widget-picked").shownTexts())
+        assertTrue("Home 25°" in draw(384f, 100f, "widget-picked").shownTexts())
 
         store.followPhone()
         store.savePhonePlace(NEW_YORK)

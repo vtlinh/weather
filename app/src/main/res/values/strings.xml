@@ -8,6 +8,7 @@
     <string name="degrees">%1$d°</string>
 
     <string name="use_my_location">Use my location</string>
+    <string name="using_my_location">✓ Using my location</string>
     <string name="location_denied">To use your location, allow it for Weather in the phone\'s settings, or search for a city.</string>
     <string name="location_not_found">Could not find where the phone is. Turn on its location, or search for a city.</string>
     <string name="allow_always">Keep up when I travel</string>
@@ -16,11 +17,11 @@
     <string name="searching">Searching…</string>
     <string name="no_city_found">No place with that name.</string>
     <string name="search_failed">Could not search. Check your connection.</string>
-    <string name="days_shown">Days to show, from today (1 to 14)</string>
-    <string name="days_per_line">Days on one line (1 to 7)</string>
-    <string name="hours_shown">Hours to show (0 to 48)</string>
-    <string name="hours_per_line">Hours on one line (1 to 12)</string>
-    <string name="hour_step">Hours between them (1 to 24)</string>
+    <string name="days_shown">Days to show, from today</string>
+    <string name="days_per_line">Days on one line</string>
+    <string name="hours_shown">Hours to show</string>
+    <string name="hours_per_line">Hours on one line</string>
+    <string name="hour_step">Hours between them</string>
     <string name="earlier_days">Earlier days</string>
     <string name="later_days">Later days</string>
     <string name="earlier_hours">Earlier hours</string>
@@ -70,7 +71,6 @@
     <string name="installing_update">Installing… The app closes when it is done.</string>
     <string name="allow_install">Allow Weather to install updates, then come back and tap Install again.</string>
     <string name="update_failed">The update could not be installed.</string>
-    <string name="attribution">Forecast by https://open-meteo.com\nIn the United States also by https://weather.gov\nCurrent sky by https://aviationweather.gov\nAddresses by https://openstreetmap.org/copyright</string>
 
     <string name="clear">Clear</string>
     <string name="partly_cloudy">Partly cloudy</string>

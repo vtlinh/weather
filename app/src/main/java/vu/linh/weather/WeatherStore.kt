@@ -111,9 +111,9 @@ class WeatherStore(
         get() = preferences.getBoolean("shows_home", true)
         set(value) = preferences.edit().putBoolean("shows_home", value).apply()
 
-    /** The home to show the weather of: null unless the phone is in another state or country. */
+    /** The home to show the weather of: null unless the widget's place is in another state or country. */
     val homeWhenAway: Place?
-        get() = home?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
+        get() = home?.takeIf { home -> showsHome && place.let { it != null && it.area != home.area } }
 
     /** How many hours the widget shows. */
     var hoursShown: Int
