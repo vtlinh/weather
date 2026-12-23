@@ -372,10 +372,10 @@ class WeatherWidgetTest {
             drawLook("widget-light-${color.name.lowercase()}", WidgetLook(WidgetTheme.LIGHT, color))
         }
         val glass =
-            drawLook("widget-glass", WidgetLook(background = BackgroundColor.BLUE, opacity = 40, isFrosted = true))
-        assertEquals(102, glass.background().imageAlpha)
+            drawLook("widget-glass", WidgetLook(background = BackgroundColor.BLUE, opacity = 60, isFrosted = true))
+        assertEquals(153, glass.background().imageAlpha)
         assertTrue(glass.findViewById<View>(R.id.frosting).isShownIn(glass))
-        drawLook("widget-glass-light", WidgetLook(WidgetTheme.LIGHT, opacity = 40, isFrosted = true))
+        drawLook("widget-glass-light", WidgetLook(WidgetTheme.LIGHT, opacity = 60, isFrosted = true))
     }
 
     @Test

@@ -51,6 +51,9 @@ class MainActivity : Activity() {
     /** Those waiting for their turn, too. */
     private var refreshesRunning = 0
 
+    /** Where the opacity was before frosted glass lowered it, for when the person only tried that. */
+    private var progressBeforeGlass: Int? = null
+
     /** What the widget on this screen shows first. */
     private var start = Start()
     private val search by lazy { findViewById<EditText>(R.id.search) }
@@ -166,8 +169,14 @@ class MainActivity : Activity() {
         frosted.isChecked = store.look.isFrosted
         frosted.setOnCheckedChangeListener { _, isChecked ->
             changeLook { copy(isFrosted = isChecked) }
-            // Glass that nothing shines through doesn't look like any.
-            if (isChecked) opacity.progress = minOf(opacity.progress, GLASS_OPACITY / OPACITY_STEP)
+            val glass = GLASS_OPACITY / OPACITY_STEP
+            if (isChecked && opacity.progress > glass) {
+                // Glass that nothing shines through doesn't look like any.
+                progressBeforeGlass = opacity.progress
+                opacity.progress = glass
+            } else if (!isChecked && opacity.progress == glass) {
+                progressBeforeGlass?.let(opacity::setProgress)
+            }
         }
         showLook()
     }
@@ -491,7 +500,7 @@ class MainActivity : Activity() {
 
         /** In percent, and the most that frosted glass starts with. */
         const val OPACITY_STEP = 5
-        const val GLASS_OPACITY = 50
+        const val GLASS_OPACITY = 60
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3

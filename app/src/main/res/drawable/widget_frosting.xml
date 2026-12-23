@@ -7,21 +7,57 @@
             <gradient
                 android:angle="315"
                 android:centerColor="#12FFFFFF"
-                android:endColor="#2BFFFFFF"
-                android:startColor="#4DFFFFFF" />
+                android:endColor="#26FFFFFF"
+                android:startColor="#38FFFFFF" />
             <corners android:radius="@dimen/widget_corner" />
         </shape>
     </item>
-    <!-- Inside the rounded corners, which it can't follow. -->
+    <!-- The grain, in pieces, because a repeated picture can't have round corners: those have their own. -->
     <item
-        android:bottom="8dp"
-        android:end="8dp"
-        android:start="8dp"
-        android:top="8dp">
+        android:bottom="@dimen/widget_corner"
+        android:top="@dimen/widget_corner">
         <bitmap
-            android:src="@drawable/frosting_grain"
+            android:src="@drawable/grain"
             android:tileMode="repeat" />
     </item>
+    <item
+        android:height="@dimen/widget_corner"
+        android:gravity="top|fill_horizontal"
+        android:left="@dimen/widget_corner"
+        android:right="@dimen/widget_corner">
+        <bitmap
+            android:src="@drawable/grain"
+            android:tileMode="repeat" />
+    </item>
+    <item
+        android:height="@dimen/widget_corner"
+        android:gravity="bottom|fill_horizontal"
+        android:left="@dimen/widget_corner"
+        android:right="@dimen/widget_corner">
+        <bitmap
+            android:src="@drawable/grain"
+            android:tileMode="repeat" />
+    </item>
+    <item
+        android:width="@dimen/widget_corner"
+        android:height="@dimen/widget_corner"
+        android:drawable="@drawable/grain_top_left"
+        android:gravity="top|left" />
+    <item
+        android:width="@dimen/widget_corner"
+        android:height="@dimen/widget_corner"
+        android:drawable="@drawable/grain_top_right"
+        android:gravity="top|right" />
+    <item
+        android:width="@dimen/widget_corner"
+        android:height="@dimen/widget_corner"
+        android:drawable="@drawable/grain_bottom_left"
+        android:gravity="bottom|left" />
+    <item
+        android:width="@dimen/widget_corner"
+        android:height="@dimen/widget_corner"
+        android:drawable="@drawable/grain_bottom_right"
+        android:gravity="bottom|right" />
     <item>
         <shape>
             <stroke
