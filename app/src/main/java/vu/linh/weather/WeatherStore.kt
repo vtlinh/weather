@@ -23,14 +23,24 @@ class WeatherStore(
     val place: Place?
         get() = readPlace(if (followsPhone) "phone_place" else "city")
 
-    fun followPhone() = preferences.edit().putBoolean("follows_phone", true).apply()
+    fun followPhone() {
+        if (followsPhone) return
+        forgetForecast()
+        preferences.edit().putBoolean("follows_phone", true).apply()
+    }
 
-    fun pickCity(city: Place) =
+    fun pickCity(city: Place) {
+        if (city == place && !followsPhone) return
+        forgetForecast()
         preferences
             .edit()
             .putBoolean("follows_phone", false)
             .putString("city", city.toJson())
             .apply()
+    }
+
+    /** The old place's weather must not stand in for the new one's, however long that takes to arrive. */
+    private fun forgetForecast() = preferences.edit().remove("forecast").apply()
 
     fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
 

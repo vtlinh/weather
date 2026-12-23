@@ -39,7 +39,7 @@ class WeatherWidgetTest {
             110 to 50,
             160 to 100,
             220 to 50,
-            250 to 84,
+            250 to 70,
             330 to 100,
             400 to 200,
             600 to 300,
@@ -73,7 +73,7 @@ class WeatherWidgetTest {
     fun `asks for a place, then waits for its weather`() {
         assertEquals(listOf("Tap to choose a place"), draw(400f, 118f, "widget-new").shownTexts())
         store.pickCity(LONDON)
-        assertEquals(listOf("Getting the weather…"), draw(400f, 118f, "widget-waiting").shownTexts())
+        assertEquals(listOf("No weather yet. Tap to check."), draw(400f, 118f, "widget-waiting").shownTexts())
     }
 
     @Test

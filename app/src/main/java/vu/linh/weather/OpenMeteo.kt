@@ -1,16 +1,21 @@
 package vu.linh.weather
 
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Open-Meteo's free API, which needs no key. Blocking; every call can throw [IOException] or [org.json.JSONException]. */
+/**
+ * Open-Meteo's free API, which needs no key. [get] blocks and can throw [IOException]; reading an answer
+ * can throw [JSONException].
+ */
 object OpenMeteo {
     /** Seven days, so the widget still has the right three after days without a connection. */
     fun forecastUrl(place: Place): String =
@@ -21,7 +26,14 @@ object OpenMeteo {
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
             "&timezone=auto&forecast_days=7"
 
-    fun parseForecast(json: String): Weather {
+    fun parseForecast(json: String): Weather =
+        try {
+            readForecast(json)
+        } catch (e: DateTimeException) {
+            throw JSONException("Unknown date or time zone in the forecast", e)
+        }
+
+    private fun readForecast(json: String): Weather {
         val root = JSONObject(json)
         val current = root.getJSONObject("current")
         val daily = root.getJSONObject("daily")

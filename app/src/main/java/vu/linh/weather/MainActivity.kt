@@ -18,11 +18,14 @@ import android.widget.TextView
 import org.json.JSONException
 import java.io.IOException
 import java.util.Locale
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /** Where the person chooses the place, and sees the widget as it will look. */
 class MainActivity : Activity() {
-    private val background = Executors.newSingleThreadExecutor()
+    // Apart, so that a search doesn't wait for the phone to find itself.
+    private val refreshes = Executors.newSingleThreadExecutor()
+    private val searches = Executors.newSingleThreadExecutor()
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
@@ -63,7 +66,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        background.shutdown()
+        refreshes.shutdown()
+        searches.shutdown()
         super.onDestroy()
     }
 
@@ -83,7 +87,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         showStatus(R.string.getting_weather)
-        inBackground({ WeatherUpdater.refresh(applicationContext) }) { refreshed ->
+        refreshes.runThenShow({ WeatherUpdater.refresh(applicationContext) }) { refreshed ->
             showStatus(
                 when {
                     refreshed -> null
@@ -118,7 +122,7 @@ class MainActivity : Activity() {
                 null
             }
         }
-        inBackground(find) { found ->
+        searches.runThenShow(find) { found ->
             showCities(found.orEmpty())
             showStatus(
                 when {
@@ -145,10 +149,10 @@ class MainActivity : Activity() {
     }
 
     /** Runs [work] off the main thread, then [show] with its result unless the screen is gone. */
-    private fun <T> inBackground(
+    private fun <T> Executor.runThenShow(
         work: () -> T,
         show: (T) -> Unit,
-    ) = background.execute {
+    ) = execute {
         val result = work()
         runOnUiThread { if (!isDestroyed) show(result) }
     }

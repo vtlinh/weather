@@ -1,7 +1,10 @@
 package vu.linh.weather
 
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,6 +39,27 @@ class WeatherUpdaterTest {
         assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
         assertFalse(WeatherUpdater.refresh(context) { "<html>Sign in to the Wi-Fi</html>" })
         assertEquals(SAMPLE_TIME, store.forecast?.fetchedAt)
+    }
+
+    @Test
+    fun `forgets the old city's weather when another is picked`() {
+        store.pickCity(LONDON)
+        store.saveForecast(LONDON.name, sample("forecast.json"), SAMPLE_TIME)
+        store.pickCity(LONDON)
+        assertNotNull(store.forecast)
+        store.pickCity(Place("Paris, France", 48.85, 2.35))
+        assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
+        assertNull(store.forecast)
+    }
+
+    @Test
+    fun `keeps one hourly job while there are widgets`() {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        RefreshJob.start(context)
+        RefreshJob.start(context)
+        assertEquals(1, scheduler.allPendingJobs.count { it.isPeriodic })
+        RefreshJob.stop(context)
+        assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
     }
 
     @Test

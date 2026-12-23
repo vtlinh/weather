@@ -1,12 +1,15 @@
 package vu.linh.weather
 
+import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class OpenMeteoTest {
@@ -40,8 +43,36 @@ class OpenMeteoTest {
 
     @Test
     fun `asks with a rounded position and a decimal point in every language`() {
-        val url = OpenMeteo.forecastUrl(LONDON)
-        assertTrue(url, "latitude=51.51&longitude=-0.13&" in url)
+        val language = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+        try {
+            val url = OpenMeteo.forecastUrl(LONDON)
+            assertTrue(url, "latitude=51.51&longitude=-0.13&" in url)
+        } finally {
+            Locale.setDefault(language)
+        }
+    }
+
+    @Test
+    fun `refuses an answer with an unknown time zone`() {
+        val json = sample("forecast.json").replace("Europe/London", "Mars/Olympus")
+        assertThrows(JSONException::class.java) { OpenMeteo.parseForecast(json) }
+    }
+
+    @Test
+    fun `knows every weather code Open-Meteo sends`() {
+        val codes =
+            mapOf(
+                Condition.CLEAR to listOf(0, 1),
+                Condition.PARTLY_CLOUDY to listOf(2),
+                Condition.CLOUDY to listOf(3),
+                Condition.FOG to listOf(45, 48),
+                Condition.LIGHT_RAIN to listOf(51, 53, 55, 56, 57, 61, 66, 80),
+                Condition.RAIN to listOf(63, 65, 67, 81, 82),
+                Condition.SNOW to listOf(71, 73, 75, 77, 85, 86),
+                Condition.THUNDERSTORM to listOf(95, 96, 99),
+            )
+        for ((condition, sent) in codes) sent.forEach { assertEquals("code $it", condition, Condition.of(it)) }
     }
 
     @Test

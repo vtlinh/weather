@@ -7,8 +7,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - Native Kotlin and Android's own views. A widget is drawn by the launcher from `RemoteViews`, so
   only the view classes and attributes those support work in it.
 - The brand (name, purpose, colors) is in `app/src/main/res/values/brand.xml`, its dark colors in
-  `values-night/brand.xml`, and the logo in `drawable/logo.xml`. Everything that shows the brand
-  reads it from there. The application id `vu.linh.weather` never changes: Android would treat a
+  `values-night/brand.xml`, and the logo in `drawable/logo.xml`. Everything in the app that
+  shows the brand reads it from there; `site/index.html` repeats the name and purpose. The application id `vu.linh.weather` never changes: Android would treat a
   new one as a different app.
 - `signing.p12` signs every build and is never replaced, because Android refuses an update signed
   with another key.

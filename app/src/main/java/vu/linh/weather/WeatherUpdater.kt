@@ -8,7 +8,7 @@ import java.time.Instant
 object WeatherUpdater {
     /**
      * Fetches the forecast for the place the person wants and redraws the widgets. Blocking. False when
-     * there is a place but no new forecast for it, so trying again may help.
+     * the person chose a place but it could not be found or its forecast not fetched: trying again may help.
      *
      * One at a time, so that a slow answer for a place the person has left never lands on top of the new one.
      */

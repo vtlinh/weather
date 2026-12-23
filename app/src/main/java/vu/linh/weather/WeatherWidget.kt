@@ -46,8 +46,14 @@ class WeatherWidget : AppWidgetProvider() {
         /** Narrower than this, the widget shows only the current weather. */
         private const val DAYS_MIN_WIDTH = 220f
 
-        /** Lower than this, the place's name makes room for the weather. */
-        private const val PLACE_MIN_HEIGHT = 84f
+        /** Lower than this, the widget leaves out the place's name. */
+        private const val PLACE_MIN_HEIGHT = 70f
+
+        /** What the current weather alone is drawn for, in place of [DESIGN_SIZE]'s width. */
+        private const val WIDTH_WITHOUT_DAYS = 150f
+
+        /** What the weather without the place's name is drawn for, in place of [DESIGN_SIZE]'s height. */
+        private const val HEIGHT_WITHOUT_PLACE = 68f
 
         private val STALE_AFTER = Duration.ofHours(3)
 
@@ -98,7 +104,7 @@ class WeatherWidget : AppWidgetProvider() {
                 val choosePlace = store.place == null && !store.followsPhone
                 views.setTextViewText(
                     R.id.message,
-                    context.getText(if (choosePlace) R.string.tap_to_choose_place else R.string.getting_weather),
+                    context.getText(if (choosePlace) R.string.tap_to_choose_place else R.string.no_weather_yet),
                 )
                 views.setViewVisibility(R.id.message, View.VISIBLE)
                 views.setViewVisibility(R.id.weather, View.GONE)
@@ -110,8 +116,8 @@ class WeatherWidget : AppWidgetProvider() {
             val showPlace = size.height >= PLACE_MIN_HEIGHT
             val scale =
                 minOf(
-                    size.width / if (showDays) DESIGN_SIZE.width else 150f,
-                    size.height / if (showPlace) DESIGN_SIZE.height else 68f,
+                    size.width / if (showDays) DESIGN_SIZE.width else WIDTH_WITHOUT_DAYS,
+                    size.height / if (showPlace) DESIGN_SIZE.height else HEIGHT_WITHOUT_PLACE,
                 ).coerceIn(0.6f, 1.6f)
 
             views.setViewVisibility(R.id.place, if (showPlace) View.VISIBLE else View.GONE)
