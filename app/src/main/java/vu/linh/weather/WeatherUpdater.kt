@@ -37,25 +37,33 @@ object WeatherUpdater {
         place: Place,
         get: (String) -> String,
     ): FetchedForecast? =
-        try {
+        orNull {
             val json = get(OpenMeteo.forecastUrl(place))
             OpenMeteo.parseForecast(json)
             val now = Instant.now()
-            FetchedForecast(place.name, json, now, observe(place, now, get))
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
+            FetchedForecast(
+                placeName = place.name,
+                json = json,
+                fetchedAt = now,
+                // Null without a weather station nearby, and also when it can't be asked: the forecast is enough.
+                observed = orNull { WeatherStations.parse(get(WeatherStations.url(place)), place, now) },
+                usHours = if (place.isInUnitedStates) orNull { usHours(place, get) } else null,
+            )
         }
 
-    /** Null without a weather station nearby, and also when it can't be asked: the forecast is enough. */
-    private fun observe(
+    private fun usHours(
         place: Place,
-        now: Instant,
         get: (String) -> String,
-    ): Condition? =
+    ): String {
+        val hours = WeatherGov.trim(get(WeatherGov.hoursUrl(get(WeatherGov.squareUrl(place)))))
+        WeatherGov.parseHours(hours)
+        return hours
+    }
+
+    /** Null when [ask] can't get its answer or read it. */
+    private fun <T> orNull(ask: () -> T?): T? =
         try {
-            WeatherStations.parse(get(WeatherStations.url(place)), place, now)
+            ask()
         } catch (_: IOException) {
             null
         } catch (_: JSONException) {

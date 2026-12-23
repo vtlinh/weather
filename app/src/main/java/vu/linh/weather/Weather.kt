@@ -15,6 +15,9 @@ data class Place(
     /** The state in the United States and the country elsewhere, as [placeName] writes them. */
     val area: String
         get() = name.substringAfterLast(", ")
+
+    val isInUnitedStates: Boolean
+        get() = area in STATE_CODES.values
 }
 
 data class Day(
@@ -25,6 +28,8 @@ data class Day(
     val low: Double,
     /** In percent, also for snow. Null when it isn't known. */
     val chanceOfRain: Int? = null,
+    /** Whether it is the night that begins on [date] or, after midnight, began the evening before. */
+    val isNight: Boolean = false,
 )
 
 data class Hour(
@@ -35,6 +40,16 @@ data class Hour(
     val temperature: Double,
     /** As in [Day]. */
     val chanceOfRain: Int? = null,
+    /** How many degrees above the measured temperature [temperature] is, because it feels like it. */
+    val feltDifference: Double = 0.0,
+)
+
+/** An hour of another forecast, with what that knows of it. Its [temperature] is the measured one. */
+data class BetterHour(
+    val time: LocalDateTime,
+    val condition: Condition?,
+    val temperature: Double,
+    val chanceOfRain: Int?,
 )
 
 data class Weather(
@@ -48,6 +63,22 @@ data class Weather(
     /** With what a weather station sees now, when one does, in place of the model's estimate. */
     fun seenAs(observed: Condition?): Weather = if (observed == null) this else copy(condition = observed)
 
+    /** With the hours of a better forecast in place of its own. The others stay. */
+    fun with(better: List<BetterHour>): Weather {
+        val byTime = better.associateBy(BetterHour::time)
+        return copy(
+            hours =
+                hours.map { hour ->
+                    val other = byTime[hour.time] ?: return@map hour
+                    hour.copy(
+                        condition = other.condition ?: hour.condition,
+                        temperature = other.temperature + hour.feltDifference,
+                        chanceOfRain = other.chanceOfRain ?: hour.chanceOfRain,
+                    )
+                },
+        )
+    }
+
     /** With what was forecast for the hour of [now], or unchanged when the forecast doesn't reach it. */
     fun forecastFor(now: Instant): Weather {
         val current = now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
@@ -56,8 +87,8 @@ data class Weather(
     }
 
     /**
-     * Up to [count] days from today on, in the place's own time zone. Fewer once the forecast runs out. Today's chance
-     * of rain is only for the hours left.
+     * Up to [count] days in the place's own time zone, fewer once the forecast runs out. Each sums up only the hours
+     * that the person is awake: today those left until [BEDTIME]. After that it starts with the night, until [MORNING].
      */
     fun daysFrom(
         now: Instant,
@@ -65,11 +96,40 @@ data class Weather(
     ): List<Day> {
         val current = now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
         val today = current.toLocalDate()
-        val left = hours.filter { it.time >= current && it.time.toLocalDate() == today }
-        val chance = left.mapNotNull(Hour::chanceOfRain).maxOrNull()
-        return forecast.filter { it.date >= today }.take(count).map {
-            if (it.date == today && chance != null) it.copy(chanceOfRain = chance) else it
+        if (current.hour in MORNING until BEDTIME) {
+            return daytimesFrom(today, current).take(count)
         }
+        val morning = (if (current.hour < MORNING) today else today.plusDays(1)).atTime(MORNING, 0)
+        // An old forecast may lack the night's hours. Then today stays until midnight.
+        val night = sumUp(current, morning) ?: return daytimesFrom(today, current).take(count)
+        return (listOf(night.copy(isNight = true)) + daytimesFrom(morning.toLocalDate(), morning)).take(count)
+    }
+
+    private fun daytimesFrom(
+        first: LocalDate,
+        start: LocalDateTime,
+    ): List<Day> =
+        forecast.filter { it.date >= first }.map { day ->
+            val dayStart = maxOf(start, day.date.atTime(MORNING, 0))
+            sumUp(dayStart, day.date.atTime(BEDTIME, 0)) ?: day
+        }
+
+    /** What most of the hours from [start] until [end] are like. Null when the forecast doesn't have them all. */
+    private fun sumUp(
+        start: LocalDateTime,
+        end: LocalDateTime,
+    ): Day? {
+        val within = hours.filter { it.time >= start && it.time < end }
+        if (within.firstOrNull()?.time != start || within.last().time != end.minusHours(1)) return null
+        val hoursOf = within.groupingBy(Hour::condition).eachCount()
+        return Day(
+            date = start.toLocalDate(),
+            // Of two that are as common, the worse one, which comes later in the list of them.
+            condition = hoursOf.entries.maxWith(compareBy({ it.value }, { it.key })).key,
+            high = within.maxOf(Hour::temperature),
+            low = within.minOf(Hour::temperature),
+            chanceOfRain = within.mapNotNull(Hour::chanceOfRain).maxOrNull(),
+        )
     }
 
     /** Up to [count] full hours, each [step] after the one before it, and the first [step] from the hour of [now]. */
@@ -80,6 +140,12 @@ data class Weather(
     ): List<Hour> {
         val current = now.atZone(zone).toLocalDateTime()
         return hours.filter { it.time > current }.filterIndexed { index, _ -> (index + 1) % step == 0 }.take(count)
+    }
+
+    private companion object {
+        /** Hours of the day that the person gets up and goes to bed. */
+        const val MORNING = 6
+        const val BEDTIME = 22
     }
 }
 

@@ -19,12 +19,16 @@ data class Forecast(
     }
 }
 
-/** [json] is Open-Meteo's answer, which must have parsed. [observed] is what a weather station sees, if any. */
+/**
+ * [json] is Open-Meteo's answer, which must have parsed, and so must [usHours], those of [WeatherGov] in the United
+ * States. [observed] is what a weather station sees, if any.
+ */
 data class FetchedForecast(
     val placeName: String,
     val json: String,
     val fetchedAt: Instant,
     val observed: Condition? = null,
+    val usHours: String? = null,
 )
 
 /** What the app remembers: the place the person wants, and the last forecast fetched. */
@@ -139,10 +143,11 @@ class WeatherStore(
     private fun readForecast(prefix: String): Forecast? {
         val json = preferences.getString(prefix + "forecast", null) ?: return null
         val observed = preferences.getString(prefix + "observed", null)?.let(Condition::valueOf)
+        val usHours = preferences.getString(prefix + "us_hours", null)?.let(WeatherGov::parseHours).orEmpty()
         return Forecast(
             placeName = preferences.getString(prefix + "forecast_place", null).orEmpty(),
             fetchedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0)),
-            weather = OpenMeteo.parseForecast(json, showsFeelsLike).seenAs(observed),
+            weather = OpenMeteo.parseForecast(json, showsFeelsLike).with(usHours).seenAs(observed),
         )
     }
 
@@ -153,6 +158,7 @@ class WeatherStore(
         .edit()
         .putString(prefix + "forecast", forecast.json)
         .putString(prefix + "observed", forecast.observed?.name)
+        .putString(prefix + "us_hours", forecast.usHours)
         .putString(prefix + "forecast_place", forecast.placeName)
         .putLong(prefix + "forecast_time", forecast.fetchedAt.toEpochMilli())
         .apply()

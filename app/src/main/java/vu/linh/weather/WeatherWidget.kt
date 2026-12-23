@@ -211,12 +211,9 @@ class WeatherWidget : AppWidgetProvider() {
             views.setFloat(R.id.days_box, "setWeightSum", daysWeights)
             views.removeAllViews(R.id.days)
             dayLine.shown.forEach { day ->
-                // Today shows the weather there is, not the worst the day may bring.
-                val showsNow = isCurrent && day == days.first()
-                val condition = if (showsNow) weather.condition else day.condition
                 // Also before the first, which stands beside the current weather.
                 views.addGaps(context, R.id.days, gapsFor(DAYS_WIDTH, dayLine.shown.size, dayLine.shown.size))
-                val column = drawDay(context, day, unit, condition, !showsNow || weather.isDay)
+                val column = drawDay(context, day, unit)
                 if (showsChance) column.showChance(context, day.chanceOfRain)
                 views.addView(R.id.days, column)
             }
@@ -295,12 +292,10 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             day: Day,
             unit: TemperatureUnit,
-            condition: Condition,
-            isDay: Boolean,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_column)
-            views.setTextViewText(R.id.time, weekday(day.date))
-            views.setIcon(context, R.id.icon, condition, isDay)
+            views.setTextViewText(R.id.time, if (day.isNight) context.getText(R.string.night) else weekday(day.date))
+            views.setIcon(context, R.id.icon, day.condition, !day.isNight)
             views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
             return views
         }

@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.Locale
@@ -23,16 +24,45 @@ class OpenMeteoTest {
         assertTrue(weather.isDay)
     }
 
+    private fun daysAt(
+        hour: Int,
+        count: Int = 3,
+    ) = weather.daysFrom(SAMPLE_TIME.plus(Duration.ofHours(hour - 9L)), count)
+
     @Test
-    fun `shows three days starting with today`() {
+    fun `sums up only waking hours, and today only those left`() {
         assertEquals(
             listOf(
-                Day(LocalDate.of(2026, 12, 23), Condition.LIGHT_RAIN, 31.6, 24.1, 90),
-                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 24.8, 10),
-                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 22.9, 90),
+                Day(LocalDate.of(2026, 12, 23), Condition.CLOUDY, 31.6, 24.1, 70),
+                // Not the storm at 1 AM.
+                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 24.8, 15),
+                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 22.9, 70),
             ),
-            weather.daysFrom(SAMPLE_TIME, 3),
+            daysAt(9),
         )
+        val evening = daysAt(20).first()
+        assertEquals(15, evening.chanceOfRain)
+        assertTrue("${evening.high}", evening.high < 29)
+    }
+
+    @Test
+    fun `starts with the night after 10 PM, until 6 AM`() {
+        for ((hour, date) in mapOf(22 to 23, 25 to 24)) {
+            val (night, nextDay) = daysAt(hour)
+            assertEquals(LocalDate.of(2026, 12, date), night.date)
+            assertTrue(night.isNight)
+            assertEquals(85, night.chanceOfRain)
+            assertEquals(LocalDate.of(2026, 12, 24), nextDay.date)
+            assertEquals(Condition.PARTLY_CLOUDY, nextDay.condition)
+        }
+        assertEquals(false, daysAt(21).first().isNight)
+    }
+
+    @Test
+    fun `takes the whole day where hours are missing`() {
+        val last = daysAt(9, count = 4).last()
+        assertEquals(LocalDate.of(2026, 12, 26), last.date)
+        assertEquals(Condition.THUNDERSTORM, last.condition)
     }
 
     @Test
@@ -40,9 +70,9 @@ class OpenMeteoTest {
         val hours = weather.hoursFrom(SAMPLE_TIME.plusSeconds(600), 4)
         assertEquals(listOf(10, 11, 12, 13), hours.map { it.time.hour })
         // A likely storm without a drop is only its clouds.
-        val expected = listOf(Condition.PARTLY_CLOUDY, Condition.LIGHT_RAIN, Condition.CLOUDY, Condition.SNOW)
+        val expected = listOf(Condition.PARTLY_CLOUDY, Condition.CLOUDY, Condition.CLOUDY, Condition.CLOUDY)
         assertEquals(expected, hours.map(Hour::condition))
-        assertEquals(23.0, hours.first().temperature, 0.0)
+        assertEquals(26.4, hours.first().temperature, 0.0)
     }
 
     @Test
