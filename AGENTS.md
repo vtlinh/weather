@@ -27,10 +27,12 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The reported width only
-  decides how many days and hours a line shows.
+  decides how many hours a line shows; a line of days always has room for 4.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
-- Home can be shared from Google Maps, which needs no key: the app follows the shared link to its position.
+- Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
+  which needs no key. Photon's server is only for occasional searches, and OpenStreetMap's license asks for the credit
+  the app's screen shows. Google's suggestions would need a key, which this public repository can't hold.
 - The example place everywhere is New York, NY.
 - `drawable-nodpi/widget_preview.png`, the picture in the widget list, the README and the site, is
   the `widget` test's screenshot. Copy it again from `app/build/screenshots/` when the look changes.

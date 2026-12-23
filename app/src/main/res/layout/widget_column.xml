@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A day or an hour, with room to the next one. The weights are the design's sizes in dp, as in widget.xml. -->
+<!-- A day or an hour, with room to the next one. An hour also names its day where that changes. The
+     weights are the design's sizes in dp, as in widget.xml. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
@@ -7,6 +8,21 @@
     android:layout_weight="1"
     android:orientation="vertical"
     android:paddingHorizontal="2dp">
+
+    <TextView
+        android:id="@+id/day"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="12"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_day"
+        android:visibility="gone"
+        tools:text="Wed" />
 
     <TextView
         android:id="@+id/time"
@@ -28,6 +44,21 @@
         android:layout_height="0dp"
         android:layout_weight="22"
         tools:ignore="ContentDescription" />
+
+    <TextView
+        android:id="@+id/chance"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="14"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_chance"
+        android:visibility="gone"
+        tools:text="40%" />
 
     <TextView
         android:id="@+id/temperatures"

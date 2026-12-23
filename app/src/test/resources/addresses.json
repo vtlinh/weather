@@ -1,0 +1,46 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Olympiastadion", "street": "Olympischer Platz", "housenumber": "3", "postcode": "14053",
+        "state": "Berlin", "country": "Germany", "countrycode": "DE", "osm_key": "leisure", "osm_value": "stadium"
+      },
+      "geometry": { "type": "Point", "coordinates": [13.2395, 52.5146] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Empire State Building", "street": "West 34th Street", "housenumber": "20", "postcode": "10001",
+        "city": "New York", "state": "New York", "country": "United States", "countrycode": "US",
+        "osm_key": "building", "osm_value": "yes"
+      },
+      "geometry": { "type": "Point", "coordinates": [-73.9857, 40.7484] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "West 34th Street", "postcode": "10001", "city": "New York", "state": "New York",
+        "country": "United States", "countrycode": "US", "osm_key": "highway", "osm_value": "primary"
+      },
+      "geometry": { "type": "Point", "coordinates": [-73.9903, 40.7506] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Berlin", "state": "Berlin", "country": "Germany", "countrycode": "DE",
+        "osm_key": "place", "osm_value": "city"
+      },
+      "geometry": { "type": "Point", "coordinates": [13.3889, 52.517] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "New York", "state": "New York", "country": "United States", "countrycode": "US",
+        "osm_key": "place", "osm_value": "city"
+      },
+      "geometry": { "type": "Point", "coordinates": [-74.006, 40.7127] }
+    }
+  ]
+}

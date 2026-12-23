@@ -45,14 +45,14 @@
     <string name="set_home">Set home address</string>
     <string name="home_is">Home: %1$s</string>
     <string name="home_address">Home address</string>
-    <string name="open_maps">Find it in Google Maps</string>
-    <string name="open_maps_help">Choose the place there, then tap Share and pick Weather.</string>
-    <string name="no_maps">No app on this phone can open Google Maps.</string>
     <string name="set_as_home">Set as home</string>
     <string name="search">Search</string>
     <string name="cancel">Cancel</string>
     <string name="remove_home">Remove</string>
     <string name="choose_result">Choose a place</string>
+    <string name="feels_like">Show what the temperature feels like</string>
+    <string name="chance_of_rain">Show the chance of rain or snow</string>
+    <string name="percent">%1$d%%</string>
     <string name="shows_home">Also show home when I\'m in another state or country</string>
     <string name="home_temperature">Home %1$d°</string>
     <string name="add_widget">Add the widget to the home screen</string>
@@ -67,7 +67,7 @@
     <string name="installing_update">Installing… The app closes when it is done.</string>
     <string name="allow_install">Allow Weather to install updates, then come back and tap Install again.</string>
     <string name="update_failed">The update could not be installed.</string>
-    <string name="attribution">Forecast by https://open-meteo.com\nCurrent sky by https://aviationweather.gov</string>
+    <string name="attribution">Forecast by https://open-meteo.com\nCurrent sky by https://aviationweather.gov\nAddresses by https://openstreetmap.org/copyright</string>
 
     <string name="clear">Clear</string>
     <string name="partly_cloudy">Partly cloudy</string>

@@ -100,9 +100,9 @@ class WeatherWidgetTest {
             listOf(
                 Triple(1, 384 to 100, 1),
                 Triple(4, 384 to 100, 4),
-                Triple(7, 384 to 100, 3),
-                Triple(14, 600 to 200, 6),
-                Triple(4, 220 to 100, 3),
+                Triple(7, 384 to 100, 4),
+                Triple(14, 600 to 200, 4),
+                Triple(4, 220 to 100, 4),
             )
         for ((days, size, shown) in cases) {
             store.daysShown = days
@@ -115,19 +115,45 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `the arrows loop through every day, and leave the hours where they are`() {
+    fun `the arrows lead to the first and last day, are hidden there, and leave the hours where they are`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.daysShown = 7
+        store.daysShown = 10
         store.hoursShown = 24
-        // Three at a time, and the last three to fill the line.
-        for ((arrow, order) in mapOf(R.id.later_days to listOf(3, 4, 0), R.id.earlier_days to listOf(4, 1, 0))) {
-            var start = Start(hour = 6)
-            for (day in order) {
-                start = arrowsOf(384f, start).getValue(arrow)
-                assertEquals(Start(day, 6), start)
-            }
+
+        fun dayAfter(
+            arrow: Int,
+            day: Int,
+        ) = arrowsOf(384f, Start(day, 6))[arrow]
+        // Four at a time, and the last four to fill the line.
+        assertEquals(listOf(4, 6, null), listOf(0, 4, 6).map { dayAfter(R.id.later_days, it)?.day })
+        assertEquals(listOf(2, 0, null), listOf(6, 2, 0).map { dayAfter(R.id.earlier_days, it)?.day })
+        assertEquals(6, dayAfter(R.id.later_days, 0)?.hour)
+
+        val end = draw(384f, 182f, "widget-at-the-end", start = Start(day = 6, hour = 18))
+        for ((arrow, isShown) in mapOf(
+            R.id.earlier_days to true,
+            R.id.later_days to false,
+            R.id.earlier_hours to true,
+            R.id.later_hours to false,
+        )) {
+            assertEquals(isShown, end.findViewById<View>(arrow).isShownIn(end))
         }
+    }
+
+    @Test
+    fun `the arrows are easy to hit`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.daysShown = 10
+        store.hoursShown = 24
         val turned = draw(384f, 182f, "widget-turned", start = Start(day = 3, hour = 6))
+        for (arrow in listOf(R.id.earlier_days, R.id.later_days, R.id.earlier_hours, R.id.later_hours)) {
+            val view = turned.findViewById<View>(arrow)
+            val least = 48 * turned.resources.displayMetrics.density
+            assertTrue(
+                "${view.contentDescription}: ${view.width}x${view.height}",
+                minOf(view.width, view.height) >= least,
+            )
+        }
         assertEquals("Sat", turned.findViewById<ViewGroup>(R.id.days).shownTexts().first())
         turned.assertNothingClipped("turned")
     }
@@ -162,7 +188,7 @@ class WeatherWidgetTest {
         for ((hours, width, shown) in listOf(
             Triple(3, 384, 3),
             Triple(6, 384, 6),
-            Triple(24, 384, 6),
+            Triple(24, 384, 7),
             Triple(24, 220, 6),
         )) {
             store.hoursShown = hours
@@ -173,13 +199,48 @@ class WeatherWidgetTest {
         store.hoursShown = 4
         store.hourStep = 3
         val line = draw(384f, 180f, "widget-every-3-hours").findViewById<ViewGroup>(R.id.hours)
-        assertEquals(
-            listOf("12 PM", "3 PM", "6 PM", "9 PM"),
-            line.shownTexts().filterIndexed { index, _ ->
-                index % 2 ==
-                    0
-            },
-        )
+        assertEquals(listOf("12 PM", "3 PM", "6 PM", "9 PM"), line.textsIn(R.id.time))
+    }
+
+    private fun View.textsIn(id: Int) = shownTextViews().filter { it.id == id }.map { it.text.toString() }
+
+    @Test
+    fun `names the day of the first hour in view, and of each one that starts another day`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 24
+        store.hourStep = 3
+
+        fun daysAt(hour: Int) =
+            draw(384f, 200f, "widget-hours-from-$hour", start = Start(hour = hour))
+                .findViewById<View>(R.id.hours)
+                .textsIn(R.id.day)
+        assertEquals(listOf("Wed", "", "", "", "Thu", "", ""), daysAt(0))
+        assertEquals(listOf("Thu", "", "", "", "", "Fri", ""), daysAt(7))
+    }
+
+    @Test
+    fun `shows the chance of rain, and what the temperature feels like`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.daysShown = 7
+        store.hoursShown = 24
+        store.showsChanceOfRain = true
+        store.showsFeelsLike = true
+        val widget = draw(384f, 200f, "widget-everything")
+        widget.assertNothingClipped("everything")
+        assertEquals("28°", widget.textsIn(R.id.temperature).single())
+        assertEquals("35°25°", widget.textsIn(R.id.temperatures).first())
+        assertEquals(4 + 7, widget.textsIn(R.id.chance).count { it.endsWith("%") })
+        draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
+        draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
+        // A forecast from before the update has neither.
+        val json =
+            sample(
+                "forecast.json",
+            ).replace("apparent_temperature", "a").replace("precipitation_probability", "p")
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME))
+        val old = draw(384f, 200f, "widget-everything-old")
+        assertEquals("25°", old.textsIn(R.id.temperature).single())
+        assertTrue(old.textsIn(R.id.chance).all(String::isEmpty))
     }
 
     @Test
@@ -188,12 +249,12 @@ class WeatherWidgetTest {
         store.hoursShown = 6
         val widget = draw(384f, 182f, "widget-sides")
         val side = 18 * context.resources.displayMetrics.density
-        val texts = widget.shownTextViews()
+        val texts = widget.shownTextViews().filter { it.text.isNotEmpty() }
 
         fun View.leftInWidget(): Float = if (this === widget) 0f else left + (parent as View).leftInWidget()
         val lefts = texts.map { it.leftInWidget() + it.totalPaddingLeft + it.layout.getLineLeft(0) }
         val rights = texts.map { it.leftInWidget() + it.totalPaddingLeft + it.layout.getLineRight(0) }
-        assertEquals("the place, the first hour and its temperature", 3, lefts.count { abs(it - side) < 2 })
+        assertEquals("the place, the first hour, its day and its temperature", 4, lefts.count { abs(it - side) < 2 })
         assertEquals(
             "the last day and hour, and their temperatures",
             4,
@@ -230,10 +291,10 @@ class WeatherWidgetTest {
     @Test
     fun `keeps days and hours apart beside the arrows`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.daysShown = 5
+        store.daysShown = 9
         store.hoursShown = 12
         for (width in listOf(250f, 340f, 384f)) {
-            val widget = draw(width, 182f, "widget-apart-${width.toInt()}")
+            val widget = draw(width, 182f, "widget-apart-${width.toInt()}", start = Start(day = 4, hour = 3))
             val gap = 3 * widget.resources.displayMetrics.density
             widget.assertApart(R.id.days, R.id.temperatures, gap)
             widget.assertApart(R.id.days, R.id.time, gap)

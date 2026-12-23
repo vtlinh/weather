@@ -68,6 +68,15 @@ class WeatherStore(
         get() = TemperatureUnit.valueOf(preferences.getString("temperature_unit", null) ?: "CELSIUS")
         set(value) = preferences.edit().putString("temperature_unit", value.name).apply()
 
+    /** Whether temperatures are what they feel like. */
+    var showsFeelsLike: Boolean
+        get() = preferences.getBoolean("shows_feels_like", false)
+        set(value) = preferences.edit().putBoolean("shows_feels_like", value).apply()
+
+    var showsChanceOfRain: Boolean
+        get() = preferences.getBoolean("shows_chance_of_rain", false)
+        set(value) = preferences.edit().putBoolean("shows_chance_of_rain", value).apply()
+
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
     var refreshEvery: Duration
         get() {
@@ -123,7 +132,7 @@ class WeatherStore(
         return Forecast(
             placeName = preferences.getString(prefix + "forecast_place", null).orEmpty(),
             fetchedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0)),
-            weather = OpenMeteo.parseForecast(json).seenAs(observed),
+            weather = OpenMeteo.parseForecast(json, showsFeelsLike).seenAs(observed),
         )
     }
 

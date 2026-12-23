@@ -10,6 +10,21 @@
     android:paddingStart="2dp">
 
     <TextView
+        android:id="@+id/day"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="12"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="end|center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_day"
+        android:visibility="gone"
+        tools:text="Wed" />
+
+    <TextView
         android:id="@+id/time"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -30,6 +45,21 @@
         android:layout_weight="22"
         android:scaleType="fitEnd"
         tools:ignore="ContentDescription" />
+
+    <TextView
+        android:id="@+id/chance"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="14"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="end|center_vertical"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_chance"
+        android:visibility="gone"
+        tools:text="40%" />
 
     <TextView
         android:id="@+id/temperatures"

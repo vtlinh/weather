@@ -187,6 +187,24 @@
                     android:layout_height="48dp" />
             </LinearLayout>
 
+            <Switch
+                android:id="@+id/feels_like"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/feels_like"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
+            <Switch
+                android:id="@+id/chance_of_rain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/chance_of_rain"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -245,7 +263,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- The credit Open-Meteo's license asks for, with its link. -->
+    <!-- The credits Open-Meteo's and OpenStreetMap's licenses ask for, with their links. -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

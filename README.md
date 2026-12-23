@@ -12,6 +12,8 @@ Open the app and choose your location or a city, then add the widget to the home
 [Open-Meteo](https://open-meteo.com) provides the forecast, the
 [Aviation Weather Center](https://aviationweather.gov) the current sky, and
 [BigDataCloud](https://www.bigdatacloud.com) names your location when the phone can't.
+[Photon](https://photon.komoot.io) suggests addresses from
+[OpenStreetMap](https://openstreetmap.org/copyright) while you type your home.
 
 ## Build
 

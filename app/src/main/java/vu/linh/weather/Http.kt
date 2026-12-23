@@ -24,22 +24,14 @@ fun httpDownload(
     Unit
 }
 
-/** Where [url] leads, or null when it is a page itself. Blocking. */
-fun httpRedirect(url: String): String? =
-    request(url, followRedirects = false) { connection ->
-        if (connection.responseCode in 300..399) connection.getHeaderField("Location") else null
-    }
-
 private fun <T> request(
     url: String,
-    followRedirects: Boolean = true,
     read: (HttpURLConnection) -> T,
 ): T {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         // The Aviation Weather Center blocks apps that don't name themselves.
         connection.setRequestProperty("User-Agent", "WeatherWidget/1.0")
-        connection.instanceFollowRedirects = followRedirects
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000
         return read(connection)

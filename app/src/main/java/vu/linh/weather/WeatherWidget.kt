@@ -19,6 +19,7 @@ import android.view.View
 import android.widget.RemoteViews
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Date
@@ -30,16 +31,13 @@ data class Start(
     val hour: Int = 0,
 )
 
-/** The part of the days or hours in view, and where its arrows lead. Without arrows it is all of them. */
+/** The part of the days or hours in view, and where its arrows lead. At an end, there is none that way. */
 private data class Line<T>(
     val shown: List<T>,
     val first: Int,
-    val earlier: Int,
-    val later: Int,
-) {
-    val hasArrows: Boolean
-        get() = earlier != later || earlier != first
-}
+    val earlier: Int?,
+    val later: Int?,
+)
 
 class WeatherWidget : AppWidgetProvider() {
     /** Also runs after a restart and after an app update, which is what keeps [RefreshJob] scheduled. */
@@ -82,21 +80,23 @@ class WeatherWidget : AppWidgetProvider() {
 
         /** In dp, the height widget.xml is drawn for, and what the hours add. */
         private const val DESIGN_HEIGHT = 118f
-        private const val HOURS_LINE_HEIGHT = 64f
+        private const val HOURS_LINE_HEIGHT = 82f
 
-        /** In dp, what widget.xml keeps free at both sides together, and what a line's two arrows take. */
+        /** The weights that widget.xml shares out to a line of days, for 58 of them: more of its height with a chance of rain. */
+        private const val DAYS_WEIGHTS = 90f
+        private const val DAYS_WEIGHTS_WITH_CHANCE = 74f
+
+        /** In dp, what widget.xml keeps free at both sides together, and the room of a line's two arrows. */
         private const val SIDES = 36f
-        private const val ARROWS_WIDTH = 48f
+        private const val ARROWS_WIDTH = 28f
 
-        /** The share of the rest of the width that widget.xml gives the days. */
-        private const val DAYS_SHARE = 0.58f
-
-        /** In dp. Narrower than this, the temperatures of a day or an hour get hard to read. */
-        private const val COLUMN_MIN_WIDTH = 44f
+        private const val DAYS_PER_LINE = 4
 
         /** Whatever width the launcher reports. */
-        private const val MIN_DAYS_PER_LINE = 3
         private const val MIN_HOURS_PER_LINE = 6
+
+        /** In dp. Narrower than this, an hour gets hard to read. */
+        private const val HOUR_MIN_WIDTH = 44f
 
         /** How late a refresh can be before the widget says when the weather is from. */
         private val REFRESH_MARGIN = Duration.ofHours(2)
@@ -157,8 +157,8 @@ class WeatherWidget : AppWidgetProvider() {
             }.orEmpty().distinct()
 
         /**
-         * The widget, showing what [WeatherStore] holds. [width], in dp, only decides how many days or
-         * hours a line shows. The layout fits itself to the space it gets, because some launchers report a size far
+         * The widget, showing what [WeatherStore] holds. [width], in dp, only decides how many hours a
+         * line shows. The layout fits itself to the space it gets, because some launchers report a size far
          * from the one they show the widget at.
          *
          * [start] says which days and hours come first. For each arrow shown, [onArrow] gets its view and what it leads to.
@@ -221,43 +221,61 @@ class WeatherWidget : AppWidgetProvider() {
                 views.setIcon(context, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
             }
 
-            val dayLine = days.lineFrom(start.day, (width - SIDES) * DAYS_SHARE, MIN_DAYS_PER_LINE)
-            val hourLine = hours.lineFrom(start.hour, width - SIDES, MIN_HOURS_PER_LINE)
+            val dayLine = days.lineFrom(start.day, DAYS_PER_LINE)
+            val hourLine = hours.lineFrom(start.hour, hoursPerLine(hours.size, width - SIDES))
             val shownStart = Start(dayLine.first, hourLine.first)
 
+            /** An arrow that leads nowhere is hidden. */
+            fun showArrow(
+                arrow: Int,
+                room: Int,
+                next: Start?,
+            ) {
+                views.setVisible(arrow, next != null)
+                views.setVisible(room, next != null)
+                if (next != null) views.onArrow(arrow, next)
+            }
+
+            val showsChance = store.showsChanceOfRain
+            val daysWeights = if (showsChance) DAYS_WEIGHTS_WITH_CHANCE else DAYS_WEIGHTS
+            views.setFloat(R.id.days_box, "setWeightSum", daysWeights)
             views.removeAllViews(R.id.days)
             dayLine.shown.forEachIndexed { index, day ->
                 // Today shows the weather there is, not the worst the day may bring.
                 val showsNow = isCurrent && day == days.first()
                 val condition = if (showsNow) weather.condition else day.condition
-                val isLast = !dayLine.hasArrows && index == dayLine.shown.lastIndex
-                val layout = if (isLast) R.layout.widget_column_last else R.layout.widget_column
-                views.addView(R.id.days, drawDay(context, layout, day, unit, condition, !showsNow || weather.isDay))
+                val isAtSide = dayLine.later == null && index == dayLine.shown.lastIndex
+                val layout = if (isAtSide) R.layout.widget_column_last else R.layout.widget_column
+                val column = drawDay(context, layout, day, unit, condition, !showsNow || weather.isDay)
+                if (showsChance) column.showChance(context, day.chanceOfRain)
+                views.addView(R.id.days, column)
             }
-            views.setVisible(R.id.earlier_days, dayLine.hasArrows)
-            views.setVisible(R.id.later_days, dayLine.hasArrows)
-            if (dayLine.hasArrows) {
-                views.onArrow(R.id.earlier_days, shownStart.copy(day = dayLine.earlier))
-                views.onArrow(R.id.later_days, shownStart.copy(day = dayLine.later))
-            }
+            showArrow(R.id.earlier_days, R.id.earlier_days_room, dayLine.earlier?.let { shownStart.copy(day = it) })
+            showArrow(R.id.later_days, R.id.later_days_room, dayLine.later?.let { shownStart.copy(day = it) })
 
             views.removeAllViews(R.id.hours)
             hourLine.shown.forEachIndexed { index, hour ->
                 val layout =
                     when {
-                        hourLine.hasArrows || hourLine.shown.size == 1 -> R.layout.widget_column
-                        index == 0 -> R.layout.widget_column_first
-                        index == hourLine.shown.lastIndex -> R.layout.widget_column_last
+                        hourLine.shown.size == 1 -> R.layout.widget_column
+                        hourLine.earlier == null && index == 0 -> R.layout.widget_column_first
+                        hourLine.later == null && index == hourLine.shown.lastIndex -> R.layout.widget_column_last
                         else -> R.layout.widget_column
                     }
-                views.addView(R.id.hours, drawHour(context, layout, hour, unit))
+                val column = drawHour(context, layout, hour, unit)
+                val dayBefore =
+                    hourLine.shown
+                        .getOrNull(index - 1)
+                        ?.time
+                        ?.toLocalDate()
+                val date = hour.time.toLocalDate()
+                column.setTextViewText(R.id.day, if (date == dayBefore) "" else weekday(date))
+                column.setVisible(R.id.day, true)
+                if (showsChance) column.showChance(context, hour.chanceOfRain)
+                views.addView(R.id.hours, column)
             }
-            views.setVisible(R.id.earlier_hours, hourLine.hasArrows)
-            views.setVisible(R.id.later_hours, hourLine.hasArrows)
-            if (hourLine.hasArrows) {
-                views.onArrow(R.id.earlier_hours, shownStart.copy(hour = hourLine.earlier))
-                views.onArrow(R.id.later_hours, shownStart.copy(hour = hourLine.later))
-            }
+            showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
+            showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
             return views
         }
 
@@ -265,24 +283,40 @@ class WeatherWidget : AppWidgetProvider() {
         fun designHeight(context: Context): Float =
             DESIGN_HEIGHT + if (WeatherStore(context).hoursShown > 0) HOURS_LINE_HEIGHT else 0f
 
-        /** What of this list a line of [width] shows, from [first] on. It is always full: the last ones move up. */
+        /** How many of [count] hours a line of [width] has room for, beside its arrows if it needs them. */
+        private fun hoursPerLine(
+            count: Int,
+            width: Float,
+        ): Int {
+            fun room(width: Float) = (width / HOUR_MIN_WIDTH).toInt().coerceAtLeast(MIN_HOURS_PER_LINE)
+            return if (count <= room(width)) count else room(width - ARROWS_WIDTH)
+        }
+
+        /** What of this list a line shows, from [first] on. It is always full: the last ones move up. */
         private fun <T> List<T>.lineFrom(
             first: Int,
-            width: Float,
-            minimum: Int,
+            perLine: Int,
         ): Line<T> {
-            fun room(width: Float) = (width / COLUMN_MIN_WIDTH).toInt().coerceAtLeast(minimum)
-            if (size <= room(width)) return Line(this, 0, 0, 0)
-            val perLine = room(width - ARROWS_WIDTH)
-            val last = size - perLine
+            val last = maxOf(0, size - perLine)
             val start = first.coerceIn(0, last)
             return Line(
-                shown = subList(start, start + perLine),
+                shown = drop(start).take(perLine),
                 first = start,
-                // Around in a loop.
-                earlier = if (start == 0) last else maxOf(0, start - perLine),
-                later = if (start == last) 0 else minOf(last, start + perLine),
+                earlier = if (start == 0) null else maxOf(0, start - perLine),
+                later = if (start == last) null else minOf(last, start + perLine),
             )
+        }
+
+        private fun weekday(date: LocalDate): String =
+            date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+
+        /** An unknown [percent] keeps its place empty, so that the columns stay level. */
+        private fun RemoteViews.showChance(
+            context: Context,
+            percent: Int?,
+        ) {
+            setTextViewText(R.id.chance, percent?.let { context.getString(R.string.percent, it) }.orEmpty())
+            setVisible(R.id.chance, true)
         }
 
         private fun drawDay(
@@ -294,8 +328,7 @@ class WeatherWidget : AppWidgetProvider() {
             isDay: Boolean,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layout)
-            val weekday = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-            views.setTextViewText(R.id.time, weekday)
+            views.setTextViewText(R.id.time, weekday(day.date))
             views.setIcon(context, R.id.icon, condition, isDay)
             views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
             return views
