@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The brand: name, purpose and colors. Placeholders, with drawable/logo.xml, until a look is approved. -->
+<!-- The brand: name, purpose and colors. The logo is in drawable/logo*.xml. -->
 <resources>
     <string name="app_name">Weather</string>
     <string name="purpose">The weather, on your home screen.</string>
 
-    <color name="brand_background">#424242</color>
-    <color name="brand_foreground">#FFFFFF</color>
     <color name="widget_background">#000000</color>
     <color name="widget_text">#FFFFFF</color>
     <color name="screen">#FAFAFA</color>

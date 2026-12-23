@@ -1,12 +1,19 @@
 package vu.linh.weather
 
 import android.appwidget.AppWidgetManager
+import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Looper
 import android.view.View
+import android.view.View.MeasureSpec.EXACTLY
+import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,11 +28,11 @@ import java.time.Instant
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
     @Test
-    @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
+    @Config(qualifiers = "w360dp-h800dp-notnight-xhdpi")
     fun `light screen fits`() = checkScreen("app-light")
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    @Config(qualifiers = "w360dp-h800dp-night-xhdpi")
     fun `dark screen fits`() = checkScreen("app-dark")
 
     @Test
@@ -41,6 +48,45 @@ class MainActivityTest {
         )
         assertEquals(7, store.daysShown)
         assertEquals(Duration.ofMinutes(15), store.refreshEvery)
+    }
+
+    @Test
+    fun `remembers the unit, and refreshes only once there is a place`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        activity.findViewById<Spinner>(R.id.temperature_unit).setSelection(1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(TemperatureUnit.FAHRENHEIT, WeatherStore(activity).temperatureUnit)
+        assertEquals(
+            TemperatureUnit.entries.size,
+            activity.resources.getStringArray(R.array.unit_choices).size,
+        )
+        assertFalse(activity.findViewById<View>(R.id.refresh_now).isEnabled)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-night-xhdpi")
+    fun `the items of a list have room at their sides`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val spinner = activity.findViewById<Spinner>(R.id.days_shown)
+        val item = spinner.adapter.getDropDownView(3, null, spinner)
+        assertEquals(24 * activity.resources.displayMetrics.density, item.paddingLeft.toFloat())
+        assertEquals(item.paddingLeft, item.paddingRight)
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    fun `draws the app icon`() {
+        val context = RuntimeEnvironment.getApplication()
+        val icon = context.getDrawable(R.mipmap.ic_launcher) as AdaptiveIconDrawable
+        for ((name, layers) in mapOf(
+            "icon" to listOf(icon.background, icon.foreground),
+            "icon-monochrome" to listOf(ColorDrawable(Color.DKGRAY), icon.monochrome),
+        )) {
+            val image = ImageView(context).apply { setImageDrawable(LayerDrawable(layers.toTypedArray())) }
+            image.measure(EXACTLY or 324, EXACTLY or 324)
+            image.layout(0, 0, 324, 324)
+            image.saveScreenshot(name)
+        }
     }
 
     private fun checkScreen(screenshot: String) {

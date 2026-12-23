@@ -8,7 +8,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
  * Open-Meteo's free API, which needs no key. Reading an answer can throw [JSONException].
@@ -42,7 +41,7 @@ object OpenMeteo {
         val highs = daily.getJSONArray("temperature_2m_max")
         val lows = daily.getJSONArray("temperature_2m_min")
         return Weather(
-            temperature = current.getDouble("temperature_2m").roundToInt(),
+            temperature = current.getDouble("temperature_2m"),
             condition =
                 conditionOf(
                     current.getInt("weather_code"),
@@ -56,8 +55,8 @@ object OpenMeteo {
                     Day(
                         date = LocalDate.parse(dates.getString(it)),
                         condition = Condition.of(codes.getInt(it)),
-                        high = highs.getDouble(it).roundToInt(),
-                        low = lows.getDouble(it).roundToInt(),
+                        high = highs.getDouble(it),
+                        low = lows.getDouble(it),
                     )
                 },
             hours = readHours(root),
@@ -78,7 +77,7 @@ object OpenMeteo {
                 time = LocalDateTime.parse(times.getString(it)),
                 condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),
                 isDay = days.getInt(it) == 1,
-                temperature = temperatures.getDouble(it).roundToInt(),
+                temperature = temperatures.getDouble(it),
             )
         }
     }

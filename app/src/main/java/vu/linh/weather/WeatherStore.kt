@@ -64,6 +64,10 @@ class WeatherStore(
         get() = preferences.getInt("days_shown", 3)
         set(value) = preferences.edit().putInt("days_shown", value).apply()
 
+    var temperatureUnit: TemperatureUnit
+        get() = TemperatureUnit.valueOf(preferences.getString("temperature_unit", null) ?: "CELSIUS")
+        set(value) = preferences.edit().putString("temperature_unit", value.name).apply()
+
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
     var refreshEvery: Duration
         get() {
