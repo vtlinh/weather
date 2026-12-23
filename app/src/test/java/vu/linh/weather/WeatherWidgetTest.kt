@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.os.Looper
@@ -403,6 +404,52 @@ class WeatherWidgetTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val place = draw(400f, 118f, "widget-old", SAMPLE_TIME.plus(Duration.ofHours(4))).shownTexts().first()
         assertTrue(place, place.startsWith("New York, NY · "))
+    }
+
+    @Test
+    fun `goes on with the saved forecast while no new one comes, until that ends`() {
+        store.hoursShown = 3
+        store.home = Place("Boston, MA", 42.36, -71.06)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveHomeForecast(FetchedForecast("Boston, MA", sample("forecast.json"), SAMPLE_TIME))
+
+        fun after(
+            hours: Long,
+            screenshot: String,
+        ) = draw(400f, 200f, screenshot, SAMPLE_TIME.plus(Duration.ofHours(hours)))
+
+        fun View.times() = findViewById<ViewGroup>(R.id.hours).shownTexts().filter { "AM" in it || "PM" in it }
+        assertEquals(listOf("10 AM", "11 AM", "12 PM"), after(0, "widget-saved-0h").times())
+        assertEquals(listOf("1 PM", "2 PM", "3 PM"), after(3, "widget-saved-3h").times())
+        val nextDay = after(26, "widget-saved-26h")
+        assertEquals(listOf("12 PM", "1 PM", "2 PM"), nextDay.times())
+        val texts = nextDay.shownTexts()
+        assertTrue("$texts", texts.first().startsWith("New York, NY · Wed "))
+        assertTrue("$texts", texts.any { it.startsWith("Home ") })
+        assertTrue("Thu" in texts && "Wed" !in texts)
+        assertEquals(listOf("No weather yet. Tap to check."), after(24 * 40, "widget-saved-too-long").shownTexts())
+    }
+
+    @Test
+    fun `moves on at every full hour, for as long as there is a widget`() {
+        val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        WeatherWidget.redrawAll(context)
+        assertEquals("no widget", 0, alarms.scheduledAlarms.size)
+        shadowOf(AppWidgetManager.getInstance(context)).createWidget(WeatherWidget::class.java, R.layout.widget)
+        WeatherWidget.redrawAll(context)
+        val alarm = alarms.scheduledAlarms.single()
+        assertEquals(0, alarm.triggerAtMs % Duration.ofHours(1).toMillis())
+        assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 0..Duration.ofHours(1).toMillis())
+        // The alarm goes off, which sets the next one.
+        shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.clear()
+        alarm.operation!!.send()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        WeatherWidget().onDisabled(context)
+        assertEquals(0, alarms.scheduledAlarms.size)
     }
 
     @Test

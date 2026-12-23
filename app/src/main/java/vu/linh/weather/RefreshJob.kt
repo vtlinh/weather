@@ -16,53 +16,41 @@ import kotlin.concurrent.thread
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
-            if (params.jobId == REDRAW) {
-                WeatherWidget.redrawAll(applicationContext)
-                jobFinished(params, false)
-            } else {
-                val refreshed = WeatherUpdater.refresh(applicationContext)
-                Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
-                jobFinished(params, !refreshed)
-            }
+            val refreshed = WeatherUpdater.refresh(applicationContext)
+            Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
+            jobFinished(params, !refreshed)
         }
         return true
     }
 
     /** Android stops it when the network goes away. Then it runs again once there is one. */
-    override fun onStopJob(params: JobParameters): Boolean = params.jobId != REDRAW
+    override fun onStopJob(params: JobParameters): Boolean = true
 
     companion object {
         private const val NOW = 1
-        private const val REDRAW = 2
+
+        /** Redrew the widget every hour up to version 1.42, which [WeatherWidget] now does itself. */
+        private const val OLD_REDRAW = 2
         private const val REFRESH = 3
 
         fun start(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val component = ComponentName(context, RefreshJob::class.java)
 
-            fun job(id: Int) = JobInfo.Builder(id, component)
-
-            fun repeat(
-                job: JobInfo.Builder,
-                every: Duration,
-            ) {
-                val info = job.setPeriodic(every.toMillis()).build()
-                // Scheduling it again would start its period over.
-                if (scheduler.getPendingJob(info.id)?.intervalMillis != info.intervalMillis) scheduler.schedule(info)
+            fun job(id: Int) = JobInfo.Builder(id, component).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            scheduler.cancel(OLD_REDRAW)
+            scheduler.schedule(job(NOW).build())
+            val repeating = job(REFRESH).setPeriodic(WeatherStore(context).refreshEvery.toMillis()).build()
+            // Scheduling it again would start its period over.
+            if (scheduler.getPendingJob(REFRESH)?.intervalMillis != repeating.intervalMillis) {
+                scheduler.schedule(repeating)
             }
-            scheduler.schedule(job(NOW).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
-            // However seldom new weather comes, the widget moves on to the next hour and day, also without a network.
-            repeat(job(REDRAW), every = Duration.ofHours(1))
-            repeat(
-                job(REFRESH).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY),
-                every = WeatherStore(context).refreshEvery,
-            )
         }
 
         /** Takes on a new [WeatherStore.refreshEvery]. Without a widget nothing is running, and nothing starts. */
         fun reschedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (scheduler.getPendingJob(REDRAW) != null) start(context)
+            if (scheduler.getPendingJob(REFRESH) != null) start(context)
         }
 
         fun stop(context: Context) = context.getSystemService(JobScheduler::class.java).cancelAll()

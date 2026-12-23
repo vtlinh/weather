@@ -3,6 +3,7 @@
     <string name="tap_to_choose_place">Tap to choose a place</string>
     <string name="no_weather_yet">No weather yet. Tap to check.</string>
     <string name="getting_weather">Getting the weather…</string>
+    <string name="showing_saved_weather">Could not get new weather, so this is the saved forecast. Check your connection.</string>
     <string name="no_weather">Could not get the weather. Check your connection.</string>
     <string name="place_at_time">%1$s · %2$s</string>
     <string name="degrees">%1$d°</string>

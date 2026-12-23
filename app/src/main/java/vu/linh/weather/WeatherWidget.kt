@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -17,8 +18,10 @@ import android.widget.RemoteViews
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -45,6 +48,7 @@ class WeatherWidget : AppWidgetProvider() {
         ids: IntArray,
     ) {
         ids.forEach { redraw(context, manager, it) }
+        redrawNextHour(context)
         RefreshJob.start(context)
     }
 
@@ -52,17 +56,25 @@ class WeatherWidget : AppWidgetProvider() {
         context: Context,
         intent: Intent,
     ) {
+        if (intent.action == NEXT_HOUR) return redrawAll(context)
         if (intent.action != TURN) return super.onReceive(context, intent)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val start = Start(intent.getIntExtra(FIRST_DAY, 0), intent.getIntExtra(FIRST_HOUR, 0))
         redraw(context, AppWidgetManager.getInstance(context), id, start)
     }
 
-    override fun onDisabled(context: Context) = RefreshJob.stop(context)
+    override fun onDisabled(context: Context) {
+        RefreshJob.stop(context)
+        context.getSystemService(AlarmManager::class.java).cancel(nextHour(context))
+    }
 
     companion object {
         /** Sent by an arrow, to show other days or hours. */
         private const val TURN = "vu.linh.weather.TURN"
+
+        /** Sent by an alarm, to move on to the next hour, also without new weather. */
+        private const val NEXT_HOUR = "vu.linh.weather.NEXT_HOUR"
+        private val ALARM_WINDOW = Duration.ofMinutes(10)
         private const val FIRST_DAY = "first_day"
         private const val FIRST_HOUR = "first_hour"
 
@@ -88,7 +100,32 @@ class WeatherWidget : AppWidgetProvider() {
         fun redrawAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
+            if (ids.isEmpty()) return
             ids.forEach { redraw(context, manager, it) }
+            redrawNextHour(context)
+        }
+
+        private fun nextHour(context: Context): PendingIntent {
+            val intent = Intent(context, WeatherWidget::class.java).setAction(NEXT_HOUR)
+            return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        }
+
+        /** Doesn't wake the phone: a phone that sleeps through the hour gets it when it wakes up. */
+        private fun redrawNextHour(context: Context) {
+            // The place's hours, because in some countries they begin at half past the phone's.
+            val zone = WeatherStore(context).forecast?.weather?.zone ?: ZoneId.systemDefault()
+            val next =
+                Instant
+                    .now()
+                    .atZone(zone)
+                    .truncatedTo(ChronoUnit.HOURS)
+                    .plusHours(1)
+            context.getSystemService(AlarmManager::class.java).setWindow(
+                AlarmManager.RTC,
+                next.toInstant().toEpochMilli(),
+                ALARM_WINDOW.toMillis(),
+                nextHour(context),
+            )
         }
 
         private fun redraw(
@@ -184,7 +221,7 @@ class WeatherWidget : AppWidgetProvider() {
 
             val staleAfter = store.refreshEvery + REFRESH_MARGIN
             val isCurrent = Duration.between(forecast.fetchedAt, now) < staleAfter
-            views.setTextViewText(R.id.place, placeLine(context, forecast, isCurrent))
+            views.setTextViewText(R.id.place, placeLine(context, forecast, isCurrent, now))
 
             val unit = store.temperatureUnit
             val weather = forecast.weatherAt(now)
@@ -195,7 +232,7 @@ class WeatherWidget : AppWidgetProvider() {
             )
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
-            val showsHome = home != null && Duration.between(home.fetchedAt, now) < staleAfter
+            val showsHome = home != null && home.covers(now)
             views.setVisible(R.id.home, showsHome)
             if (home != null && showsHome) {
                 val homeWeather = home.weatherAt(now)
@@ -363,10 +400,15 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             forecast: Forecast,
             isCurrent: Boolean,
+            now: Instant,
         ): String {
             if (isCurrent) return forecast.placeName
             val time = DateFormat.getTimeFormat(context).format(Date.from(forecast.fetchedAt))
-            return context.getString(R.string.place_at_time, forecast.placeName, time)
+            val phone = ZoneId.systemDefault()
+            val date = forecast.fetchedAt.atZone(phone).toLocalDate()
+            val isToday = date == now.atZone(phone).toLocalDate()
+            val whenFetched = if (isToday) time else "${weekday(date)} $time"
+            return context.getString(R.string.place_at_time, forecast.placeName, whenFetched)
         }
 
         private fun RemoteViews.setVisible(
