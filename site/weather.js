@@ -93,19 +93,19 @@ function sumUp(hourly, start, end) {
   return { condition, high: Math.round(Math.max(...temperatures)), low: Math.round(Math.min(...temperatures)) };
 }
 
-/** Three days of the hours people are awake, 6 AM to 10 PM. At night, that night comes first. */
+/** Three days of the hours people are awake, 7 AM to 9 PM. At night, that night comes first. */
 function daysOf({ current, daily, hourly }) {
   const now = `${current.time.slice(0, 13)}:00`;
   const hour = Number(now.slice(11, 13));
   const today = daily.time.indexOf(now.slice(0, 10));
-  const morning = (index) => `${daily.time[index]}T06:00`;
-  const isNight = hour < 6 || hour >= 22;
-  const next = hour >= 22 ? today + 1 : today;
+  const morning = (index) => `${daily.time[index]}T07:00`;
+  const isNight = hour < 7 || hour >= 21;
+  const next = hour >= 21 ? today + 1 : today;
   const days = daily.time.slice(next).map((date, offset) => ({
     // Noon, so that no time zone moves it to another day.
     weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
     isDay: true,
-    ...sumUp(hourly, [now, morning(next + offset)].sort()[1], `${date}T22:00`),
+    ...sumUp(hourly, [now, morning(next + offset)].sort()[1], `${date}T21:00`),
   }));
   const night = isNight ? [{ weekday: "Night", isDay: false, ...sumUp(hourly, now, morning(next)) }] : [];
   return [...night, ...days].slice(0, 3);

@@ -47,8 +47,8 @@ class WeatherWidget : AppWidgetProvider() {
         manager: AppWidgetManager,
         ids: IntArray,
     ) {
-        ids.forEach { redraw(context, manager, it) }
         redrawNextHour(context)
+        ids.forEach { redraw(context, manager, it) }
         RefreshJob.start(context)
     }
 
@@ -101,8 +101,8 @@ class WeatherWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
             if (ids.isEmpty()) return
-            ids.forEach { redraw(context, manager, it) }
             redrawNextHour(context)
+            ids.forEach { redraw(context, manager, it) }
         }
 
         private fun nextHour(context: Context): PendingIntent {
@@ -406,8 +406,23 @@ class WeatherWidget : AppWidgetProvider() {
             val time = DateFormat.getTimeFormat(context).format(Date.from(forecast.fetchedAt))
             val phone = ZoneId.systemDefault()
             val date = forecast.fetchedAt.atZone(phone).toLocalDate()
-            val isToday = date == now.atZone(phone).toLocalDate()
-            val whenFetched = if (isToday) time else "${weekday(date)} $time"
+            val whenFetched =
+                when (ChronoUnit.DAYS.between(date, now.atZone(phone).toLocalDate())) {
+                    0L -> {
+                        time
+                    }
+
+                    in 1L..6L -> {
+                        "${weekday(date)} $time"
+                    }
+
+                    else -> {
+                        DateTimeFormatter
+                            .ofPattern(
+                                DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"),
+                            ).format(date)
+                    }
+                }
             return context.getString(R.string.place_at_time, forecast.placeName, whenFetched)
         }
 

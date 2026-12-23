@@ -35,7 +35,7 @@ class WeatherWidgetTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         assertEquals(
             listOf("New York, NY", "25°") +
-                listOf("Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"),
+                listOf("Wed", "32°25°", "Thu", "31°26°", "Fri", "27°24°"),
             draw(400f, 118f, "widget").shownTexts(),
         )
     }
@@ -185,7 +185,7 @@ class WeatherWidgetTest {
     fun `shows every day without knowing its size`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val texts = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, FrameLayout(context)).shownTexts()
-        assertEquals(listOf("New York, NY", "25°", "Wed", "32°24°", "Thu", "31°25°", "Fri", "27°23°"), texts)
+        assertEquals(listOf("New York, NY", "25°", "Wed", "32°25°", "Thu", "31°26°", "Fri", "27°24°"), texts)
     }
 
     @Test
@@ -234,7 +234,7 @@ class WeatherWidgetTest {
         val widget = draw(384f, 200f, "widget-everything")
         widget.assertNothingClipped("everything")
         assertEquals("28°", widget.textsIn(R.id.temperature).single())
-        assertEquals("34°26°", widget.textsIn(R.id.temperatures).first())
+        assertEquals("34°27°", widget.textsIn(R.id.temperatures).first())
         assertEquals(4 + 6, widget.textsIn(R.id.chance).count { it.endsWith("%") })
         draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
         draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
@@ -429,6 +429,8 @@ class WeatherWidgetTest {
         assertTrue("$texts", texts.first().startsWith("New York, NY · Wed "))
         assertTrue("$texts", texts.any { it.startsWith("Home ") })
         assertTrue("Thu" in texts && "Wed" !in texts)
+        val weekLater = after(24 * 7, "widget-saved-week").shownTexts().first()
+        assertEquals("New York, NY · Dec 23", weekLater)
         assertEquals(listOf("No weather yet. Tap to check."), after(24 * 40, "widget-saved-too-long").shownTexts())
     }
 
@@ -458,7 +460,8 @@ class WeatherWidgetTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
         val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
         assertEquals(listOf("New York, NY", "31°"), widget.shownTexts().take(2))
-        assertEquals(listOf("Clear", "Cloudy"), widget.icons().take(2))
+        // Two of the hours left are cloudy and two have light rain, which is the worse.
+        assertEquals(listOf("Clear", "Light rain"), widget.icons().take(2))
         val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(8)))
         assertEquals(listOf("Light rain", "Light rain"), rainy.icons().take(2))
     }
