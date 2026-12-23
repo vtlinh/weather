@@ -9,6 +9,7 @@ import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,9 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -46,6 +50,9 @@ class MainActivity : Activity() {
 
     /** Those waiting for their turn, too. */
     private var refreshesRunning = 0
+
+    /** Where the opacity was before frosted glass lowered it, for when the person only tried that. */
+    private var progressBeforeGlass: Int? = null
 
     /** What the widget on this screen shows first. */
     private var start = Start()
@@ -96,6 +103,8 @@ class MainActivity : Activity() {
             showWeather()
         }
 
+        askForLook()
+
         findViewById<View>(R.id.home_button).setOnClickListener { askForHome() }
         turnOnOrOff(R.id.feels_like, store::showsFeelsLike)
         turnOnOrOff(R.id.chance_of_rain, store::showsChanceOfRain)
@@ -124,6 +133,83 @@ class MainActivity : Activity() {
         start = Start()
         WeatherWidget.redrawAll(this)
         showWeather()
+    }
+
+    private fun askForLook() {
+        val themeLabels = resources.getStringArray(R.array.theme_choices).toList()
+        choose(R.id.widget_theme, themeLabels, store.look.theme.ordinal) {
+            changeLook { copy(theme = WidgetTheme.entries[it]) }
+        }
+
+        val colors = findViewById<LinearLayout>(R.id.background_colors)
+        for (color in BackgroundColor.entries) {
+            val circle = ImageView(this)
+            circle.scaleType = ImageView.ScaleType.CENTER
+            circle.contentDescription = getText(color.label)
+            circle.setOnClickListener { changeLook { copy(background = color) } }
+            colors.addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        }
+
+        val opacity = findViewById<SeekBar>(R.id.background_opacity)
+        val frosted = findViewById<Switch>(R.id.is_frosted)
+        opacity.progress = store.look.opacity / OPACITY_STEP
+        opacity.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    bar: SeekBar,
+                    progress: Int,
+                    isByPerson: Boolean,
+                ) = changeLook { copy(opacity = progress * OPACITY_STEP) }
+
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            },
+        )
+        frosted.isChecked = store.look.isFrosted
+        frosted.setOnCheckedChangeListener { _, isChecked ->
+            changeLook { copy(isFrosted = isChecked) }
+            val glass = GLASS_OPACITY / OPACITY_STEP
+            if (isChecked && opacity.progress > glass) {
+                // Glass that nothing shines through doesn't look like any.
+                progressBeforeGlass = opacity.progress
+                opacity.progress = glass
+            } else if (!isChecked && opacity.progress == glass) {
+                progressBeforeGlass?.let(opacity::setProgress)
+            }
+        }
+        showLook()
+    }
+
+    private fun changeLook(change: WidgetLook.() -> WidgetLook) {
+        store.look = store.look.change()
+        showLook()
+        WeatherWidget.redrawAll(this)
+        showWeather()
+    }
+
+    private fun showLook() {
+        val look = store.look
+        findViewById<TextView>(R.id.background_opacity_label).text =
+            getString(R.string.background_opacity, look.opacity)
+        val isLight =
+            look.theme == WidgetTheme.LIGHT ||
+                (look.theme == WidgetTheme.PHONE && !resources.configuration.isNightModeActive)
+        val density = resources.displayMetrics.density
+        val circles = findViewById<LinearLayout>(R.id.background_colors)
+        for ((index, color) in BackgroundColor.entries.withIndex()) {
+            val circle = circles.getChildAt(index) as ImageView
+            circle.isSelected = color == look.background
+            circle.setImageDrawable(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isLight) color.light else color.dark)
+                    setSize((34 * density).toInt(), (34 * density).toInt())
+                    val edge = if (circle.isSelected) R.color.text_primary else R.color.circle_edge
+                    setStroke(((if (circle.isSelected) 3 else 1) * density).toInt(), getColor(edge))
+                },
+            )
+        }
     }
 
     /** Also refreshes, because the last forecast can lack what the person turned on. */
@@ -286,6 +372,7 @@ class MainActivity : Activity() {
     private fun showWeather() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
+        preview.setBackgroundResource(if (store.look.opacity < 100) R.drawable.example_wallpaper else 0)
         val height = WeatherWidget.designHeight(this) * resources.displayMetrics.density
         preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
         val arrows = mutableMapOf<Int, Start>()
@@ -410,6 +497,10 @@ class MainActivity : Activity() {
         const val MAX_DAYS_PER_LINE = 7
         const val MAX_HOURS_PER_LINE = 12
         const val MAX_HOUR_STEP = 24
+
+        /** In percent, and the most that frosted glass starts with. */
+        const val OPACITY_STEP = 5
+        const val GLASS_OPACITY = 60
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3
