@@ -158,20 +158,45 @@ enum class TemperatureUnit {
     fun degrees(celsius: Double): Int = (if (this == CELSIUS) celsius else celsius * 9 / 5 + 32).roundToInt()
 }
 
+/** The icons for a light background are the same with darker clouds and a darker moon. */
 enum class Condition(
     val label: Int,
     val dayIcon: Int,
+    val lightDayIcon: Int,
     val nightIcon: Int = dayIcon,
+    val lightNightIcon: Int = lightDayIcon,
     val isWet: Boolean = false,
 ) {
-    CLEAR(R.string.clear, R.drawable.weather_clear_day, R.drawable.weather_clear_night),
-    PARTLY_CLOUDY(R.string.partly_cloudy, R.drawable.weather_partly_cloudy_day, R.drawable.weather_partly_cloudy_night),
-    CLOUDY(R.string.cloudy, R.drawable.weather_cloudy),
-    FOG(R.string.fog, R.drawable.weather_fog),
-    LIGHT_RAIN(R.string.light_rain, R.drawable.weather_light_rain, isWet = true),
-    RAIN(R.string.rain, R.drawable.weather_rain, isWet = true),
-    SNOW(R.string.snow, R.drawable.weather_snow, isWet = true),
-    THUNDERSTORM(R.string.thunderstorm, R.drawable.weather_thunderstorm, isWet = true),
+    CLEAR(
+        R.string.clear,
+        R.drawable.weather_clear_day,
+        R.drawable.weather_clear_day,
+        R.drawable.weather_clear_night,
+        R.drawable.weather_on_light_clear_night,
+    ),
+    PARTLY_CLOUDY(
+        R.string.partly_cloudy,
+        R.drawable.weather_partly_cloudy_day,
+        R.drawable.weather_on_light_partly_cloudy_day,
+        R.drawable.weather_partly_cloudy_night,
+        R.drawable.weather_on_light_partly_cloudy_night,
+    ),
+    CLOUDY(R.string.cloudy, R.drawable.weather_cloudy, R.drawable.weather_on_light_cloudy),
+    FOG(R.string.fog, R.drawable.weather_fog, R.drawable.weather_on_light_fog),
+    LIGHT_RAIN(
+        R.string.light_rain,
+        R.drawable.weather_light_rain,
+        R.drawable.weather_on_light_light_rain,
+        isWet = true,
+    ),
+    RAIN(R.string.rain, R.drawable.weather_rain, R.drawable.weather_on_light_rain, isWet = true),
+    SNOW(R.string.snow, R.drawable.weather_snow, R.drawable.weather_on_light_snow, isWet = true),
+    THUNDERSTORM(
+        R.string.thunderstorm,
+        R.drawable.weather_thunderstorm,
+        R.drawable.weather_on_light_thunderstorm,
+        isWet = true,
+    ),
     ;
 
     companion object {

@@ -86,6 +86,23 @@ class WeatherStore(
         get() = preferences.getBoolean("shows_chance_of_rain", false)
         set(value) = preferences.edit().putBoolean("shows_chance_of_rain", value).apply()
 
+    var look: WidgetLook
+        get() =
+            WidgetLook(
+                theme = WidgetTheme.valueOf(preferences.getString("widget_theme", null) ?: "DARK"),
+                background = BackgroundColor.valueOf(preferences.getString("background_color", null) ?: "PLAIN"),
+                opacity = preferences.getInt("background_opacity", 100),
+                isFrosted = preferences.getBoolean("is_frosted", false),
+            )
+        set(value) =
+            preferences
+                .edit()
+                .putString("widget_theme", value.theme.name)
+                .putString("background_color", value.background.name)
+                .putInt("background_opacity", value.opacity)
+                .putBoolean("is_frosted", value.isFrosted)
+                .apply()
+
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
     var refreshEvery: Duration
         get() {

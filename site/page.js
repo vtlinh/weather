@@ -2,8 +2,8 @@ import { drawSkyline } from "./skyline.js";
 import { weatherTheGlass } from "./glass.js";
 import { LABELS, iconOf, newYorkWeather, sunHeight } from "./weather.js";
 
-const HOUR = 60 * 60 * 1000;
-const TRY_AGAIN_AFTER = 15 * 60 * 1000;
+/** The sky follows the sun this often. New weather comes once an hour, from weather.js. */
+const REFRESH_EVERY = 15 * 60 * 1000;
 
 const [city, scene, glass, flash] = ["city", "scene", "glass", "flash"].map((id) => document.getElementById(id));
 const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
@@ -72,8 +72,6 @@ function showWidget(weather) {
 }
 
 async function refresh() {
-  // The weather is kept for the hour. A little after the next one starts, there is a new one.
-  let next = HOUR - (Date.now() % HOUR) + 5000;
   try {
     const weather = await newYorkWeather();
     showWidget(weather);
@@ -81,9 +79,7 @@ async function refresh() {
   } catch (error) {
     // The page still has the picture of the widget, or the last weather it got.
     console.warn("No weather for New York", error);
-    next = Math.min(next, TRY_AGAIN_AFTER);
   }
-  setTimeout(refresh, next);
   draw();
 }
 
@@ -103,3 +99,8 @@ prefersStill.addEventListener("change", draw);
 
 draw();
 refresh();
+setInterval(refresh, REFRESH_EVERY);
+// A phone that slept stops the clock.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh();
+});

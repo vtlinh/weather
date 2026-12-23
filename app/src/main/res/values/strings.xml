@@ -56,6 +56,24 @@
     <string name="night">Night</string>
     <string name="feels_like">Show what the temperature feels like</string>
     <string name="chance_of_rain">Show the chance of rain or snow</string>
+    <string name="widget_theme">Widget theme</string>
+    <!-- In the order of WidgetTheme. -->
+    <string-array name="theme_choices">
+        <item>Dark</item>
+        <item>Light</item>
+        <item>Same as the phone</item>
+    </string-array>
+    <string name="background_color">Background color</string>
+    <string name="color_plain">Black or white</string>
+    <string name="color_gray">Gray</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_green">Green</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="background_opacity">Background opacity: %1$d%%</string>
+    <string name="frosted_glass">Frosted glass</string>
     <string name="percent">%1$d%%</string>
     <string name="shows_home">Also show home when I\'m in another state or country</string>
     <string name="home_temperature">Home %1$d°</string>

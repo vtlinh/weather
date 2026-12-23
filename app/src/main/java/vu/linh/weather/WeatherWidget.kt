@@ -142,6 +142,19 @@ class WeatherWidget : AppWidgetProvider() {
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget)
             val store = WeatherStore(context)
+            val look = store.look
+            look.paintBackground(views)
+            look.paintTexts(
+                context,
+                views,
+                R.color.widget_text,
+                R.color.widget_text_light,
+                R.id.place,
+                R.id.home_temperature,
+                R.id.message,
+                R.id.temperature,
+            )
+            look.paintArrows(context, views, R.id.earlier_days, R.id.later_days, R.id.earlier_hours, R.id.later_hours)
             val forecast = store.forecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
             val hasWeather = forecast != null && days.isNotEmpty()
@@ -175,7 +188,7 @@ class WeatherWidget : AppWidgetProvider() {
 
             val unit = store.temperatureUnit
             val weather = forecast.weatherAt(now)
-            views.setIcon(context, R.id.icon, weather.condition, weather.isDay)
+            look.setIcon(context, views, R.id.icon, weather.condition, weather.isDay)
             views.setTextViewText(
                 R.id.temperature,
                 context.getString(R.string.degrees, unit.degrees(weather.temperature)),
@@ -188,7 +201,7 @@ class WeatherWidget : AppWidgetProvider() {
                 val homeWeather = home.weatherAt(now)
                 val temperature = context.getString(R.string.home_temperature, unit.degrees(homeWeather.temperature))
                 views.setTextViewText(R.id.home_temperature, temperature)
-                views.setIcon(context, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
+                look.setIcon(context, views, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
             }
 
             val dayLine = days.lineFrom(start.day, store.daysPerLine)
@@ -213,7 +226,7 @@ class WeatherWidget : AppWidgetProvider() {
             dayLine.shown.forEach { day ->
                 // Also before the first, which stands beside the current weather.
                 views.addGaps(context, R.id.days, gapsFor(DAYS_WIDTH, dayLine.shown.size, dayLine.shown.size))
-                val column = drawDay(context, day, unit)
+                val column = drawDay(context, look, day, unit)
                 if (showsChance) column.showChance(context, day.chanceOfRain)
                 views.addView(R.id.days, column)
             }
@@ -224,7 +237,7 @@ class WeatherWidget : AppWidgetProvider() {
             hourLine.shown.forEachIndexed { index, hour ->
                 val others = hourLine.shown.size - 1
                 if (index > 0) views.addGaps(context, R.id.hours, gapsFor(HOURS_WIDTH, hourLine.shown.size, others))
-                val column = drawHour(context, hour, unit)
+                val column = drawHour(context, look, hour, unit)
                 val dayBefore =
                     hourLine.shown
                         .getOrNull(index - 1)
@@ -288,27 +301,41 @@ class WeatherWidget : AppWidgetProvider() {
             setVisible(R.id.chance, true)
         }
 
+        private fun newColumn(
+            context: Context,
+            look: WidgetLook,
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_column)
+            val texts = intArrayOf(R.id.time, R.id.temperatures)
+            look.paintTexts(context, views, R.color.widget_text, R.color.widget_text_light, *texts)
+            look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.day)
+            look.paintTexts(context, views, R.color.widget_chance, R.color.widget_chance_light, R.id.chance)
+            return views
+        }
+
         private fun drawDay(
             context: Context,
+            look: WidgetLook,
             day: Day,
             unit: TemperatureUnit,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_column)
+            val views = newColumn(context, look)
             views.setTextViewText(R.id.time, if (day.isNight) context.getText(R.string.night) else weekday(day.date))
-            views.setIcon(context, R.id.icon, day.condition, !day.isNight)
+            look.setIcon(context, views, R.id.icon, day.condition, !day.isNight)
             views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
             return views
         }
 
         private fun drawHour(
             context: Context,
+            look: WidgetLook,
             hour: Hour,
             unit: TemperatureUnit,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_column)
+            val views = newColumn(context, look)
             val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h a"
             views.setTextViewText(R.id.time, DateTimeFormatter.ofPattern(pattern).format(hour.time))
-            views.setIcon(context, R.id.icon, hour.condition, hour.isDay)
+            look.setIcon(context, views, R.id.icon, hour.condition, hour.isDay)
             views.setTextViewText(
                 R.id.temperatures,
                 context.getString(R.string.degrees, unit.degrees(hour.temperature)),
@@ -346,15 +373,5 @@ class WeatherWidget : AppWidgetProvider() {
             id: Int,
             visible: Boolean,
         ) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
-
-        private fun RemoteViews.setIcon(
-            context: Context,
-            id: Int,
-            condition: Condition,
-            isDay: Boolean,
-        ) {
-            setImageViewResource(id, if (isDay) condition.dayIcon else condition.nightIcon)
-            setContentDescription(id, context.getText(condition.label))
-        }
     }
 }

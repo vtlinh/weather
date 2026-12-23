@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import android.appwidget.AppWidgetManager
+import android.graphics.Color
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -338,6 +339,63 @@ class WeatherWidgetTest {
             widget.assertApart(R.id.days, R.id.time, gap)
             widget.assertApart(R.id.hours, R.id.time, gap)
         }
+    }
+
+    private fun drawLook(
+        name: String,
+        look: WidgetLook,
+    ): View {
+        store.look = look
+        return draw(384f, 200f, name)
+    }
+
+    @Test
+    fun `follows the chosen theme, color and transparency`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 12
+        store.daysShown = 7
+        store.showsChanceOfRain = true
+
+        fun View.background() = findViewById<ImageView>(R.id.background_color)
+
+        fun View.textColor() = findViewById<TextView>(R.id.temperature).currentTextColor
+        val dark = drawLook("widget-dark", WidgetLook())
+        assertEquals(Color.WHITE, dark.textColor())
+        assertEquals(255, dark.background().imageAlpha)
+        assertFalse(dark.findViewById<View>(R.id.frosting).isShownIn(dark))
+
+        val light = drawLook("widget-light", WidgetLook(WidgetTheme.LIGHT))
+        assertEquals(context.getColor(R.color.widget_text_light), light.textColor())
+        light.assertNothingClipped("light")
+        for (color in BackgroundColor.entries) {
+            drawLook("widget-dark-${color.name.lowercase()}", WidgetLook(background = color, opacity = 50))
+            drawLook("widget-light-${color.name.lowercase()}", WidgetLook(WidgetTheme.LIGHT, color))
+        }
+        val glass =
+            drawLook("widget-glass", WidgetLook(background = BackgroundColor.BLUE, opacity = 40, isFrosted = true))
+        assertEquals(102, glass.background().imageAlpha)
+        assertTrue(glass.findViewById<View>(R.id.frosting).isShownIn(glass))
+        drawLook("widget-glass-light", WidgetLook(WidgetTheme.LIGHT, opacity = 40, isFrosted = true))
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `is light on a phone with a light theme, when it follows the phone`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val text =
+            drawLook(
+                "widget-phone-light",
+                WidgetLook(WidgetTheme.PHONE),
+            ).findViewById<TextView>(R.id.temperature)
+        assertEquals(context.getColor(R.color.widget_text_light), text.currentTextColor)
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `is dark on a phone with a dark theme, when it follows the phone`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val text = drawLook("widget-phone-dark", WidgetLook(WidgetTheme.PHONE)).findViewById<TextView>(R.id.temperature)
+        assertEquals(Color.WHITE, text.currentTextColor)
     }
 
     @Test

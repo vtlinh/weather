@@ -1,271 +1,292 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The weights are the design's sizes in dp, on a widget 118dp high, and 82dp more with hours. They scale everything to the
      space the launcher gives, which the app can't know: some launchers report another size. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:orientation="vertical"
     android:theme="@android:style/Theme.DeviceDefault">
 
-    <FrameLayout
+    <ImageView
+        android:id="@+id/background_color"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="11" />
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_background" />
+
+    <ImageView
+        android:id="@+id/frosting"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_frosting"
+        android:visibility="gone" />
 
     <LinearLayout
-        android:id="@+id/top"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="17"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/place"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="62"
-            android:autoSizeMaxTextSize="200dp"
-            android:autoSizeMinTextSize="5dp"
-            android:autoSizeTextType="uniform"
-            android:ellipsize="end"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="18dp"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/widget_text"
-            tools:text="New York, NY" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="11" />
 
-        <!-- The weather at home, while the person is away. -->
         <LinearLayout
-            android:id="@+id/home"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="38"
+            android:id="@+id/top"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="17"
             android:baselineAligned="false"
-            android:orientation="horizontal"
-            android:paddingEnd="18dp"
-            android:visibility="gone">
+            android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/home_temperature"
+                android:id="@+id/place"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="76"
+                android:layout_weight="62"
                 android:autoSizeMaxTextSize="200dp"
                 android:autoSizeMinTextSize="5dp"
                 android:autoSizeTextType="uniform"
-                android:gravity="end|center_vertical"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="18dp"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/widget_text"
-                tools:text="Home 18°" />
+                tools:text="New York, NY" />
 
-            <ImageView
-                android:id="@+id/home_icon"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="24"
-                tools:ignore="ContentDescription" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/message"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="90"
-        android:gravity="center"
-        android:padding="8dp"
-        android:textColor="@color/widget_text"
-        android:textSize="16sp"
-        android:visibility="gone" />
-
-    <!-- The arrows lie over the days and hours beside them, and over the widget's side, to be easy to hit. The empty
-         "room" keeps the days and hours off their signs. -->
-    <FrameLayout
-        android:id="@+id/weather"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="90">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:baselineAligned="false"
-            android:orientation="horizontal"
-            android:paddingHorizontal="18dp">
-
+            <!-- The weather at home, while the person is away. -->
             <LinearLayout
+                android:id="@+id/home"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="15"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:weightSum="90">
-
-                <ImageView
-                    android:id="@+id/icon"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="36"
-                    android:scaleType="fitStart"
-                    tools:ignore="ContentDescription" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="27"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:weightSum="90">
+                android:layout_weight="38"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingEnd="18dp"
+                android:visibility="gone">
 
                 <TextView
-                    android:id="@+id/temperature"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="48"
+                    android:id="@+id/home_temperature"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="76"
                     android:autoSizeMaxTextSize="200dp"
                     android:autoSizeMinTextSize="5dp"
                     android:autoSizeTextType="uniform"
-                    android:fontFamily="sans-serif-light"
-                    android:gravity="start|center_vertical"
+                    android:gravity="end|center_vertical"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/widget_text"
-                    tools:text="25°" />
-            </LinearLayout>
+                    tools:text="Home 18°" />
 
-            <FrameLayout
-                android:layout_width="0dp"
+                <ImageView
+                    android:id="@+id/home_icon"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="24"
+                    tools:ignore="ContentDescription" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/message"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="90"
+            android:gravity="center"
+            android:padding="8dp"
+            android:textColor="@color/widget_text"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <!-- The arrows lie over the days and hours beside them, and over the widget's side, to be easy to hit. The empty
+             "room" keeps the days and hours off their signs. -->
+        <FrameLayout
+            android:id="@+id/weather"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="90">
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="58">
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp">
 
                 <LinearLayout
-                    android:id="@+id/days_box"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
+                    android:layout_weight="15"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
 
-                    <LinearLayout
+                    <ImageView
+                        android:id="@+id/icon"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:layout_weight="58"
-                        android:baselineAligned="false"
-                        android:orientation="horizontal">
-
-                        <FrameLayout
-                            android:id="@+id/earlier_days_room"
-                            android:layout_width="14dp"
-                            android:layout_height="match_parent"
-                            android:visibility="gone" />
-
-                        <LinearLayout
-                            android:id="@+id/days"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal" />
-
-                        <FrameLayout
-                            android:id="@+id/later_days_room"
-                            android:layout_width="14dp"
-                            android:layout_height="match_parent"
-                            android:visibility="gone" />
-                    </LinearLayout>
+                        android:layout_weight="36"
+                        android:scaleType="fitStart"
+                        tools:ignore="ContentDescription" />
                 </LinearLayout>
 
-                <ImageView
-                    android:id="@+id/earlier_days"
-                    android:layout_width="48dp"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:contentDescription="@string/earlier_days"
-                    android:paddingEnd="40dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/earlier"
-                    android:visibility="gone" />
-            </FrameLayout>
-        </LinearLayout>
+                    android:layout_weight="27"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:weightSum="90">
 
-        <ImageView
-            android:id="@+id/later_days"
-            android:layout_width="66dp"
-            android:layout_height="match_parent"
-            android:layout_gravity="end"
-            android:contentDescription="@string/later_days"
-            android:paddingStart="40dp"
-            android:paddingEnd="18dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/later"
-            android:visibility="gone" />
-    </FrameLayout>
+                    <TextView
+                        android:id="@+id/temperature"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="48"
+                        android:autoSizeMaxTextSize="200dp"
+                        android:autoSizeMinTextSize="5dp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="sans-serif-light"
+                        android:gravity="start|center_vertical"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_text"
+                        tools:text="25°" />
+                </LinearLayout>
 
-    <FrameLayout
-        android:id="@+id/hours_line"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="82"
-        android:visibility="gone">
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="58">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:baselineAligned="false"
-            android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
-            android:paddingBottom="6dp">
+                    <LinearLayout
+                        android:id="@+id/days_box"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:weightSum="90">
 
-            <FrameLayout
-                android:id="@+id/earlier_hours_room"
-                android:layout_width="14dp"
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="58"
+                            android:baselineAligned="false"
+                            android:orientation="horizontal">
+
+                            <FrameLayout
+                                android:id="@+id/earlier_days_room"
+                                android:layout_width="14dp"
+                                android:layout_height="match_parent"
+                                android:visibility="gone" />
+
+                            <LinearLayout
+                                android:id="@+id/days"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:baselineAligned="false"
+                                android:orientation="horizontal" />
+
+                            <FrameLayout
+                                android:id="@+id/later_days_room"
+                                android:layout_width="14dp"
+                                android:layout_height="match_parent"
+                                android:visibility="gone" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/earlier_days"
+                        android:layout_width="48dp"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/earlier_days"
+                        android:paddingEnd="40dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/earlier"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/later_days"
+                android:layout_width="66dp"
                 android:layout_height="match_parent"
+                android:layout_gravity="end"
+                android:contentDescription="@string/later_days"
+                android:paddingStart="40dp"
+                android:paddingEnd="18dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/later"
                 android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/hours_line"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="82"
+            android:visibility="gone">
 
             <LinearLayout
-                android:id="@+id/hours"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
                 android:baselineAligned="false"
-                android:orientation="horizontal" />
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp"
+                android:paddingBottom="6dp">
 
-            <FrameLayout
-                android:id="@+id/later_hours_room"
-                android:layout_width="14dp"
+                <FrameLayout
+                    android:id="@+id/earlier_hours_room"
+                    android:layout_width="14dp"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/hours"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal" />
+
+                <FrameLayout
+                    android:id="@+id/later_hours_room"
+                    android:layout_width="14dp"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/earlier_hours"
+                android:layout_width="66dp"
                 android:layout_height="match_parent"
+                android:contentDescription="@string/earlier_hours"
+                android:paddingStart="18dp"
+                android:paddingEnd="40dp"
+                android:paddingBottom="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/earlier"
                 android:visibility="gone" />
-        </LinearLayout>
 
-        <ImageView
-            android:id="@+id/earlier_hours"
-            android:layout_width="66dp"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/earlier_hours"
-            android:paddingStart="18dp"
-            android:paddingEnd="40dp"
-            android:paddingBottom="6dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/earlier"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/later_hours"
-            android:layout_width="66dp"
-            android:layout_height="match_parent"
-            android:layout_gravity="end"
-            android:contentDescription="@string/later_hours"
-            android:paddingStart="40dp"
-            android:paddingEnd="18dp"
-            android:paddingBottom="6dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/later"
-            android:visibility="gone" />
-    </FrameLayout>
-</LinearLayout>
+            <ImageView
+                android:id="@+id/later_hours"
+                android:layout_width="66dp"
+                android:layout_height="match_parent"
+                android:layout_gravity="end"
+                android:contentDescription="@string/later_hours"
+                android:paddingStart="40dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="6dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/later"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

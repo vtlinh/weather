@@ -34,6 +34,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   and hours a line shows.
 - New weather comes from a repeating job that needs a network (`RefreshJob.kt`), so Android holds it back offline and
   runs it as soon as there is a network when it is overdue. Another redraws the widget every hour without one.
+- The widget's theme, color and transparency are set in code (`WidgetLook.kt`), each with a dark and a light value, so that
+  the launcher switches by itself when the widget follows the phone's theme. Android can't blur the wallpaper behind a
+  widget and doesn't let an app read it, so frosted glass is only a sheen, grain and an edge (`widget_frosting.xml`).
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),

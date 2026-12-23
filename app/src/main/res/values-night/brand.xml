@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="screen">#121212</color>
+    <color name="circle_edge">#757575</color>
     <color name="text_primary">#EEEEEE</color>
     <color name="text_secondary">#BDBDBD</color>
 </resources>

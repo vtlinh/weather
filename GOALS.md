@@ -3,7 +3,8 @@
 Weather is a personal Android app whose home screen widget shows the weather at a glance. It is
 built for one person, its owner, and installs from weather.linh.vu.
 
-The widget is black and one row wide. On the left are the city's name and, below it, the current
+The widget is one row wide, black with rounded corners unless the person chooses a light theme, another color, some
+transparency or a look of frosted glass. On the left are the city's name and, below it, the current
 conditions as an icon beside a large temperature. On the right are the days ahead, starting with
 today: three, or as many as the person chooses. Each has its weekday, an icon, and the high and low.
 A day sums up only the hours the person is awake, 6 AM to 10 PM, and today only those left; at night it is the hours until 6 AM.

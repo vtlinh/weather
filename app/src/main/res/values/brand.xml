@@ -4,11 +4,17 @@
     <string name="app_name">Weather</string>
     <string name="purpose">The weather, on your home screen.</string>
 
+    <!-- The widget's colors on a dark background, and on a light one. -->
     <color name="widget_background">#000000</color>
     <color name="widget_text">#FFFFFF</color>
+    <color name="widget_text_light">#1B2430</color>
     <color name="widget_day">#B4BEC9</color>
+    <color name="widget_day_light">#515C69</color>
     <color name="widget_chance">#7DB8F5</color>
+    <color name="widget_chance_light">#1A5CA6</color>
+    <dimen name="widget_corner">24dp</dimen>
     <color name="screen">#FAFAFA</color>
+    <color name="circle_edge">#9E9E9E</color>
     <color name="text_primary">#212121</color>
     <color name="text_secondary">#616161</color>
 </resources>
