@@ -260,7 +260,8 @@ class MainActivity : Activity() {
     /** Says how it went under the button when the person asked for it there, which can be far from the status line. */
     private fun refresh(isAsked: Boolean = false) {
         refreshStatus.text = null
-        if (!isAsked) showStatus(R.string.getting_weather)
+        // Whatever it said about the last one is over.
+        showStatus(if (isAsked) null else R.string.getting_weather)
         refreshesRunning++
         refreshes.runThenShow(getWeather) { refreshed ->
             refreshesRunning--
@@ -273,7 +274,7 @@ class MainActivity : Activity() {
             if (isAsked) refreshStatus.setText(problem ?: R.string.weather_refreshed) else showStatus(problem)
             showWeather()
         }
-        showRefreshing()
+        showWeather()
     }
 
     private fun showRefreshing() {

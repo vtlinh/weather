@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,6 +128,16 @@ class MainActivityTest {
             assertEquals(message, activity.findViewById<TextView>(R.id.refresh_status).text)
             button.performClick()
         }
+        answers.add(true)
+        waitUntil { !circle.isShown }
+
+        activity.findViewById<Switch>(R.id.feels_like).performClick()
+        answers.add(false)
+        waitUntil { !circle.isShown }
+        val status = activity.findViewById<TextView>(R.id.status)
+        assertEquals("Could not get the weather. Check your connection.", status.text)
+        button.performClick()
+        assertEquals("the old problem is gone", "", status.text)
         answers.add(true)
     }
 

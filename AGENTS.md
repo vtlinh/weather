@@ -19,7 +19,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - The app updates itself from that release (`Updater.kt`): it compares the release's `version.json` with
   its own `versionCode`. Keep the names of both files, because installed apps look for them.
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for a credit and
-  link. The owner wants none in the app, so the website's footer holds the credits of the app and the site.
+  link. The owner wants none in the app or on the website, so `README.md` holds them.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station
   (aviationweather.gov), when one within 30 km has a recent report.
 - In the United States the hours come from the National Weather Service's grid (api.weather.gov), and Open-Meteo
@@ -38,7 +38,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
   which needs no key. Photon's server is only for occasional searches, and OpenStreetMap's license asks for the credit
-  in the website's footer. Google's suggestions would need a key, which this public repository can't hold.
+  in `README.md`. Google's suggestions would need a key, which this public repository can't hold.
 - The example place everywhere is New York, NY.
 - `drawable-nodpi/widget_preview.png`, the picture in the widget list, the README and the site, is
   the `widget` test's screenshot. Copy it again from `app/build/screenshots/` when the look changes.

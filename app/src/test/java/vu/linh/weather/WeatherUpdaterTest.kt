@@ -115,7 +115,8 @@ class WeatherUpdaterTest {
     @Test
     fun `tries again when only home's weather is missing`() {
         store.home = Place("Paris, France", 48.85, 2.35)
-        store.pickCity(NEW_YORK)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
         val refreshed =
             WeatherUpdater.refresh(context) {
                 if ("latitude=48.85" in it) throw IOException("offline")
