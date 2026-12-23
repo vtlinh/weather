@@ -66,7 +66,7 @@ object BigDataCloud {
 fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key).ifBlank { null }
 
 /** A state named in another language isn't here, and stays written out. */
-private val STATE_CODES =
+val STATE_CODES =
     mapOf(
         "Alabama" to "AL",
         "Alaska" to "AK",

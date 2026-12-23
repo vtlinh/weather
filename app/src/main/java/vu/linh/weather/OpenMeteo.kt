@@ -87,14 +87,16 @@ object OpenMeteo {
         val clouds = hourly.getJSONArray("cloud_cover")
         val days = hourly.getJSONArray("is_day")
         val temperatures = hourly.optJSONArray(temperature) ?: hourly.getJSONArray("temperature_2m")
+        val measured = hourly.getJSONArray("temperature_2m")
         val chances = hourly.optJSONArray("precipitation_probability")
-        return times.indices().whereKnown(codes, days, temperatures).map {
+        return times.indices().whereKnown(codes, days, temperatures, measured).map {
             Hour(
                 time = LocalDateTime.parse(times.getString(it)),
                 condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),
                 isDay = days.getInt(it) == 1,
                 temperature = temperatures.getDouble(it),
                 chanceOfRain = chances?.percentAt(it),
+                feltDifference = temperatures.getDouble(it) - measured.getDouble(it),
             )
         }
     }

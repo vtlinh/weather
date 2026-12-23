@@ -52,6 +52,7 @@
     <string name="cancel">Cancel</string>
     <string name="remove_home">Remove</string>
     <string name="choose_result">Choose a place</string>
+    <string name="night">Night</string>
     <string name="feels_like">Show what the temperature feels like</string>
     <string name="chance_of_rain">Show the chance of rain or snow</string>
     <string name="percent">%1$d%%</string>
@@ -69,7 +70,7 @@
     <string name="installing_update">Installing… The app closes when it is done.</string>
     <string name="allow_install">Allow Weather to install updates, then come back and tap Install again.</string>
     <string name="update_failed">The update could not be installed.</string>
-    <string name="attribution">Forecast by https://open-meteo.com\nCurrent sky by https://aviationweather.gov\nAddresses by https://openstreetmap.org/copyright</string>
+    <string name="attribution">Forecast by https://open-meteo.com\nIn the United States also by https://weather.gov\nCurrent sky by https://aviationweather.gov\nAddresses by https://openstreetmap.org/copyright</string>
 
     <string name="clear">Clear</string>
     <string name="partly_cloudy">Partly cloudy</string>

@@ -44,9 +44,9 @@ class WeatherWidgetTest {
         store.hoursShown = 6
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val texts = draw(400f, 182f, "widget-fahrenheit").shownTexts()
-        // 24.6 °C is 76 °F, while the 25 °C it rounds to is 77 °F.
+        // 24.6 °C is 76 °F, while the 25 °C it rounds to is 77 °F. So are 26.4 °C and 26 °C, 80 and 79 °F.
         assertEquals("76°", texts[1])
-        assertTrue(texts.toString(), "73°" in texts)
+        assertTrue(texts.toString(), "80°" in texts)
     }
 
     @Test
@@ -70,11 +70,11 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `shows what is seen now as today's weather, while it is current`() {
+    fun `shows what is seen now beside what the days will be like, and at night the night first`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
-        assertEquals(listOf("Clear", "Clear", "Partly cloudy", "Rain"), draw(400f, 118f, "widget-observed").icons())
-        val later = SAMPLE_TIME.plus(Duration.ofHours(4))
-        assertEquals("Light rain", draw(400f, 118f, "widget-observed-old", later).icons()[1])
+        assertEquals(listOf("Clear", "Cloudy", "Partly cloudy", "Rain"), draw(400f, 118f, "widget-observed").icons())
+        val night = draw(400f, 118f, "widget-night", SAMPLE_TIME.plus(Duration.ofHours(16)))
+        assertEquals(listOf("Night", "Thu", "Fri"), night.textsIn(R.id.time))
     }
 
     private fun View.icons() =
@@ -232,7 +232,7 @@ class WeatherWidgetTest {
         val widget = draw(384f, 200f, "widget-everything")
         widget.assertNothingClipped("everything")
         assertEquals("28°", widget.textsIn(R.id.temperature).single())
-        assertEquals("35°25°", widget.textsIn(R.id.temperatures).first())
+        assertEquals("34°26°", widget.textsIn(R.id.temperatures).first())
         assertEquals(4 + 6, widget.textsIn(R.id.chance).count { it.endsWith("%") })
         draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
         draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
@@ -352,9 +352,9 @@ class WeatherWidgetTest {
         store.refreshEvery = Duration.ofHours(24)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
         val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
-        assertEquals(listOf("New York, NY", "17°"), widget.shownTexts().take(2))
-        assertEquals(listOf("Clear", "Clear"), widget.icons().take(2))
-        val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(2)))
+        assertEquals(listOf("New York, NY", "31°"), widget.shownTexts().take(2))
+        assertEquals(listOf("Clear", "Cloudy"), widget.icons().take(2))
+        val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(8)))
         assertEquals(listOf("Light rain", "Light rain"), rainy.icons().take(2))
     }
 

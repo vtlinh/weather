@@ -6,7 +6,8 @@ const FORECAST =
   "https://api.open-meteo.com/v1/forecast?latitude=40.779&longitude=-73.969" +
   "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
   "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-  "&timezone=America%2FNew_York&forecast_days=3";
+  "&hourly=temperature_2m,weather_code,precipitation,cloud_cover" +
+  "&timezone=America%2FNew_York&forecast_days=4";
 
 /** The weather station in Central Park. */
 const STATION = "https://api.weather.gov/stations/KNYC/observations/latest";
@@ -77,24 +78,49 @@ async function observedCondition() {
   }
 }
 
+/** What most of the hours from `start` until `end` are like, as in Weather.kt. */
+function sumUp(hourly, start, end) {
+  const within = hourly.time.map((_, index) => index).filter((i) => hourly.time[i] >= start && hourly.time[i] < end);
+  const counts = {};
+  for (const i of within) {
+    const condition = modelledCondition(
+      { weather_code: hourly.weather_code[i], precipitation: hourly.precipitation[i], cloud_cover: hourly.cloud_cover[i] });
+    counts[condition] = (counts[condition] ?? 0) + 1;
+  }
+  const worst = Object.keys(LABELS);
+  const [condition] = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || worst.indexOf(b) - worst.indexOf(a));
+  const temperatures = within.map((i) => hourly.temperature_2m[i]);
+  return { condition, high: Math.round(Math.max(...temperatures)), low: Math.round(Math.min(...temperatures)) };
+}
+
+/** Three days of the hours people are awake, 6 AM to 10 PM. At night, that night comes first. */
+function daysOf({ current, daily, hourly }) {
+  const now = `${current.time.slice(0, 13)}:00`;
+  const hour = Number(now.slice(11, 13));
+  const today = daily.time.indexOf(now.slice(0, 10));
+  const morning = (index) => `${daily.time[index]}T06:00`;
+  const isNight = hour < 6 || hour >= 22;
+  const next = hour >= 22 ? today + 1 : today;
+  const days = daily.time.slice(next).map((date, offset) => ({
+    // Noon, so that no time zone moves it to another day.
+    weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+    isDay: true,
+    ...sumUp(hourly, [now, morning(next + offset)].sort()[1], `${date}T22:00`),
+  }));
+  const night = isNight ? [{ weekday: "Night", isDay: false, ...sumUp(hourly, now, morning(next)) }] : [];
+  return [...night, ...days].slice(0, 3);
+}
+
 export async function newYorkWeather() {
   const [forecast, observed] = await Promise.all([getJson(FORECAST), observedCondition()]);
-  const { current, daily } = forecast;
+  const { current } = forecast;
   const condition = observed ?? modelledCondition(current);
   const isDay = current.is_day === 1;
   return {
     temperature: Math.round(current.temperature_2m),
     condition,
     isDay,
-    days: daily.time.map((date, index) => ({
-      // Noon, so that no time zone moves it to another day.
-      weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
-      // Today shows the weather there is, not the worst the day may bring.
-      condition: index === 0 ? condition : conditionOfCode(daily.weather_code[index]),
-      isDay: index > 0 || isDay,
-      high: Math.round(daily.temperature_2m_max[index]),
-      low: Math.round(daily.temperature_2m_min[index]),
-    })),
+    days: daysOf(forecast),
   };
 }
 

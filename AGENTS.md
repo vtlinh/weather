@@ -21,7 +21,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for the credit and
   link the app's screen shows.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station
-  (aviationweather.gov), when one within 30 km has a recent report. Today's column shows the same.
+  (aviationweather.gov), when one within 30 km has a recent report.
+- In the United States the hours come from the National Weather Service's grid (api.weather.gov), and Open-Meteo
+  fills in what it lacks: the days after a week, and how much warmer or colder it feels.
+- A day's column shows the most common weather of its waking hours (`Weather.daysFrom`), so that rain at 1 AM never
+  makes an afternoon look rainy.
 - The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. When the
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.

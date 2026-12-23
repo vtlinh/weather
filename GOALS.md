@@ -6,6 +6,7 @@ built for one person, its owner, and installs from weather.linh.vu.
 The widget is black and one row wide. On the left are the city's name and, below it, the current
 conditions as an icon beside a large temperature. On the right are the days ahead, starting with
 today: three, or as many as the person chooses. Each has its weekday, an icon, and the high and low.
+A day sums up only the hours the person is awake, 6 AM to 10 PM, and today only those left; at night it is the hours until 6 AM.
 Below them, if the person wants, are the next hours, or every few hours, with the day they belong to. Days and hours keep to one line
 each, as long as the person chooses, with small arrows to the others. While the phone is in another state or
 country, the top right can also show the weather at home. Temperatures are in °C, or °F if the person chooses,
