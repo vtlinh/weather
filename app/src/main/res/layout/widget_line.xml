@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One line of days. The weight is the design's height in dp, as in widget.xml. -->
+<!-- One line of days or hours. The weight is the design's height in dp, as in widget.xml. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/line"
     android:layout_width="match_parent"

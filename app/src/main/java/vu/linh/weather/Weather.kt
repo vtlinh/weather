@@ -2,13 +2,18 @@ package vu.linh.weather
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 data class Place(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-)
+) {
+    /** The state in the United States and the country elsewhere, as [placeName] writes them. */
+    val area: String
+        get() = name.substringAfterLast(", ")
+}
 
 data class Day(
     val date: LocalDate,
@@ -17,12 +22,21 @@ data class Day(
     val low: Int,
 )
 
+data class Hour(
+    /** The local time at the place. */
+    val time: LocalDateTime,
+    val condition: Condition,
+    val isDay: Boolean,
+    val temperature: Int,
+)
+
 data class Weather(
     val temperature: Int,
     val condition: Condition,
     val isDay: Boolean,
     val zone: ZoneId,
     private val forecast: List<Day>,
+    private val hours: List<Hour>,
 ) {
     /** With what a weather station sees now, when one does, in place of the model's estimate. */
     fun seenAs(observed: Condition?): Weather = if (observed == null) this else copy(condition = observed)
@@ -34,6 +48,15 @@ data class Weather(
     ): List<Day> {
         val today = now.atZone(zone).toLocalDate()
         return forecast.filter { it.date >= today }.take(count)
+    }
+
+    /** Up to [count] hours, from the next full one on. */
+    fun hoursFrom(
+        now: Instant,
+        count: Int,
+    ): List<Hour> {
+        val current = now.atZone(zone).toLocalDateTime()
+        return hours.filter { it.time > current }.take(count)
     }
 }
 

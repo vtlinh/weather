@@ -36,6 +36,29 @@ class OpenMeteoTest {
     }
 
     @Test
+    fun `shows the hours from the next full one`() {
+        val hours = weather.hoursFrom(SAMPLE_TIME.plusSeconds(600), 4)
+        assertEquals(listOf(10, 11, 12, 13), hours.map { it.time.hour })
+        // A likely storm without a drop is only its clouds.
+        val expected = listOf(Condition.PARTLY_CLOUDY, Condition.LIGHT_RAIN, Condition.CLOUDY, Condition.SNOW)
+        assertEquals(expected, hours.map(Hour::condition))
+        assertEquals(23, hours.first().temperature)
+    }
+
+    @Test
+    fun `reads a forecast an older version of the app fetched`() {
+        val json = JSONObject(sample("forecast.json"))
+        json.remove("hourly")
+        json.getJSONObject("current").apply {
+            remove("precipitation")
+            remove("cloud_cover")
+        }
+        val old = OpenMeteo.parseForecast(json.toString())
+        assertEquals(Condition.CLOUDY, old.condition)
+        assertEquals(emptyList<Hour>(), old.hoursFrom(SAMPLE_TIME, 6))
+    }
+
+    @Test
     fun `an old forecast moves on with the date until it runs out`() {
         val lastDay = weather.daysFrom(Instant.parse("2027-01-08T04:59:00Z"), 3)
         assertEquals(listOf(LocalDate.of(2027, 1, 7)), lastDay.map(Day::date))

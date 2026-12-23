@@ -4,9 +4,11 @@ import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.app.Activity
+import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Bundle
+import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -14,13 +16,12 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ListView
 import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import org.json.JSONException
 import java.io.IOException
 import java.time.Duration
-import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -32,7 +33,6 @@ class MainActivity : Activity() {
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
-    private val cities by lazy { findViewById<ListView>(R.id.cities) }
     private val search by lazy { findViewById<EditText>(R.id.search) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,11 +60,26 @@ class MainActivity : Activity() {
             WeatherWidget.redrawAll(this)
             showWeather()
         }
+        val hourLabels = resources.getStringArray(R.array.hour_choices).toList()
+        choose(R.id.hours_shown, hourLabels, HOURS.indexOf(store.hoursShown)) {
+            store.hoursShown = HOURS[it]
+            WeatherWidget.redrawAll(this)
+            showWeather()
+        }
         val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
         choose(R.id.refresh_every, refreshLabels, REFRESH_MINUTES.indexOf(store.refreshEvery.toMinutes())) {
             store.refreshEvery = Duration.ofMinutes(REFRESH_MINUTES[it])
             RefreshJob.reschedule(this)
         }
+
+        findViewById<View>(R.id.home).setOnClickListener { askForHome() }
+        val showsHome = findViewById<Switch>(R.id.shows_home)
+        showsHome.isChecked = store.showsHome
+        showsHome.setOnCheckedChangeListener { _, isChecked ->
+            store.showsHome = isChecked
+            refresh()
+        }
+        showHome()
 
         val widgets = AppWidgetManager.getInstance(this)
         val addWidget = findViewById<View>(R.id.add_widget)
@@ -150,28 +165,69 @@ class MainActivity : Activity() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
         val width = (resources.configuration.screenWidthDp - 2 * SCREEN_PADDING).toFloat()
+        val height = WeatherWidget.designHeight(this, width) * resources.displayMetrics.density
+        preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
         preview.addView(WeatherWidget.draw(this, width).apply(this, preview))
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
     }
 
+    private fun showHome() {
+        val home = store.home
+        findViewById<TextView>(R.id.home).text =
+            if (home == null) getText(R.string.set_home) else getString(R.string.home_is, home.name)
+        findViewById<View>(R.id.shows_home).visibility = if (home == null) View.GONE else View.VISIBLE
+    }
+
+    private fun askForHome() {
+        val address = EditText(this)
+        address.setHint(R.string.home_address)
+        address.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS
+        val dialog =
+            AlertDialog
+                .Builder(this)
+                .setTitle(R.string.home_address)
+                .setView(address)
+                .setPositiveButton(R.string.search) { _, _ ->
+                    val text = address.text.trim().toString()
+                    if (text.isNotEmpty()) search({ findAddress(applicationContext, text) }, ::setHome)
+                }.setNegativeButton(R.string.cancel, null)
+        if (store.home != null) dialog.setNeutralButton(R.string.remove_home) { _, _ -> setHome(null) }
+        dialog.show()
+    }
+
+    private fun setHome(home: Place?) {
+        store.home = home
+        showHome()
+        refresh()
+    }
+
     private fun searchCity(name: String) {
-        if (name.isEmpty()) return
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
-        showCities(emptyList())
+        if (name.isEmpty()) return
+        search({ findCities(name) }) {
+            store.pickCity(it)
+            search.text.clear()
+            refresh()
+        }
+    }
+
+    /** Runs [find] and lets the person choose from what it finds. */
+    private fun search(
+        find: () -> List<City>,
+        onChosen: (Place) -> Unit,
+    ) {
         showStatus(R.string.searching)
-        val url = OpenMeteo.citySearchUrl(name, Locale.getDefault().language)
-        val find = {
+        val findOrFail = {
             try {
-                OpenMeteo.parseCities(httpGet(url))
+                find()
             } catch (_: IOException) {
                 null
             } catch (_: JSONException) {
                 null
             }
         }
-        searches.runThenShow(find) { found ->
-            showCities(found.orEmpty())
+        searches.runThenShow(findOrFail) { found ->
             showStatus(
                 when {
                     found == null -> R.string.search_failed
@@ -179,18 +235,12 @@ class MainActivity : Activity() {
                     else -> null
                 },
             )
-        }
-    }
-
-    private fun showCities(found: List<City>) {
-        // The results need the room.
-        findViewById<View>(R.id.settings).visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
-        cities.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, found.map(City::fullName))
-        cities.setOnItemClickListener { _, _, position, _ ->
-            store.pickCity(found[position].place)
-            search.text.clear()
-            showCities(emptyList())
-            refresh()
+            if (found.isNullOrEmpty()) return@runThenShow
+            AlertDialog
+                .Builder(this)
+                .setTitle(R.string.choose_result)
+                .setItems(found.map(City::fullName).toTypedArray()) { _, position -> onChosen(found[position].place) }
+                .show()
         }
     }
 
@@ -212,6 +262,9 @@ class MainActivity : Activity() {
 
         /** Two fewer than Open-Meteo has, so that all still show after two days without a connection. */
         const val MAX_DAYS = 14
+
+        /** In the order of R.array.hour_choices. */
+        val HOURS = listOf(0, 6, 12, 24)
 
         /** In the order of R.array.refresh_choices. Android runs nothing more often than every 15 minutes. */
         val REFRESH_MINUTES = listOf(15L, 30L, 60L, 180L, 360L)

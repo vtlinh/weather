@@ -20,30 +20,32 @@ object WeatherUpdater {
         val store = WeatherStore(context)
         if (store.followsPhone) PhoneLocation(context, get).find()?.let(store::savePhonePlace)
         val place = store.place
-        val refreshed = place != null && fetch(store, place, get)
+        val fetched = place?.let { fetch(it, get) }
+        // The person may have picked another place while this one's answer was on its way.
+        val refreshed = fetched != null && store.place == place
+        if (refreshed) store.saveForecast(fetched)
+        store.homeWhenAway?.let { home ->
+            val fetchedHome = fetch(home, get)
+            if (fetchedHome != null && store.home == home) store.saveHomeForecast(fetchedHome)
+        }
         // Also without a new forecast: the day or the age of the old one may have changed.
         WeatherWidget.redrawAll(context)
         return refreshed || (place == null && !store.followsPhone)
     }
 
     private fun fetch(
-        store: WeatherStore,
         place: Place,
         get: (String) -> String,
-    ): Boolean =
+    ): FetchedForecast? =
         try {
             val json = get(OpenMeteo.forecastUrl(place))
             OpenMeteo.parseForecast(json)
             val now = Instant.now()
-            val observed = observe(place, now, get)
-            // The person may have picked another place while this one's answer was on its way.
-            val stillWanted = store.place == place
-            if (stillWanted) store.saveForecast(place.name, json, now, observed)
-            stillWanted
+            FetchedForecast(place.name, json, now, observe(place, now, get))
         } catch (_: IOException) {
-            false
+            null
         } catch (_: JSONException) {
-            false
+            null
         }
 
     /** Null without a weather station nearby, and also when it can't be asked: the forecast is enough. */

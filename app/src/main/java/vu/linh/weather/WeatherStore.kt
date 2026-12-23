@@ -11,6 +11,14 @@ data class Forecast(
     val weather: Weather,
 )
 
+/** [json] is Open-Meteo's answer, which must have parsed. [observed] is what a weather station sees, if any. */
+data class FetchedForecast(
+    val placeName: String,
+    val json: String,
+    val fetchedAt: Instant,
+    val observed: Condition? = null,
+)
+
 /** What the app remembers: the place the person wants, and the last forecast fetched. */
 class WeatherStore(
     context: Context,
@@ -54,29 +62,59 @@ class WeatherStore(
 
     fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
 
-    val forecast: Forecast?
-        get() {
-            val json = preferences.getString("forecast", null) ?: return null
-            val observed = preferences.getString("observed", null)?.let(Condition::valueOf)
-            return Forecast(
-                placeName = preferences.getString("forecast_place", null).orEmpty(),
-                fetchedAt = Instant.ofEpochMilli(preferences.getLong("forecast_time", 0)),
-                weather = OpenMeteo.parseForecast(json).seenAs(observed),
-            )
-        }
+    /** Where the person lives, if they said so. */
+    var home: Place?
+        get() = readPlace("home")
+        set(value) =
+            preferences
+                .edit()
+                .putString("home", value?.toJson())
+                .remove("home_forecast")
+                .apply()
 
-    /** [json] is Open-Meteo's answer, which must have parsed. [observed] is what a weather station sees, if any. */
-    fun saveForecast(
-        placeName: String,
-        json: String,
-        fetchedAt: Instant,
-        observed: Condition? = null,
+    /** Whether the widget also shows the weather at home while the person is away. */
+    var showsHome: Boolean
+        get() = preferences.getBoolean("shows_home", true)
+        set(value) = preferences.edit().putBoolean("shows_home", value).apply()
+
+    /** The home to show the weather of: null unless the phone is in another state or country. */
+    val homeWhenAway: Place?
+        get() = home?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
+
+    /** How many hours the widget shows. */
+    var hoursShown: Int
+        get() = preferences.getInt("hours_shown", 0)
+        set(value) = preferences.edit().putInt("hours_shown", value).apply()
+
+    val forecast: Forecast?
+        get() = readForecast("")
+
+    val homeForecast: Forecast?
+        get() = readForecast("home_")
+
+    fun saveForecast(forecast: FetchedForecast) = write("", forecast)
+
+    fun saveHomeForecast(forecast: FetchedForecast) = write("home_", forecast)
+
+    private fun readForecast(prefix: String): Forecast? {
+        val json = preferences.getString(prefix + "forecast", null) ?: return null
+        val observed = preferences.getString(prefix + "observed", null)?.let(Condition::valueOf)
+        return Forecast(
+            placeName = preferences.getString(prefix + "forecast_place", null).orEmpty(),
+            fetchedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0)),
+            weather = OpenMeteo.parseForecast(json).seenAs(observed),
+        )
+    }
+
+    private fun write(
+        prefix: String,
+        forecast: FetchedForecast,
     ) = preferences
         .edit()
-        .putString("forecast", json)
-        .putString("observed", observed?.name)
-        .putString("forecast_place", placeName)
-        .putLong("forecast_time", fetchedAt.toEpochMilli())
+        .putString(prefix + "forecast", forecast.json)
+        .putString(prefix + "observed", forecast.observed?.name)
+        .putString(prefix + "forecast_place", forecast.placeName)
+        .putLong(prefix + "forecast_time", forecast.fetchedAt.toEpochMilli())
         .apply()
 
     private fun readPlace(key: String): Place? {

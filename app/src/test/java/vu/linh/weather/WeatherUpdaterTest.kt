@@ -36,7 +36,7 @@ class WeatherUpdaterTest {
     @Test
     fun `keeps the last forecast when a new one can't be fetched or read`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
         assertFalse(WeatherUpdater.refresh(context) { "<html>Sign in to the Wi-Fi</html>" })
         assertEquals(SAMPLE_TIME, store.forecast?.fetchedAt)
@@ -45,7 +45,7 @@ class WeatherUpdaterTest {
     @Test
     fun `forgets the old city's weather when another is picked`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.pickCity(NEW_YORK)
         assertNotNull(store.forecast)
         store.pickCity(Place("Paris, France", 48.85, 2.35))
@@ -73,6 +73,25 @@ class WeatherUpdaterTest {
         assertEquals(1, scheduler.allPendingJobs.count { it.isPeriodic })
         RefreshJob.stop(context)
         assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
+    }
+
+    @Test
+    fun `also fetches home while the phone is in another country`() {
+        store.home = Place("Paris, France", 48.85, 2.35)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        assertTrue(WeatherUpdater.refresh(context) { sample("forecast.json") })
+        assertEquals("New York, NY", store.forecast?.placeName)
+        assertEquals("Paris, France", store.homeForecast?.placeName)
+        store.home = Place("Albany, NY", 42.65, -73.75)
+        WeatherUpdater.refresh(context) { sample("forecast.json") }
+        assertNull(store.homeForecast)
+    }
+
+    @Test
+    fun `finds an address as a city when the phone knows none`() {
+        val found = findAddress(context, "London") { sample("cities.json") }
+        assertEquals("London, United Kingdom", found.first().place.name)
     }
 
     @Test
