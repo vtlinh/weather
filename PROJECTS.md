@@ -19,7 +19,7 @@ project on this repo. Plain agent sessions follow `AGENTS.md` alone.
 
 - Waits for the person, besides the paths [Autoland](.agents/projects/autoland.md) lists: `scripts/`, `gradle/wrapper/`, `gradlew`, `gradlew.bat` and `signing.p12`.
 
-- Device checks: changes to how the widget is added, sized or refreshed in the background, or to how the app finds the phone's location.
+- Device checks: none. The person chose on 2026-12-23 that PRs merge without one and without being asked about it. A PR that changes how the widget is added, sized or refreshed in the background, or how the app finds the phone's location, says what was not tried on a phone, and once it is published its worker tells the person what to look at there.
 
 ## Roles and models
 
