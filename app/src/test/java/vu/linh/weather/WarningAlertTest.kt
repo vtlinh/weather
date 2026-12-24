@@ -176,6 +176,8 @@ class WarningAlertTest {
         assertEquals("unknown", emptyList<String>(), asked)
         askFor(Place("New York, Nueva York", 40.71, -74.01, countryCode = "US"))
         assertEquals(1, asked.count { "api.weather.gov" in it })
+        askFor(Place("San Juan, Puerto Rico", 18.47, -66.11, countryCode = "PR"))
+        assertEquals(1, asked.count { "api.weather.gov" in it })
     }
 
     @Test

@@ -248,7 +248,8 @@ class WeatherWidget : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.highlights, highlights)
             views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
-            views.setOnClickPendingIntent(R.id.highlights_line, DayActivity.openFirst(context))
+            val onTap = if (warnings.isEmpty()) openApp(context) else DayActivity.openFirst(context)
+            views.setOnClickPendingIntent(R.id.highlights_line, onTap)
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
             val showsHome = home != null && home.covers(now)

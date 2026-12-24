@@ -322,7 +322,7 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `a tap on the warning opens the first day`() {
+    fun `a tap on the warning opens the first day, and on any other line the app`() {
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.saveWarnings(
@@ -333,6 +333,10 @@ class WeatherWidgetTest {
         val opened = shadowOf(context).nextStartedActivity
         assertEquals(DayActivity::class.java.name, opened.component?.className)
         assertEquals(null, opened.dataString)
+
+        store.saveWarnings(NEW_YORK, emptyList())
+        draw(384f, 118f, "widget-warning-over").findViewById<View>(R.id.highlights_line).performClick()
+        assertEquals(MainActivity::class.java.name, shadowOf(context).nextStartedActivity.component?.className)
     }
 
     @Test

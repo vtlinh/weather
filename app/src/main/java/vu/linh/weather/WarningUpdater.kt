@@ -25,7 +25,7 @@ object WarningUpdater {
             try {
                 when (val country = place.countryCode ?: countryCodeOf(place.area)) {
                     null -> emptyList()
-                    "US" -> WeatherGov.parseWarnings(get(WeatherGov.warningsUrl(place)))
+                    in WeatherGov.WARNED_COUNTRIES -> WeatherGov.parseWarnings(get(WeatherGov.warningsUrl(place)))
                     else -> feeds.warningsAt(place, country, Locale.getDefault().language, now)
                 }
             } catch (_: IOException) {

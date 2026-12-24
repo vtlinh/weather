@@ -17,6 +17,9 @@ object WeatherGov {
 
     fun hoursUrl(square: String): String = JSONObject(square).getJSONObject("properties").getString("forecastHourly")
 
+    /** Those it warns, by code: also the territories, which count as countries of their own. */
+    val WARNED_COUNTRIES = setOf("US", "PR", "VI", "GU", "AS", "MP")
+
     fun warningsUrl(place: Place): String =
         "https://api.weather.gov/alerts/active?status=actual&point=%.3f,%.3f"
             .format(Locale.ROOT, place.latitude, place.longitude)
