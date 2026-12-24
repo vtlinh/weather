@@ -25,6 +25,16 @@ fun joinName(vararg parts: String?): String =
         .distinct()
         .joinToString(", ")
 
+/** From the name of a country in the phone's language or in English, which are those that the sources of places use. */
+fun countryCodeOf(name: String): String? =
+    Locale.getISOCountries().find { code ->
+        val country = Locale.Builder().setRegion(code).build()
+        listOf(
+            Locale.getDefault(),
+            Locale.ENGLISH,
+        ).any { country.getDisplayCountry(it).equals(name, ignoreCase = true) }
+    }
+
 /** From the phone's own answers for one position, the most precise first. */
 fun placeName(addresses: List<Address>): String? {
     // Region and country come from the same answer as the city: another answer can be across a border.

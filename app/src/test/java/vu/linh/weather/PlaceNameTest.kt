@@ -93,4 +93,19 @@ class PlaceNameTest {
         countryName = "United States"
         countryCode = "US"
     }
+
+    @Test
+    fun `knows the code of a country by its name`() {
+        assertEquals("GB", Place("London, United Kingdom", 51.5, -0.1).countryCode)
+        assertEquals("US", NEW_YORK.countryCode)
+        assertNull(Place("Atlantis", 0.0, 0.0).countryCode)
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            assertEquals("in the phone's language", "GB", countryCodeOf("Vereinigtes Königreich"))
+            assertEquals("in English, too", "GB", countryCodeOf("United Kingdom"))
+        } finally {
+            Locale.setDefault(before)
+        }
+    }
 }

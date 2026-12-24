@@ -20,6 +20,7 @@ enum class Notice(
     /** The first has always had the id 1 and the channel "updates". */
     UPDATES(R.string.updates, R.drawable.weather_partly_cloudy_day),
     RAIN(R.string.rain_notices, R.drawable.weather_rain, isUrgent = true),
+    WARNINGS(R.string.warnings, R.drawable.warning, isUrgent = true),
     ;
 
     private val id = ordinal + 1
@@ -31,6 +32,7 @@ enum class Notice(
         title: String,
         text: String,
         lasts: Duration? = null,
+        onTap: PendingIntent = openApp(context),
     ): Boolean {
         val importance = if (isUrgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
         val notifications = context.getSystemService(NotificationManager::class.java)
@@ -41,7 +43,7 @@ enum class Notice(
                 .setSmallIcon(icon)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setContentIntent(openApp(context))
+                .setContentIntent(onTap)
                 // The same news again makes no sound. Other news does, because it comes after a cancel.
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)

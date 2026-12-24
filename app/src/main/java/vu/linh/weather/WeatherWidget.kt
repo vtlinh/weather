@@ -104,7 +104,7 @@ class WeatherWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) showNews(context, manager, ids)
         }
 
-        /** Shows the hour or the forecast that is new, and tells of the rain that is due with it. */
+        /** Shows the hour or the forecast that is new, and tells of the rain that is due with it and of new warnings. */
         private fun showNews(
             context: Context,
             manager: AppWidgetManager,
@@ -113,6 +113,7 @@ class WeatherWidget : AppWidgetProvider() {
             redrawNextHour(context)
             ids.forEach { redraw(context, manager, it) }
             RainAlert.update(context)
+            WarningAlert.update(context)
         }
 
         private fun nextHour(context: Context): PendingIntent {
@@ -194,7 +195,6 @@ class WeatherWidget : AppWidgetProvider() {
                 R.id.message,
                 R.id.temperature,
             )
-            look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
             look.paintArrows(context, views, R.id.earlier_days, R.id.later_days, R.id.earlier_hours, R.id.later_hours)
             val forecast = store.forecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
@@ -234,9 +234,21 @@ class WeatherWidget : AppWidgetProvider() {
                 R.id.temperature,
                 context.getString(R.string.degrees, unit.degrees(weather.temperature)),
             )
-            val highlights = weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS)
-            views.setTextViewText(R.id.highlights, highlights.joinToString(" · "))
+            val warnings = store.warningsFrom(now)
+            val highlights =
+                if (warnings.isEmpty()) {
+                    weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS).joinToString(" · ")
+                } else {
+                    warningLine(context, warnings)
+                }
+            if (warnings.isEmpty()) {
+                look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
+            } else {
+                look.paintTexts(context, views, R.color.widget_warning, R.color.widget_warning_light, R.id.highlights)
+            }
+            views.setTextViewText(R.id.highlights, highlights)
             views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
+            views.setOnClickPendingIntent(R.id.highlights_line, DayActivity.openFirst(context))
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
             val showsHome = home != null && home.covers(now)
@@ -296,6 +308,16 @@ class WeatherWidget : AppWidgetProvider() {
             showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
             showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
             return views
+        }
+
+        /** The worst one, and how many others there are. */
+        private fun warningLine(
+            context: Context,
+            warnings: List<Warning>,
+        ): String {
+            val events = warnings.map(Warning::event).distinct()
+            val line = context.getString(R.string.warning_line, events.first())
+            return if (events.size == 1) line else "$line +${events.size - 1}"
         }
 
         /** In dp, how high the widget is meant to be. */

@@ -18,6 +18,7 @@ class RefreshJob : JobService() {
         thread {
             val refreshed = WeatherUpdater.refresh(applicationContext)
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
+            WarningUpdater.refresh(applicationContext)
             jobFinished(params, !refreshed)
         }
         return true

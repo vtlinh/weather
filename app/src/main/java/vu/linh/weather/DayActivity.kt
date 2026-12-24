@@ -38,6 +38,17 @@ class DayActivity : Activity() {
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setText(R.id.place, forecast.placeName)
         showDay(day, store.temperatureUnit)
+        val zone = forecast.weather.zone
+        val start =
+            if (day == days.first()) {
+                now
+            } else {
+                day.date
+                    .atTime(Weather.MORNING, 0)
+                    .atZone(zone)
+                    .toInstant()
+            }
+        for (warning in store.warningsFrom(start)) addWarning(warning, warning.timeText(this, now, zone))
         showHours(forecast.weather.hoursOf(day, now), store.temperatureUnit)
     }
 
@@ -64,6 +75,23 @@ class DayActivity : Activity() {
         // Each stays whole where they don't fit on one line.
         setText(R.id.sun, sun.joinToString(" · ") { it.replace(' ', NO_BREAK_SPACE) })
         findViewById<View>(R.id.sun).visibility = if (sun.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** Its text can be long, and opens with a tap. */
+    private fun addWarning(
+        warning: Warning,
+        time: String,
+    ) {
+        val list = findViewById<ViewGroup>(R.id.warnings)
+        val view = layoutInflater.inflate(R.layout.day_warning, list, false)
+        view.findViewById<TextView>(R.id.event).text = getString(R.string.warning_line, warning.event)
+        view.findViewById<TextView>(R.id.time).text = time
+        val text = view.findViewById<TextView>(R.id.text)
+        text.text = warning.text
+        text.visibility = if (warning.text.isEmpty()) View.GONE else View.VISIBLE
+        view.setOnClickListener { text.maxLines = if (text.maxLines == Int.MAX_VALUE) FEW_LINES else Int.MAX_VALUE }
+        text.maxLines = FEW_LINES
+        list.addView(view)
     }
 
     private fun showHours(
@@ -129,9 +157,18 @@ class DayActivity : Activity() {
     companion object {
         private const val NO_BREAK_SPACE = '\u00A0'
 
+        /** Of a warning's text, until a tap opens it. */
+        private const val FEW_LINES = 3
+
         /** Tells the days apart that the widget can show at the same time. */
         private val Day.key: String
             get() = if (isNight) "night" else date.toString()
+
+        /** Opens the first day that the widget shows, with every warning of the next 24 hours. */
+        fun openFirst(context: Context): PendingIntent {
+            val intent = Intent(context, DayActivity::class.java)
+            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        }
 
         /** What a tap on [day] does. */
         fun open(

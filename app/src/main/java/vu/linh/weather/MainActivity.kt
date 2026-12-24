@@ -34,6 +34,7 @@ import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlin.reflect.KMutableProperty0
 
 /** Where the person chooses the place, and sees the widget as it will look. */
@@ -42,7 +43,7 @@ class MainActivity : Activity() {
     private val refreshes = Executors.newSingleThreadExecutor()
     private val searches = Executors.newSingleThreadExecutor()
     private val updates = Executors.newSingleThreadExecutor()
-    private val updater by lazy { Updater(this) }
+    private val updater by lazy { Updater(this, get) }
     private val updateStatus by lazy { findViewById<TextView>(R.id.update_status) }
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
@@ -59,11 +60,22 @@ class MainActivity : Activity() {
     private var start = Start()
     private val search by lazy { findViewById<EditText>(R.id.search) }
 
+    /** What asks the internet for weather and updates. Tests replace it. */
+    internal var get: (String) -> String = ::httpGet
+
     /** What the home address dialog searches with. Tests replace it. */
     internal var addressSearch: (String) -> List<City> = { findAddresses(applicationContext, it) }
 
     /** Gets new weather, and says whether it could. Tests replace it. */
-    internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext) }
+    internal var getWeather: () -> Boolean = {
+        // Nothing here waits for the warnings, which can take long.
+        WeatherUpdater.refresh(applicationContext, get).also {
+            thread {
+                WarningUpdater.refresh(applicationContext, get = get)
+                runOnUiThread { if (!isDestroyed) showWeather() }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

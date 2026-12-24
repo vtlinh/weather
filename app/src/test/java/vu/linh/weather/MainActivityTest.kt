@@ -34,14 +34,22 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.LinkedBlockingQueue
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
+    /** Its answers would come from the internet, at any time, also during another test. */
+    private fun offlineActivity(): ActivityController<MainActivity> =
+        Robolectric.buildActivity(MainActivity::class.java).also {
+            it.get().get = { url -> throw IOException("$url is out of reach in tests") }
+        }
+
     @Test
     @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
     fun `light screen fits`() = checkScreen("app-light")
@@ -52,7 +60,7 @@ class MainActivityTest {
 
     @Test
     fun `remembers the chosen days and refresh interval`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         activity.findViewById<Spinner>(R.id.days_shown).setSelection(6)
         activity.findViewById<Spinner>(R.id.refresh_every).setSelection(0)
         shadowOf(Looper.getMainLooper()).idle()
@@ -70,7 +78,7 @@ class MainActivityTest {
     fun `changes how the widget looks`() {
         val application = RuntimeEnvironment.getApplication()
         WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         val store = WeatherStore(activity)
         activity.findViewById<Spinner>(R.id.widget_theme).setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
@@ -94,7 +102,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun `asks for notifications until they are allowed`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         val group = activity.findViewById<View>(R.id.allow_notifications_group)
         val notifications = shadowOf(activity.getSystemService(NotificationManager::class.java))
         notifications.setNotificationsEnabled(false)
@@ -116,7 +124,7 @@ class MainActivityTest {
 
     @Test
     fun `offers the numbers that each setting can have, and remembers the chosen one`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         val store = WeatherStore(activity)
 
         fun choose(
@@ -143,7 +151,7 @@ class MainActivityTest {
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `turns a circle on the refresh button until the weather is there`() {
         WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
-        val screen = Robolectric.buildActivity(MainActivity::class.java).create()
+        val screen = offlineActivity().create()
         val activity = screen.get()
         val answers = LinkedBlockingQueue<Boolean>()
         activity.getWeather = answers::take
@@ -197,7 +205,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the arrows turn the widget on the screen too`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         WeatherStore(activity).daysShown = 7
         WeatherStore(activity).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         activity.findViewById<Spinner>(R.id.hours_shown).setSelection(6)
@@ -239,7 +247,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `suggests addresses while home is typed, and takes the chosen one`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         val searched = mutableListOf<String>()
         activity.addressSearch = {
             synchronized(searched) { searched += it }
@@ -268,7 +276,7 @@ class MainActivityTest {
 
     @Test
     fun `says in a dialog that an address was not found, where the weather's progress can't overwrite it`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         activity.addressSearch = { emptyList() }
         typeHome(activity, "Nowhere")
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
@@ -280,7 +288,7 @@ class MainActivityTest {
 
     @Test
     fun `removes the home address`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         WeatherStore(activity).home = NEW_YORK
         activity.findViewById<View>(R.id.home_button).performClick()
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
@@ -291,7 +299,7 @@ class MainActivityTest {
 
     @Test
     fun `remembers the unit, and offers a refresh only once there is a place`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         activity.findViewById<Spinner>(R.id.temperature_unit).setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(TemperatureUnit.FAHRENHEIT, WeatherStore(activity).temperatureUnit)
@@ -305,7 +313,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the items of a list have room at their sides`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         val spinner = activity.findViewById<Spinner>(R.id.refresh_every)
         val item = spinner.adapter.getDropDownView(3, null, spinner)
         assertEquals(24 * activity.resources.displayMetrics.density, item.paddingLeft.toFloat())
@@ -333,7 +341,7 @@ class MainActivityTest {
         // A forecast without a chosen place: the screen shows it and doesn't go online for a new one.
         WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         shadowOf(AppWidgetManager.getInstance(application)).setRequestPinAppWidgetSupported(true)
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val activity = offlineActivity().setup().get()
         val screen = activity.window.decorView
         screen.saveScreenshot(screenshot)
 
