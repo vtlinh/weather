@@ -57,7 +57,7 @@ object RainAlert {
         now: Instant,
     ) {
         // Rain that the forecast moved a little is still the one the person knows of.
-        if (spell.start.at(zone) < store.toldOfRainUntil) return
+        if (spell.start.at(zone) <= store.toldOfRainUntil) return
         val end = spell.end.at(zone)
         val condition = context.getString(spell.condition.label)
         Notice.RAIN.cancel(context)

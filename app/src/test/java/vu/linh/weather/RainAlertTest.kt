@@ -73,9 +73,11 @@ class RainAlertTest {
         assertEquals("a dry hour doesn't end it", listOf("Rain around 3 PM, Until about 7 PM"), shown())
 
         notifications.cancelAll()
-        forecast(16 to 61, 17 to 61, 18 to 61)
-        RainAlert.update(context, at(14, 30))
-        assertEquals("the same rain, an hour later", emptyList<String>(), shown())
+        for (start in listOf(16, 19)) {
+            forecast(start to 61, start + 1 to 61)
+            RainAlert.update(context, at(start - 1))
+            assertEquals("the same rain, later", emptyList<String>(), shown())
+        }
     }
 
     @Test

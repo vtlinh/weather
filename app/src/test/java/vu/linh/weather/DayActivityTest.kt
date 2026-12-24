@@ -57,7 +57,10 @@ class DayActivityTest {
                 },
             )
             if (text.maxLines == 1) assertEquals("$name: ${text.text} breaks", 1, text.layout.lineCount)
-            assertTrue("$name: ${text.text} is wider than its place", text.layout.getLineWidth(0) <= text.width)
+            assertTrue(
+                "$name: ${text.text} is wider than its place",
+                text.layout.getLineWidth(0) <= text.width - text.paddingLeft - text.paddingRight,
+            )
         }
         window.saveScreenshot(name)
     }
