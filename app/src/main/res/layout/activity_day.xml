@@ -61,6 +61,13 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- DayActivity fills it with a day_warning.xml for each. -->
+        <LinearLayout
+            android:id="@+id/warnings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <!-- DayActivity fills it with a row for the names of the columns and one for each hour. -->
         <LinearLayout
             android:id="@+id/hours"

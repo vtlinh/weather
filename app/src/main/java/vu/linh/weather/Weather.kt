@@ -12,6 +12,8 @@ data class Place(
     val name: String,
     val latitude: Double,
     val longitude: Double,
+    /** Two letters. Null when it isn't known, as of a place that a version up to 1.51 saved. */
+    val countryCode: String? = null,
 ) {
     /** The state in the United States and the country elsewhere, as [placeName] writes them. */
     val area: String
@@ -130,7 +132,7 @@ data class Weather(
         }
         val hasBegun = current.hour != MORNING || wet.any { it.time == current.minusHours(1) }
         return spells.map(::spellOf).filter {
-            it.start.hour in MORNING until BEDTIME && (it.start > current || !hasBegun)
+            isAwakeAt(it.start) && (it.start > current || !hasBegun)
         }
     }
 
@@ -149,7 +151,7 @@ data class Weather(
     ): List<Day> {
         val current = currentHour(now)
         val today = current.toLocalDate()
-        if (current.hour in MORNING until BEDTIME) {
+        if (isAwakeAt(current)) {
             return daytimesFrom(today, current).take(count)
         }
         val morning = (if (current.hour < MORNING) today else today.plusDays(1)).atTime(MORNING, 0)
@@ -222,6 +224,9 @@ data class Weather(
         /** Hours of the day that the person gets up and goes to bed. */
         const val MORNING = 7
         private const val BEDTIME = 21
+
+        /** Whether the person is, at this local time of the place. */
+        fun isAwakeAt(time: LocalDateTime): Boolean = time.hour in MORNING until BEDTIME
     }
 }
 

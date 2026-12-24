@@ -160,9 +160,10 @@ object OpenMeteo {
             val name = city.getString("name")
             val region = city.optString("admin1")
             val country = city.optString("country")
-            val shortName = placeName(name, region, country, city.optString("country_code")) ?: name
+            val countryCode = city.text("country_code")
+            val shortName = placeName(name, region, country, countryCode) ?: name
             City(
-                place = Place(shortName, city.getDouble("latitude"), city.getDouble("longitude")),
+                place = Place(shortName, city.getDouble("latitude"), city.getDouble("longitude"), countryCode),
                 fullName = joinName(name, region, country),
             )
         }

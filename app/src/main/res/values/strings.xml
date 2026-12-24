@@ -71,8 +71,17 @@
     <!-- Such as "Light rain around 3 PM". -->
     <string name="rain_around">%1$s around %2$s</string>
     <string name="rain_until">Until about %1$s</string>
-    <string name="allow_notifications">Tell me before it rains</string>
-    <string name="allow_notifications_help">Weather can send a notification shortly before rain or snow, between 7 AM and 9 PM. For that, allow its notifications.</string>
+    <string name="warnings">Severe weather warnings</string>
+    <!-- Such as "⚠ Flood Watch", with the weather service's own name for it. -->
+    <string name="warning_line">⚠ %1$s</string>
+    <string name="warning_until">Until %1$s</string>
+    <string name="warning_from_to">%1$s to %2$s</string>
+    <plurals name="more_warnings">
+        <item quantity="one">%1$d more warning</item>
+        <item quantity="other">%1$d more warnings</item>
+    </plurals>
+    <string name="allow_notifications">Tell me of rain and warnings</string>
+    <string name="allow_notifications_help">Weather can send a notification shortly before rain or snow, and when there is an official warning of severe weather. Between 9 PM and 7 AM it only sends the most serious warnings. For that, allow its notifications.</string>
     <string name="feels_like">Show what the temperature feels like</string>
     <string name="chance_of_rain">Show the chance of rain or snow</string>
     <string name="widget_theme">Widget theme</string>

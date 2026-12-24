@@ -5,4 +5,5 @@
     <color name="text_primary">#EEEEEE</color>
     <color name="text_secondary">#BDBDBD</color>
     <color name="rain">#7DB8F5</color>
+    <color name="warning">#FFC44D</color>
 </resources>

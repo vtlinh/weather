@@ -42,7 +42,8 @@ class MainActivity : Activity() {
     private val refreshes = Executors.newSingleThreadExecutor()
     private val searches = Executors.newSingleThreadExecutor()
     private val updates = Executors.newSingleThreadExecutor()
-    private val updater by lazy { Updater(this) }
+    private val warnings = Executors.newSingleThreadExecutor()
+    private val updater by lazy { Updater(this, get) }
     private val updateStatus by lazy { findViewById<TextView>(R.id.update_status) }
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
@@ -59,11 +60,14 @@ class MainActivity : Activity() {
     private var start = Start()
     private val search by lazy { findViewById<EditText>(R.id.search) }
 
+    /** What asks the internet for weather and updates. Tests replace it. */
+    internal var get: (String) -> String = ::httpGet
+
     /** What the home address dialog searches with. Tests replace it. */
     internal var addressSearch: (String) -> List<City> = { findAddresses(applicationContext, it) }
 
     /** Gets new weather, and says whether it could. Tests replace it. */
-    internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext) }
+    internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext, get) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -336,6 +340,7 @@ class MainActivity : Activity() {
         refreshes.shutdown()
         searches.shutdown()
         updates.shutdown()
+        warnings.shutdown()
         super.onDestroy()
     }
 
@@ -382,6 +387,8 @@ class MainActivity : Activity() {
                 }
             if (isAsked) refreshStatus.setText(problem ?: R.string.weather_refreshed) else showStatus(problem)
             showWeather()
+            // Apart, because in some countries they take long.
+            warnings.runThenShow({ WarningUpdater.refresh(applicationContext, get = get) }) { showWeather() }
         }
         showWeather()
     }

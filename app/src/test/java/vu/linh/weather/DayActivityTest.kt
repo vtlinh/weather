@@ -110,6 +110,47 @@ class DayActivityTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun `shows the warnings of the day, and all of their text after a tap`() {
+        checkWarnings("light")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
+    fun `shows the warnings in the dark`() {
+        checkWarnings("dark")
+    }
+
+    private fun checkWarnings(theme: String) {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveWarnings(NEW_YORK, WeatherGov.parseWarnings(sample("us_warnings.json")))
+
+        fun DayActivity.warnings() = findViewById<ViewGroup>(R.id.warnings)
+
+        fun DayActivity.titles() =
+            warnings()
+                .descendants()
+                .filterIsInstance<TextView>()
+                .filter { it.id != R.id.text }
+                .map { "${it.text}" }
+        val wind = listOf("⚠ Wind Advisory", "Until Wed 6:30 PM")
+        val storm = listOf("⚠ Winter Storm Watch", "Thu 7 AM to Fri 1 AM")
+        val today = open(0)
+        assertEquals(storm + wind, today.titles())
+        assertEquals("the day of the storm", storm, open(1).titles())
+        assertEquals("after it", emptyList<String>(), open(2).titles())
+
+        val text = today.findViewById<TextView>(R.id.text)
+        assertEquals(3, text.lineCount)
+        today.window.decorView.saveScreenshot("day-warnings-$theme")
+        for (lines in listOf(Int.MAX_VALUE, 3)) {
+            today.warnings().getChildAt(0).performClick()
+            assertEquals(lines, text.maxLines)
+        }
+    }
+
+    @Test
     fun `shows what an old forecast has`() {
         val json =
             sample("forecast.json")

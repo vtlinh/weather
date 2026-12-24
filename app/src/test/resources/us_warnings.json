@@ -1,0 +1,56 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": null,
+      "properties": {
+        "status": "Actual",
+        "messageType": "Alert",
+        "category": "Met",
+        "severity": "Severe",
+        "certainty": "Possible",
+        "urgency": "Future",
+        "event": "Winter Storm Watch",
+        "effective": "2026-12-23T03:12:00-05:00",
+        "onset": "2026-12-24T07:00:00-05:00",
+        "expires": "2026-12-23T16:15:00-05:00",
+        "ends": "2026-12-25T01:00:00-05:00",
+        "description": "* WHAT...Heavy snow possible. Total snow accumulations between 6 and\n9 inches possible.\n\n* WHERE...New York City.",
+        "instruction": "Monitor the latest forecasts for updates on this situation."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": null,
+      "properties": {
+        "status": "Actual",
+        "messageType": "Update",
+        "category": "Met",
+        "severity": "Moderate",
+        "event": "Wind Advisory",
+        "effective": "2026-12-23T03:12:00-05:00",
+        "onset": null,
+        "expires": "2026-12-23T18:30:00-05:00",
+        "ends": null,
+        "description": "Gusts up to 50 mph.",
+        "instruction": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": null,
+      "properties": {
+        "status": "Actual",
+        "severity": "Unknown",
+        "event": "Air Quality Alert",
+        "effective": "2026-12-23T03:12:00-05:00",
+        "onset": null,
+        "expires": "2026-12-23T18:30:00-05:00",
+        "ends": null,
+        "description": "",
+        "instruction": null
+      }
+    }
+  ]
+}

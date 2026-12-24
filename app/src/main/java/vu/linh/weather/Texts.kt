@@ -15,6 +15,12 @@ fun LocalDateTime.hourText(context: Context): String = toLocalTime().text(contex
 /** "3:07 PM", or "15:07". */
 fun LocalTime.minuteText(context: Context): String = text(context, "h:mm a")
 
+/** "Thu 3 PM", or "Thu 3:30 PM" for what isn't on the hour. */
+fun LocalDateTime.dayAndTimeText(context: Context): String {
+    val time = if (minute == 0) hourText(context) else toLocalTime().minuteText(context)
+    return "${toLocalDate().weekdayText()} $time"
+}
+
 private fun LocalTime.text(
     context: Context,
     pattern: String,

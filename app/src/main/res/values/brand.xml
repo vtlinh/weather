@@ -12,10 +12,13 @@
     <color name="widget_day_light">#515C69</color>
     <color name="widget_chance">#7DB8F5</color>
     <color name="widget_chance_light">#1A5CA6</color>
+    <color name="widget_warning">#FFC44D</color>
+    <color name="widget_warning_light">#8F4A00</color>
     <dimen name="widget_corner">24dp</dimen>
     <color name="screen">#FAFAFA</color>
     <color name="circle_edge">#9E9E9E</color>
     <color name="text_primary">#212121</color>
     <color name="text_secondary">#616161</color>
     <color name="rain">#1A5CA6</color>
+    <color name="warning">#8F4A00</color>
 </resources>

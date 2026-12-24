@@ -13,6 +13,8 @@ Open the app and choose your location or a city, then add the widget to the home
 [National Weather Service](https://www.weather.gov), the
 [Aviation Weather Center](https://aviationweather.gov) the current sky, and
 [BigDataCloud](https://www.bigdatacloud.com) names your location when the phone can't.
+Warnings of severe weather come from the national weather services, in Europe through
+[MeteoAlarm](https://meteoalarm.org), and [Alert-Hub](https://alert-hub.org) lists where they are.
 [Photon](https://photon.komoot.io) suggests addresses from
 [OpenStreetMap](https://openstreetmap.org/copyright) while you type your home.
 

@@ -69,12 +69,44 @@ class WeatherStore(
             .edit()
             .remove("forecast")
             .remove("told_of_rain_until")
+            .remove("told_of_warnings")
             .apply()
 
     /** When the last rain that the person was told of ends. */
     var toldOfRainUntil: Instant
         get() = Instant.ofEpochMilli(preferences.getLong("told_of_rain_until", 0))
         set(value) = preferences.edit().putLong("told_of_rain_until", value.toEpochMilli()).apply()
+
+    /** The official ones for [place], the worst first. Empty while those saved are of another place. */
+    val warnings: List<Warning>
+        get() {
+            if (preferences.getString("warnings_place", null) != place?.name) return emptyList()
+            return preferences.getString("warnings", null)?.let(Warning::listFromJson).orEmpty()
+        }
+
+    fun saveWarnings(
+        place: Place,
+        warnings: List<Warning>,
+    ) = preferences
+        .edit()
+        .putString("warnings_place", place.name)
+        .putString("warnings", Warning.listToJson(Warning.worstFirst(warnings)))
+        .apply()
+
+    /** The [warnings] of the 24 hours from [start] on. */
+    fun warningsFrom(start: Instant): List<Warning> =
+        warnings.filter { it.end > start && it.start < start + Duration.ofDays(1) }
+
+    /** What warnings the person was told of, each with its end. */
+    var toldOfWarnings: Map<String, Instant>
+        get() {
+            val json = JSONObject(preferences.getString("told_of_warnings", null) ?: return emptyMap())
+            return json.keys().asSequence().associateWith { Instant.ofEpochMilli(json.getLong(it)) }
+        }
+        set(value) {
+            val json = JSONObject(value.mapValues { it.value.toEpochMilli() })
+            preferences.edit().putString("told_of_warnings", json.toString()).apply()
+        }
 
     /** How many days the widget shows, today included. */
     var daysShown: Int
@@ -211,7 +243,12 @@ class WeatherStore(
 
     private fun readPlace(key: String): Place? {
         val json = JSONObject(preferences.getString(key, null) ?: return null)
-        return Place(json.getString("name"), json.getDouble("latitude"), json.getDouble("longitude"))
+        return Place(
+            json.getString("name"),
+            json.getDouble("latitude"),
+            json.getDouble("longitude"),
+            json.text("country_code"),
+        )
     }
 
     private fun Place.toJson() =
@@ -219,6 +256,7 @@ class WeatherStore(
             .put("name", name)
             .put("latitude", latitude)
             .put("longitude", longitude)
+            .put("country_code", countryCode)
             .toString()
 
     companion object {

@@ -287,6 +287,59 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `shows the worst warning of the next 24 hours in place of what is unusual`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+
+        fun warning(
+            event: String,
+            severity: Severity,
+            inHours: Long,
+        ) = SAMPLE_TIME.plus(Duration.ofHours(inHours)).let {
+            Warning(event, severity, it, it.plus(Duration.ofHours(6)), text = "")
+        }
+
+        fun lineWith(
+            name: String,
+            vararg warnings: Warning,
+        ): String? {
+            store.saveWarnings(NEW_YORK, warnings.toList())
+            for (height in listOf(
+                50f,
+                100f,
+            )) {
+                draw(250f, height, "widget-warning-$name-$height").assertNothingClipped(name)
+            }
+            return draw(384f, 118f, "widget-warning-$name").textsIn(R.id.highlights).singleOrNull()
+        }
+        val flood = warning("Flood Watch", Severity.MODERATE, inHours = -1)
+        val storm = warning("Severe Thunderstorm Warning", Severity.SEVERE, inHours = 23)
+        assertEquals("⚠ Flood Watch", lineWith("one", flood))
+        assertEquals("⚠ Severe Thunderstorm Warning +1", lineWith("two", flood, storm))
+        store.look = WidgetLook(WidgetTheme.LIGHT)
+        lineWith("light", flood)
+        assertEquals(null, lineWith("later", warning("Heat Advisory", Severity.EXTREME, inHours = 25)))
+    }
+
+    @Test
+    fun `a tap on the warning opens the first day, and on any other line the app`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveWarnings(
+            NEW_YORK,
+            listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, SAMPLE_TIME.plus(Duration.ofHours(6)), "")),
+        )
+        draw(384f, 118f, "widget-warning-tapped").findViewById<View>(R.id.highlights_line).performClick()
+        val opened = shadowOf(context).nextStartedActivity
+        assertEquals(DayActivity::class.java.name, opened.component?.className)
+        assertEquals(null, opened.dataString)
+
+        store.saveWarnings(NEW_YORK, emptyList())
+        draw(384f, 118f, "widget-warning-over").findViewById<View>(R.id.highlights_line).performClick()
+        assertEquals(MainActivity::class.java.name, shadowOf(context).nextStartedActivity.component?.className)
+    }
+
+    @Test
     fun `a tap on a day opens that day`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val widget = draw(384f, 118f, "widget-tapped")

@@ -30,7 +30,7 @@ class AddressSearchTest {
             ),
             found.map(City::fullName),
         )
-        assertEquals(Place("New York, NY", 40.7484, -73.9857), found.first().place)
+        assertEquals(Place("New York, NY", 40.7484, -73.9857, "US"), found.first().place)
     }
 
     @Test

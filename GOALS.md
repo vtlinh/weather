@@ -13,7 +13,8 @@ each, as long as the person chooses, with small arrows to the others. While the 
 country, the top right can also show the weather at home. Temperatures are in °C, or °F if the person chooses,
 and can be what they feel like. Days and hours can also show the chance of rain or snow.
 Below the current weather, a small line says what is unusual about it: strong gusts, high UV, or that it feels much
-warmer or colder. A tap on a day opens its hours, sunrise and sunset. Shortly before rain, snow or a storm, between 7 AM
+warmer or colder. An official warning of severe weather takes the place of that line, and also comes as a notification.
+A tap on a day opens its hours, sunrise and sunset, and its warnings. Shortly before rain, snow or a storm, between 7 AM
 and 9 PM, a notification says when it starts and ends.
 Without internet it goes on with the last forecast, whose past hours and days drop off.
 

@@ -36,7 +36,7 @@ class PhoneLocation(
     fun find(): Place? {
         val location = currentLocation() ?: return null
         val name = nameOf(location) ?: return null
-        return Place(name, location.latitude, location.longitude)
+        return name.at(location.latitude, location.longitude)
     }
 
     private fun currentLocation(): Location? {
@@ -68,10 +68,10 @@ class PhoneLocation(
     private fun isRecent(location: Location): Boolean =
         SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < TimeUnit.HOURS.toNanos(1)
 
-    private fun nameOf(location: Location): String? =
+    private fun nameOf(location: Location): PlaceName? =
         nameFromPhone(context, location.latitude, location.longitude) ?: nameFromWeb(location)
 
-    private fun nameFromWeb(location: Location): String? {
+    private fun nameFromWeb(location: Location): PlaceName? {
         val language = Locale.getDefault().language
         return try {
             BigDataCloud.parsePlaceName(get(BigDataCloud.placeNameUrl(location.latitude, location.longitude, language)))
@@ -88,7 +88,7 @@ fun nameFromPhone(
     context: Context,
     latitude: Double,
     longitude: Double,
-): String? =
+): PlaceName? =
     try {
         // The replacement needs Android 13, and this already runs in the background.
         @Suppress("DEPRECATION")

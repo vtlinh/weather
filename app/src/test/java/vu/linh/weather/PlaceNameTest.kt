@@ -36,10 +36,11 @@ class PlaceNameTest {
 
     @Test
     fun `finds the city in whichever of the phone's answers has it`() {
-        assertEquals("New York, NY", placeName(listOf(address(null, "New Jersey"), address("New York", "New York"))))
+        val newYork = PlaceName("New York, NY", "US")
+        assertEquals(newYork, placeName(listOf(address(null, "New Jersey"), address("New York", "New York"))))
         assertNull(placeName(listOf(address(null, "New York"))))
         val withoutState = address("New York", "New York").apply { adminArea = null }
-        assertEquals("New York, NY", placeName(listOf(withoutState, address("New York", "New York"))))
+        assertEquals(newYork, placeName(listOf(withoutState, address("New York", "New York"))))
         assertNull(placeName(emptyList()))
     }
 
@@ -56,6 +57,7 @@ class PlaceNameTest {
             },
         )
         assertEquals("New York, NY", store.forecast?.placeName)
+        assertEquals("US", store.place?.countryCode)
     }
 
     @Test
@@ -92,5 +94,20 @@ class PlaceNameTest {
         adminArea = state
         countryName = "United States"
         countryCode = "US"
+    }
+
+    @Test
+    fun `knows the code of a country by its name`() {
+        assertEquals("GB", countryCodeOf("United Kingdom"))
+        assertEquals("US", countryCodeOf("NY"))
+        assertNull(countryCodeOf("Atlantis"))
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMAN)
+            assertEquals("in the phone's language", "GB", countryCodeOf("Vereinigtes Königreich"))
+            assertEquals("in English, too", "GB", countryCodeOf("United Kingdom"))
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 }
