@@ -20,22 +20,20 @@ object WarningUpdater {
     ) {
         val store = WeatherStore(context)
         val place = store.place ?: return
+        val feeds = CapFeeds(File(context.cacheDir, "warnings"), get)
         val warnings =
             try {
-                if (place.isInUnitedStates) {
-                    WeatherGov.parseWarnings(get(WeatherGov.warningsUrl(place)))
-                } else {
-                    val folder = File(context.cacheDir, "warnings")
-                    CapFeeds(folder, get).warningsAt(place, Locale.getDefault().language, now)
+                when (val country = place.countryCode ?: countryCodeOf(place.area)) {
+                    null -> emptyList()
+                    "US" -> WeatherGov.parseWarnings(get(WeatherGov.warningsUrl(place)))
+                    else -> feeds.warningsAt(place, country, Locale.getDefault().language, now)
                 }
             } catch (_: IOException) {
                 return
             } catch (_: JSONException) {
                 return
             }
-        // The person may have picked another place meanwhile.
-        if (store.place != place) return
-        store.warnings = warnings
+        store.saveWarnings(place, warnings)
         WeatherWidget.redrawAll(context)
     }
 }

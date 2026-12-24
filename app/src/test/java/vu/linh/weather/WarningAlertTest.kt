@@ -52,34 +52,38 @@ class WarningAlertTest {
 
     @Test
     fun `tells of a warning once, also when it is extended`() {
-        store.warnings = listOf(warning("Flood Watch", from = 9, until = 15))
+        store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 9, until = 15)))
         WarningAlert.update(context, at(10))
         assertEquals(listOf("Flood Watch, Until Wed 3 PM"), shown())
         assertEquals(Duration.ofHours(5).toMillis(), shadowOf(notifications).allNotifications.single().timeoutAfter)
 
         notifications.cancelAll()
-        store.warnings = listOf(warning("Flood Watch", from = 10, until = 20))
+        store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 10, until = 20)))
         WarningAlert.update(context, at(14))
         WarningAlert.update(context, at(16))
         assertEquals(emptyList<String>(), shown())
 
-        store.warnings = listOf(warning("Flood Watch", from = 26, until = 30))
+        store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 26, until = 30)))
         WarningAlert.update(context, at(20))
         assertEquals("another one", listOf("Flood Watch, Thu 2 AM to Thu 6 AM"), shown())
     }
 
     @Test
     fun `tells of the worst one, and again when it gets worse`() {
-        store.warnings =
-            listOf(warning("Wind Advisory", 9, 18, Severity.MODERATE), warning("Winter Storm Warning", 12, 30))
+        store.saveWarnings(
+            NEW_YORK,
+            listOf(warning("Wind Advisory", 9, 18, Severity.MODERATE), warning("Winter Storm Warning", 12, 30)),
+        )
         WarningAlert.update(context, at(10))
         assertEquals(listOf("Winter Storm Warning, Wed 12 PM to Thu 6 AM · 1 more warning"), shown())
 
-        store.warnings =
+        store.saveWarnings(
+            NEW_YORK,
             listOf(
                 warning("Wind Advisory", 9, 18, Severity.MODERATE),
                 warning("Wind Advisory", 9, 18, Severity.EXTREME),
-            )
+            ),
+        )
         assertEquals(
             "the milder one says nothing more",
             listOf(Severity.EXTREME),
@@ -91,7 +95,7 @@ class WarningAlertTest {
 
     @Test
     fun `waits for the day before, and for the morning unless it is extreme`() {
-        store.warnings = listOf(warning("Heat Advisory", from = 40, until = 44))
+        store.saveWarnings(NEW_YORK, listOf(warning("Heat Advisory", from = 40, until = 44)))
         WarningAlert.update(context, at(12))
         assertEquals("more than a day ahead", emptyList<String>(), shown())
         WarningAlert.update(context, at(22))
@@ -99,20 +103,20 @@ class WarningAlertTest {
         WarningAlert.update(context, at(24 + 7))
         assertEquals(listOf("Heat Advisory, Thu 4 PM to Thu 8 PM"), shown())
 
-        store.warnings = listOf(warning("Tornado Warning", from = 27, until = 28, Severity.EXTREME))
+        store.saveWarnings(NEW_YORK, listOf(warning("Tornado Warning", from = 27, until = 28, Severity.EXTREME)))
         WarningAlert.update(context, at(27, 15))
         assertEquals(listOf("Tornado Warning, Until Thu 4 AM"), shown())
     }
 
     @Test
     fun `goes away when the warning is lifted or the place changes`() {
-        store.warnings = listOf(warning("Flood Watch", from = 9, until = 15))
+        store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 9, until = 15)))
         WarningAlert.update(context, at(10))
-        store.warnings = emptyList()
+        store.saveWarnings(NEW_YORK, emptyList())
         WarningAlert.update(context, at(11))
         assertEquals(emptyList<String>(), shown())
 
-        store.warnings = listOf(warning("Heat Advisory", from = 9, until = 15))
+        store.saveWarnings(NEW_YORK, listOf(warning("Heat Advisory", from = 9, until = 15)))
         WarningAlert.update(context, at(11))
         assertEquals(1, shown().size)
         store.pickCity(Place("Boston, MA", 42.36, -71.06))
@@ -123,7 +127,7 @@ class WarningAlertTest {
 
     @Test
     fun `tells of it later when notifications weren't allowed yet`() {
-        store.warnings = listOf(warning("Flood Watch", from = 9, until = 15))
+        store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 9, until = 15)))
         shadowOf(notifications).setNotificationsEnabled(false)
         WarningAlert.update(context, at(10))
         shadowOf(notifications).setNotificationsEnabled(true)
@@ -155,13 +159,33 @@ class WarningAlertTest {
     }
 
     @Test
-    fun `forgets those of another country`() {
+    fun `asks the feeds of the country that the place is in, however that is called`() {
+        val asked = mutableListOf<String>()
+
+        fun askFor(place: Place) {
+            asked.clear()
+            store.pickCity(place)
+            WarningUpdater.refresh(context, SAMPLE_TIME) { url ->
+                asked += url
+                """{"sources": []}"""
+            }
+        }
+        askFor(Place("Filadelfia, El Paraguay", -22.35, -60.03, countryCode = "PY"))
+        assertEquals(listOf("https://alert-hub-sources.s3.amazonaws.com/json"), asked)
+        askFor(Place("Atlantis", 0.0, 0.0))
+        assertEquals("unknown", emptyList<String>(), asked)
+        askFor(Place("New York, Nueva York", 40.71, -74.01, countryCode = "US"))
+        assertEquals(1, asked.count { "api.weather.gov" in it })
+    }
+
+    @Test
+    fun `shows none of another city`() {
         store.savePhonePlace(NEW_YORK)
         store.followPhone()
-        store.warnings = listOf(warning("Flood Watch", from = 9, until = 15))
+        store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 9, until = 15)))
         store.savePhonePlace(NEW_YORK.copy(latitude = 40.8))
         assertEquals(1, store.warnings.size)
-        store.savePhonePlace(Place("Toronto, Canada", 43.65, -79.38))
+        store.savePhonePlace(Place("Yonkers, NY", 40.93, -73.9))
         assertEquals(emptyList<Warning>(), store.warnings)
     }
 }

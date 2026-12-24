@@ -51,7 +51,7 @@ private fun addressesFromPhone(
         }
     return found.mapNotNull {
         val name = placeName(listOf(it)) ?: return@mapNotNull null
-        City(Place(name, it.latitude, it.longitude), fullName = it.getAddressLine(0) ?: name)
+        City(name.at(it.latitude, it.longitude), fullName = it.getAddressLine(0) ?: name.text)
     }
 }
 

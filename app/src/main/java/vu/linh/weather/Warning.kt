@@ -34,8 +34,11 @@ data class Warning(
             .put("text", text)
 
     companion object {
-        /** The worst first, then the earliest. */
-        val WORST_FIRST: Comparator<Warning> = compareByDescending(Warning::severity).thenBy(Warning::start)
+        /** Then the earliest. A severe one often lies within the area of a milder one like it, which adds nothing. */
+        fun worstFirst(warnings: List<Warning>): List<Warning> =
+            warnings
+                .sortedWith(compareByDescending(Warning::severity).thenBy(Warning::start))
+                .distinctBy { Triple(it.event, it.start, it.end) }
 
         fun listToJson(warnings: List<Warning>): String = JSONArray(warnings.map(Warning::toJson)).toString()
 

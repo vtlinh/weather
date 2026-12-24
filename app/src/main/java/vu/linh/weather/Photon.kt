@@ -41,8 +41,9 @@ object Photon {
                 ?: properties.text("district")
                 ?: properties.text("county")
                 ?: properties.text("state")
+        val countryCode = properties.text("countrycode")
         val placeName =
-            placeName(city, properties.text("state"), properties.text("country"), properties.text("countrycode"))
+            placeName(city, properties.text("state"), properties.text("country"), countryCode)
                 ?: return null
         val street =
             properties
@@ -51,7 +52,7 @@ object Photon {
                 )?.let { listOfNotNull(properties.text("housenumber"), it).joinToString(" ") }
         val position = feature.getJSONObject("geometry").getJSONArray("coordinates")
         return City(
-            Place(placeName, latitude = position.getDouble(1), longitude = position.getDouble(0)),
+            Place(placeName, latitude = position.getDouble(1), longitude = position.getDouble(0), countryCode),
             fullName = joinName(name.takeIf { it != city }, street, placeName),
         )
     }

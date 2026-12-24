@@ -26,6 +26,7 @@ class CapFeedsTest {
 
     private fun warnings(
         place: Place = inside,
+        country: String = "PY",
         language: String = "en",
         at: Instant = now,
     ): List<Warning> {
@@ -35,7 +36,7 @@ class CapFeedsTest {
                 asked += url
                 answers[url] ?: throw IOException("$url is down")
             }
-        return feeds.warningsAt(place, language, at)
+        return feeds.warningsAt(place, country, language, at)
     }
 
     private fun publish(vararg messages: String) {
@@ -66,7 +67,7 @@ class CapFeedsTest {
         )
         assertEquals("another city", emptyList<Warning>(), warnings(Place("Asunción, Paraguay", -25.28, -57.63)))
         assertEquals("over", emptyList<Warning>(), warnings(at = warning.end))
-        assertEquals("no feed", emptyList<Warning>(), warnings(Place("Luxembourg, Luxembourg", 49.61, 6.13)))
+        assertEquals("no feed", emptyList<Warning>(), warnings(country = "LU"))
     }
 
     @Test
@@ -99,6 +100,22 @@ class CapFeedsTest {
         assertThrows(IOException::class.java) { warnings() }
         answers[LIST] = SOURCES
         assertThrows(IOException::class.java) { warnings() }
+    }
+
+    @Test
+    fun `goes on when only one of a country's feeds is down`() {
+        publish(message)
+        answers[LIST] =
+            SOURCES.replace("http://example.com/insecure.xml", "https://example.com/gone.xml")
+        assertEquals(1, warnings().size)
+        assertTrue("https://example.com/gone.xml" in asked)
+    }
+
+    @Test
+    fun `reads files that start with a byte order mark`() {
+        publish("\uFEFF$message")
+        answers["https://example.com/rss.xml"] = "\uFEFF" + answers["https://example.com/rss.xml"]
+        assertEquals(1, warnings().size)
     }
 
     @Test

@@ -25,23 +25,35 @@ fun joinName(vararg parts: String?): String =
         .distinct()
         .joinToString(", ")
 
-/** From the name of a country in the phone's language or in English, which are those that the sources of places use. */
-fun countryCodeOf(name: String): String? =
-    Locale.getISOCountries().find { code ->
+/** Of a state in the United States or of a country, named in the phone's language or in English. Null when neither knows it. */
+fun countryCodeOf(area: String): String? {
+    if (area in STATE_CODES.values) return "US"
+    return Locale.getISOCountries().find { code ->
         val country = Locale.Builder().setRegion(code).build()
-        listOf(
-            Locale.getDefault(),
-            Locale.ENGLISH,
-        ).any { country.getDisplayCountry(it).equals(name, ignoreCase = true) }
+        listOf(Locale.getDefault(), Locale.ENGLISH).map(country::getDisplayCountry).any { it.equals(area, true) }
     }
+}
+
+/** What [placeName] calls a place, and the country it is in. */
+data class PlaceName(
+    val text: String,
+    val countryCode: String?,
+) {
+    fun at(
+        latitude: Double,
+        longitude: Double,
+    ): Place = Place(text, latitude, longitude, countryCode)
+}
 
 /** From the phone's own answers for one position, the most precise first. */
-fun placeName(addresses: List<Address>): String? {
+fun placeName(addresses: List<Address>): PlaceName? {
     // Region and country come from the same answer as the city: another answer can be across a border.
     for (cityOf in listOf(Address::getLocality, Address::getSubLocality, Address::getSubAdminArea)) {
         addresses
-            .firstNotNullOfOrNull { placeName(cityOf(it), it.adminArea, it.countryName, it.countryCode) }
-            ?.let { return it }
+            .firstNotNullOfOrNull { address ->
+                placeName(cityOf(address), address.adminArea, address.countryName, address.countryCode)
+                    ?.let { PlaceName(it, address.countryCode) }
+            }?.let { return it }
     }
     return null
 }
@@ -61,14 +73,17 @@ object BigDataCloud {
             "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, latitude, longitude) +
             "&localityLanguage=$language"
 
-    fun parsePlaceName(json: String): String? {
+    fun parsePlaceName(json: String): PlaceName? {
         val answer = JSONObject(json)
-        return placeName(
-            answer.text("city") ?: answer.text("locality"),
-            answer.text("principalSubdivision"),
-            answer.text("countryName"),
-            answer.text("countryCode"),
-        )
+        val countryCode = answer.text("countryCode")
+        val name =
+            placeName(
+                answer.text("city") ?: answer.text("locality"),
+                answer.text("principalSubdivision"),
+                answer.text("countryName"),
+                countryCode,
+            )
+        return name?.let { PlaceName(it, countryCode) }
     }
 }
 

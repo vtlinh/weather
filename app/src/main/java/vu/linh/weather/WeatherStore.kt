@@ -69,7 +69,6 @@ class WeatherStore(
             .edit()
             .remove("forecast")
             .remove("told_of_rain_until")
-            .remove("warnings")
             .remove("told_of_warnings")
             .apply()
 
@@ -78,13 +77,21 @@ class WeatherStore(
         get() = Instant.ofEpochMilli(preferences.getLong("told_of_rain_until", 0))
         set(value) = preferences.edit().putLong("told_of_rain_until", value.toEpochMilli()).apply()
 
-    /** The official ones for [place], the worst first. Often a severe one lies within the area of a milder one like it. */
-    var warnings: List<Warning>
-        get() = preferences.getString("warnings", null)?.let(Warning::listFromJson).orEmpty()
-        set(value) {
-            val worst = value.sortedWith(Warning.WORST_FIRST).distinctBy { Triple(it.event, it.start, it.end) }
-            preferences.edit().putString("warnings", Warning.listToJson(worst)).apply()
+    /** The official ones for [place], the worst first. Empty while those saved are of another place. */
+    val warnings: List<Warning>
+        get() {
+            if (preferences.getString("warnings_place", null) != place?.name) return emptyList()
+            return preferences.getString("warnings", null)?.let(Warning::listFromJson).orEmpty()
         }
+
+    fun saveWarnings(
+        place: Place,
+        warnings: List<Warning>,
+    ) = preferences
+        .edit()
+        .putString("warnings_place", place.name)
+        .putString("warnings", Warning.listToJson(Warning.worstFirst(warnings)))
+        .apply()
 
     /** The [warnings] of the 24 hours from [start] on. */
     fun warningsFrom(start: Instant): List<Warning> =
@@ -149,12 +156,7 @@ class WeatherStore(
         }
         set(value) = preferences.edit().putLong("refresh_minutes", value.toMinutes()).apply()
 
-    fun savePhonePlace(place: Place) {
-        val editor = preferences.edit().putString("phone_place", place.toJson())
-        // Those of another country would stay for as long as this one's can't be fetched.
-        if (followsPhone && place.area != this.place?.area) editor.remove("warnings")
-        editor.apply()
-    }
+    fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
 
     /** Where the person lives, if they said so. */
     var home: Place?
@@ -241,7 +243,12 @@ class WeatherStore(
 
     private fun readPlace(key: String): Place? {
         val json = JSONObject(preferences.getString(key, null) ?: return null)
-        return Place(json.getString("name"), json.getDouble("latitude"), json.getDouble("longitude"))
+        return Place(
+            json.getString("name"),
+            json.getDouble("latitude"),
+            json.getDouble("longitude"),
+            json.text("country_code"),
+        )
     }
 
     private fun Place.toJson() =
@@ -249,6 +256,7 @@ class WeatherStore(
             .put("name", name)
             .put("latitude", latitude)
             .put("longitude", longitude)
+            .put("country_code", countryCode)
             .toString()
 
     companion object {

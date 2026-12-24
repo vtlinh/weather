@@ -9,6 +9,7 @@ import java.time.ZoneId
 /** Tells the person of official warnings: once of each, and at night only of the worst. */
 object WarningAlert {
     /** Tells of those of the next 24 hours that are new. In the morning, that is also what came at night. */
+    @Synchronized
     fun update(
         context: Context,
         now: Instant = Instant.now(),

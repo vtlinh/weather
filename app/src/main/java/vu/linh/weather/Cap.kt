@@ -78,6 +78,9 @@ sealed interface Area {
 
 /** Reads the messages, and the feeds that list them. Throws [IOException] for what isn't XML. */
 object Cap {
+    /** Some services start their files with it. No parser wants it. */
+    private const val BYTE_ORDER_MARK = '\uFEFF'
+
     /** How long a warning counts that doesn't say when it ends. */
     private val USUAL_LENGTH = Duration.ofDays(1)
 
@@ -106,7 +109,7 @@ object Cap {
             .takeIf { it.startsWith("https://") }
     }
 
-    /** Null for anything but a real warning of the weather that is meant for everyone. */
+    /** Null for a test, and what isn't meant to be shown. */
     fun parseMessage(xml: String): CapMessage? {
         val alert = parse(xml)
         val id = alert.text("identifier")
@@ -197,7 +200,18 @@ object Cap {
         if ("<!DOCTYPE" in xml) throw IOException("Not a message or a feed")
         val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
         return try {
-            factory.newDocumentBuilder().parse(InputSource(StringReader(xml.trim()))).documentElement
+            factory
+                .newDocumentBuilder()
+                .parse(
+                    InputSource(
+                        StringReader(
+                            xml.trim {
+                                it.isWhitespace() ||
+                                    it == BYTE_ORDER_MARK
+                            },
+                        ),
+                    ),
+                ).documentElement
         } catch (e: SAXException) {
             throw IOException("Not XML", e)
         }

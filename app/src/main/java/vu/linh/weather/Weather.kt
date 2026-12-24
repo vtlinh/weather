@@ -12,6 +12,8 @@ data class Place(
     val name: String,
     val latitude: Double,
     val longitude: Double,
+    /** Two letters. Null when it isn't known, as of a place that a version up to 1.51 saved. */
+    val countryCode: String? = null,
 ) {
     /** The state in the United States and the country elsewhere, as [placeName] writes them. */
     val area: String
@@ -19,10 +21,6 @@ data class Place(
 
     val isInUnitedStates: Boolean
         get() = area in STATE_CODES.values
-
-    /** In two letters. Null for a country whose name the phone writes in another way. */
-    val countryCode: String?
-        get() = if (isInUnitedStates) "US" else countryCodeOf(area)
 }
 
 data class Day(

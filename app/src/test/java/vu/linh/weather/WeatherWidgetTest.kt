@@ -288,6 +288,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the worst warning of the next 24 hours in place of what is unusual`() {
+        store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
 
         fun warning(
@@ -302,7 +303,7 @@ class WeatherWidgetTest {
             name: String,
             vararg warnings: Warning,
         ): String? {
-            store.warnings = warnings.toList()
+            store.saveWarnings(NEW_YORK, warnings.toList())
             for (height in listOf(
                 50f,
                 100f,
@@ -322,9 +323,12 @@ class WeatherWidgetTest {
 
     @Test
     fun `a tap on the warning opens the first day`() {
+        store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.warnings =
-            listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, SAMPLE_TIME.plus(Duration.ofHours(6)), ""))
+        store.saveWarnings(
+            NEW_YORK,
+            listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, SAMPLE_TIME.plus(Duration.ofHours(6)), "")),
+        )
         draw(384f, 118f, "widget-warning-tapped").findViewById<View>(R.id.highlights_line).performClick()
         val opened = shadowOf(context).nextStartedActivity
         assertEquals(DayActivity::class.java.name, opened.component?.className)

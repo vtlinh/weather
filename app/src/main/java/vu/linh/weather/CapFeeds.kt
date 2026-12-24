@@ -17,26 +17,41 @@ class CapFeeds(
     private val get: (String) -> String,
 ) {
     /**
-     * The warnings at [place] that aren't over, in [language] where there is a choice. Blocking. Throws [IOException]
-     * when a feed of its country can't be fetched. Empty for a country without one.
+     * The warnings at [place] that aren't over, in [language] where there is a choice. Blocking. Empty when its
+     * [country], a code of two letters, has no feed. Throws [IOException] when it has, but none can be fetched.
      */
     fun warningsAt(
         place: Place,
+        country: String,
         language: String,
         now: Instant,
     ): List<Warning> {
-        val country = place.countryCode ?: return emptyList()
         folder.mkdirs()
-        val links =
-            feedsOf(country, language, now)
-                .flatMap { Cap.linksIn(get(it), since = now - OLDEST) }
-                .take(MOST_MESSAGES)
-        val messages = messagesAt(links)
+        val messages = messagesAt(linksIn(feedsOf(country, language, now), since = now - OLDEST).take(MOST_MESSAGES))
         val replaced = messages.flatMap(CapMessage::replaces).toSet()
         return messages
             .filter { it.id !in replaced }
             .flatMap { it.warningsAt(place, language) }
             .filter { it.end > now }
+    }
+
+    /** A country can have several feeds, and one that is down for good must not silence the others. */
+    private fun linksIn(
+        feeds: List<String>,
+        since: Instant,
+    ): List<String> {
+        var failure: IOException? = null
+        val links =
+            feeds.mapNotNull { feed ->
+                try {
+                    Cap.linksIn(get(feed), since)
+                } catch (e: IOException) {
+                    failure = e
+                    null
+                }
+            }
+        failure?.let { if (links.isEmpty()) throw it }
+        return links.flatten()
     }
 
     /** Without those that can't be fetched or read, or not in time. The next time asks for them again. */
