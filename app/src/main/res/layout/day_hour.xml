@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An hour of a day, or the names of its columns. Its texts shrink where the phone makes them too large for a line. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="36dp"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/time"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="22"
+        android:autoSizeMaxTextSize="14sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeStepGranularity="0.5sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="start|center_vertical"
+        android:maxLines="1"
+        android:paddingEnd="4dp"
+        android:textColor="@color/text_primary" />
+
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="0dp"
+        android:layout_height="24dp"
+        android:layout_weight="12" />
+
+    <TextView
+        android:id="@+id/temperature"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="15"
+        android:autoSizeMaxTextSize="16sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeStepGranularity="0.5sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:textColor="@color/text_primary" />
+
+    <TextView
+        android:id="@+id/chance"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="19"
+        android:autoSizeMaxTextSize="14sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeStepGranularity="0.5sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:textColor="@color/rain" />
+
+    <TextView
+        android:id="@+id/gusts"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="25"
+        android:autoSizeMaxTextSize="14sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeStepGranularity="0.5sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:textColor="@color/text_secondary" />
+
+    <TextView
+        android:id="@+id/uv"
+        android:layout_width="0dp"
+        android:layout_height="36dp"
+        android:layout_weight="12"
+        android:autoSizeMaxTextSize="14sp"
+        android:autoSizeMinTextSize="6sp"
+        android:autoSizeStepGranularity="0.5sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:paddingStart="8dp"
+        android:textColor="@color/text_secondary" />
+</LinearLayout>

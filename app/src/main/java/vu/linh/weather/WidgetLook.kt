@@ -69,8 +69,8 @@ data class WidgetLook(
         condition: Condition,
         isDay: Boolean,
     ) {
-        val dark = Icon.createWithResource(context, if (isDay) condition.dayIcon else condition.nightIcon)
-        val light = Icon.createWithResource(context, if (isDay) condition.lightDayIcon else condition.lightNightIcon)
+        val dark = Icon.createWithResource(context, condition.icon(isDay, isOnLight = false))
+        val light = Icon.createWithResource(context, condition.icon(isDay, isOnLight = true))
         views.setIcon(id, "setImageIcon", byDay(dark, light), byNight(dark, light))
         views.setContentDescription(id, context.getText(condition.label))
     }

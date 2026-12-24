@@ -1,8 +1,5 @@
 package vu.linh.weather
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -118,41 +115,19 @@ class Updater(
 
     private fun forgetReady() {
         apk.delete()
-        context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION)
+        Notice.UPDATES.cancel(context)
     }
 
-    /** Shows nothing when the person doesn't allow notifications; the app's screen offers the update too. */
     private fun notifyReady(version: String) {
-        val notifications = context.getSystemService(NotificationManager::class.java)
-        val name = context.getString(R.string.updates)
-        notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT),
-        )
-        val openApp =
-            PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE,
-            )
-        notifications.notify(
-            NOTIFICATION,
-            Notification
-                .Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.weather_partly_cloudy_day)
-                .setContentTitle(context.getString(R.string.update_ready, version))
-                .setContentText(context.getText(R.string.tap_to_install))
-                .setContentIntent(openApp)
-                .setOnlyAlertOnce(true)
-                .setAutoCancel(true)
-                .build(),
+        Notice.UPDATES.show(
+            context,
+            title = context.getString(R.string.update_ready, version),
+            text = context.getString(R.string.tap_to_install),
         )
     }
 
     private companion object {
         /** CI replaces both files with every build of main. */
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"
-        const val CHANNEL = "updates"
-        const val NOTIFICATION = 1
     }
 }

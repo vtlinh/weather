@@ -29,6 +29,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Apart from the app's own screen, which would otherwise come up behind it. -->
+        <activity
+            android:name=".DayActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Weather.Window" />
+
         <receiver
             android:name=".WeatherWidget"
             android:exported="false">

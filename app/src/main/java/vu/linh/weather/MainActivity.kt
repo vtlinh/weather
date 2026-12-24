@@ -6,6 +6,7 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -77,6 +78,9 @@ class MainActivity : Activity() {
         }
         findViewById<View>(R.id.allow_always).setOnClickListener {
             requestPermissions(arrayOf(ACCESS_BACKGROUND_LOCATION), REQUEST_BACKGROUND_LOCATION)
+        }
+        findViewById<View>(R.id.allow_notifications).setOnClickListener {
+            if (!askForNotifications(REQUEST_NOTIFICATIONS_OR_SETTINGS)) openNotificationSettings()
         }
         search.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) searchCity(search.text.trim().toString())
@@ -281,7 +285,8 @@ class MainActivity : Activity() {
     }
 
     private fun checkForUpdate() {
-        askForNotifications()
+        // So that the app can say when an update is ready.
+        askForNotifications(REQUEST_NOTIFICATIONS)
         updateStatus.setText(R.string.checking_for_update)
         updates.runThenShow({ updater.check() }) { worked ->
             showUpdate()
@@ -294,12 +299,17 @@ class MainActivity : Activity() {
         }
     }
 
-    /** So that the app can say when an update is ready. Android asks the person only the first times. */
-    private fun askForNotifications() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requestPermissions(arrayOf(POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
-        }
+    /** Android asks the person only the first times. False on versions that never do. */
+    private fun askForNotifications(request: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        requestPermissions(arrayOf(POST_NOTIFICATIONS), request)
+        return true
     }
+
+    private fun openNotificationSettings() =
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+        )
 
     private fun installUpdate() {
         if (!packageManager.canRequestPackageInstalls()) {
@@ -334,8 +344,20 @@ class MainActivity : Activity() {
         permissions: Array<out String>,
         grantResults: IntArray,
     ) {
-        if (requestCode != REQUEST_LOCATION) return
-        if (phoneLocation.isAllowed) followPhone() else showStatus(R.string.location_denied)
+        when (requestCode) {
+            REQUEST_LOCATION -> {
+                if (phoneLocation.isAllowed) followPhone() else showStatus(R.string.location_denied)
+            }
+
+            REQUEST_NOTIFICATIONS_OR_SETTINGS -> {
+                // Android no longer asks, so the button would do nothing.
+                val isRefusedForGood = !shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
+                if (!mayNotify() && isRefusedForGood) openNotificationSettings()
+                // Some rain may be due already.
+                WeatherWidget.redrawAll(this)
+                showWeather()
+            }
+        }
     }
 
     private fun followPhone() {
@@ -390,7 +412,10 @@ class MainActivity : Activity() {
             .setText(if (store.followsPhone) R.string.using_my_location else R.string.use_my_location)
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.allow_notifications_group).visibility = if (mayNotify()) View.GONE else View.VISIBLE
     }
+
+    private fun mayNotify() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
     private fun showHome() {
         val home = store.home
@@ -505,5 +530,6 @@ class MainActivity : Activity() {
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3
+        const val REQUEST_NOTIFICATIONS_OR_SETTINGS = 4
     }
 }

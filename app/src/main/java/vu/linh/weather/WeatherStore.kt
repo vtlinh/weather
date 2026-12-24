@@ -64,7 +64,17 @@ class WeatherStore(
     }
 
     /** The old place's weather must not stand in for the new one's, however long that takes to arrive. */
-    private fun forgetForecast() = preferences.edit().remove("forecast").apply()
+    private fun forgetForecast() =
+        preferences
+            .edit()
+            .remove("forecast")
+            .remove("told_of_rain_until")
+            .apply()
+
+    /** When the last rain that the person was told of ends. */
+    var toldOfRainUntil: Instant
+        get() = Instant.ofEpochMilli(preferences.getLong("told_of_rain_until", 0))
+        set(value) = preferences.edit().putLong("told_of_rain_until", value.toEpochMilli()).apply()
 
     /** How many days the widget shows, today included. */
     var daysShown: Int

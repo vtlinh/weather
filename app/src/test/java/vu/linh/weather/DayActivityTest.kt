@@ -1,0 +1,137 @@
+package vu.linh.weather
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+class DayActivityTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val store = WeatherStore(context)
+
+    /** The window that a tap on the day at [index] opens. */
+    private fun open(
+        index: Int,
+        now: Instant = SAMPLE_TIME,
+    ): DayActivity {
+        val day = checkNotNull(store.forecast).weather.daysFrom(now, 16)[index]
+        val intent = shadowOf(DayActivity.open(context, day)).savedIntent
+        val controller = Robolectric.buildActivity(DayActivity::class.java, intent)
+        controller.get().clock = { now }
+        return controller.setup().get()
+    }
+
+    private fun DayActivity.text(id: Int) = findViewById<TextView>(id).text.toString().replace('\u00A0', ' ')
+
+    private fun DayActivity.rows(): List<List<String>> {
+        val list = findViewById<ViewGroup>(R.id.hours)
+        return List(list.childCount) { row ->
+            list
+                .getChildAt(row)
+                .descendants()
+                .filterIsInstance<TextView>()
+                .map { it.text.toString() }
+        }
+    }
+
+    private fun DayActivity.checkAndSave(name: String) {
+        val window = window.decorView
+        assertTrue("${window.width}", window.width > 0)
+        for (text in window.descendants().filterIsInstance<TextView>().filter { it.text.isNotEmpty() }) {
+            assertTrue(
+                "$name: ${text.text} is cut off",
+                (0 until text.layout.lineCount).all {
+                    text.layout.getEllipsisCount(it) ==
+                        0
+                },
+            )
+            if (text.maxLines == 1) assertEquals("$name: ${text.text} breaks", 1, text.layout.lineCount)
+            assertTrue(
+                "$name: ${text.text} is wider than its place",
+                text.layout.getLineWidth(0) <= text.width - text.paddingLeft - text.paddingRight,
+            )
+        }
+        window.saveScreenshot(name)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
+    fun `shows the hours of today that are left, and the sun`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val today = open(0)
+        assertEquals("Wednesday, December 23", today.text(R.id.title))
+        assertEquals("Cloudy, 32° / 25°", today.text(R.id.summary))
+        assertEquals("Sunrise 7:17 AM · Sunset 4:33 PM", today.text(R.id.sun))
+        val rows = today.rows()
+        assertEquals(listOf("", "", "Rain", "Gusts", "UV"), rows.first())
+        assertEquals(listOf("9 AM", "25°", "15%", "18 km/h", "4"), rows[1])
+        assertEquals("11 PM", rows.last().first())
+        today.checkAndSave("day-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h780dp-notnight-xhdpi")
+    fun `shows another day from 7 AM on`() {
+        store.temperatureUnit = TemperatureUnit.FAHRENHEIT
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val tomorrow = open(1)
+        assertEquals("Thursday, December 24", tomorrow.text(R.id.title))
+        assertEquals(listOf("7 AM", "11 PM"), listOf(tomorrow.rows()[1], tomorrow.rows().last()).map { it.first() })
+        tomorrow.checkAndSave("day-light")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi", fontScale = 1.5f)
+    fun `fits with large texts`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        open(1).checkAndSave("day-large")
+    }
+
+    @Test
+    fun `shows the night until the morning, with its sunrise`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        for ((hoursLater, first) in listOf(13L to "10 PM", 17L to "2 AM")) {
+            val night = open(0, SAMPLE_TIME.plus(Duration.ofHours(hoursLater)))
+            assertEquals("Tonight", night.text(R.id.title))
+            assertEquals("Sunrise 7:17 AM", night.text(R.id.sun))
+            assertEquals(listOf(first, "6 AM"), listOf(night.rows()[1], night.rows().last()).map { it.first() })
+        }
+    }
+
+    @Test
+    fun `shows what an old forecast has`() {
+        val json =
+            sample("forecast.json")
+                .replace("sunrise", "a")
+                .replace("sunset", "b")
+                .replace("wind_gusts_10m", "c")
+                .replace("uv_index", "d")
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME))
+        val today = open(0)
+        assertEquals(View.GONE, today.findViewById<View>(R.id.sun).visibility)
+        assertEquals(listOf("9 AM", "25°", "15%", "", ""), today.rows()[1])
+    }
+
+    @Test
+    fun `opens the app instead when there is no forecast left`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val day = open(0, SAMPLE_TIME.plus(Duration.ofDays(3)))
+        assertEquals("a day without hours", emptyList<List<String>>(), day.rows())
+        val controller = Robolectric.buildActivity(DayActivity::class.java)
+        controller.get().clock = { SAMPLE_TIME.plus(Duration.ofDays(30)) }
+        val activity = controller.create().get()
+        assertTrue(activity.isFinishing)
+        assertEquals(MainActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+    }
+}

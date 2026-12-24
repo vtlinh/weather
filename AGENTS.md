@@ -35,6 +35,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - New weather comes from a repeating job that needs a network (`RefreshJob.kt`), so Android holds it back offline and
   runs it as soon as there is a network when it is overdue. Without new weather the widget
   shows the last one it got, and an alarm (`WeatherWidget.kt`) moves it on at every full hour.
+- Rain is announced (`RainAlert.kt`) from the saved forecast, by an alarm 90 minutes before its hour that also wakes
+  the phone. It has to be likely (50%) and start while the person is awake, and rain that a new forecast moves a little isn't
+  announced again.
 - The widget's theme, color and transparency are set in code (`WidgetLook.kt`), each with a dark and a light value, so that
   the launcher switches by itself when the widget follows the phone's theme. Android can't blur the wallpaper behind a
   widget and doesn't let an app read it, so frosted glass is only a sheen, grain and an edge (`widget_frosting.xml`).

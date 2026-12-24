@@ -11,6 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
@@ -33,10 +34,18 @@ class OpenMeteoTest {
     fun `sums up only waking hours, with their average chance of rain, and today only those left`() {
         assertEquals(
             listOf(
-                Day(LocalDate.of(2026, 12, 23), Condition.CLOUDY, 31.6, 24.6, 24),
+                Day(LocalDate.of(2026, 12, 23), Condition.CLOUDY, 31.6, 24.6, 24, sunrise = SUNRISE, sunset = SUNSET),
                 // Not the storm at 1 AM.
-                Day(LocalDate.of(2026, 12, 24), Condition.PARTLY_CLOUDY, 31.2, 26.1, 9),
-                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 23.8, 63),
+                Day(
+                    LocalDate.of(2026, 12, 24),
+                    Condition.PARTLY_CLOUDY,
+                    31.2,
+                    26.1,
+                    9,
+                    sunrise = SUNRISE,
+                    sunset = SUNSET,
+                ),
+                Day(LocalDate.of(2026, 12, 25), Condition.RAIN, 27.4, 23.8, 63, sunrise = SUNRISE, sunset = SUNSET),
             ),
             daysAt(9),
         )
@@ -164,5 +173,19 @@ class OpenMeteoTest {
         assertEquals("London, Canada", cities[1].place.name)
         assertEquals("London, OH", cities[2].place.name)
         assertEquals(emptyList<City>(), OpenMeteo.parseCities("""{"generationtime_ms":0.5}"""))
+    }
+
+    @Test
+    fun `leaves out a sun that doesn't rise`() {
+        val json = JSONObject(sample("forecast.json"))
+        json.getJSONObject("daily").getJSONArray("sunrise").put(0, "1970-01-01T00:00")
+        json.getJSONObject("daily").getJSONArray("sunset").put(0, JSONObject.NULL)
+        val today = OpenMeteo.parseForecast(json.toString()).daysFrom(SAMPLE_TIME, 1).single()
+        assertEquals(null to null, today.sunrise to today.sunset)
+    }
+
+    private companion object {
+        val SUNRISE: LocalTime = LocalTime.of(7, 17)
+        val SUNSET: LocalTime = LocalTime.of(16, 33)
     }
 }

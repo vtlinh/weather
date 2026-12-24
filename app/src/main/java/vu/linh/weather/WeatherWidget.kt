@@ -17,10 +17,8 @@ import android.view.View
 import android.widget.RemoteViews
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
@@ -47,8 +45,7 @@ class WeatherWidget : AppWidgetProvider() {
         manager: AppWidgetManager,
         ids: IntArray,
     ) {
-        redrawNextHour(context)
-        ids.forEach { redraw(context, manager, it) }
+        showNews(context, manager, ids)
         RefreshJob.start(context)
     }
 
@@ -56,7 +53,7 @@ class WeatherWidget : AppWidgetProvider() {
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action == NEXT_HOUR) return redrawAll(context)
+        if (intent.action == NEXT_HOUR || intent.action == RainAlert.DUE) return redrawAll(context)
         if (intent.action != TURN) return super.onReceive(context, intent)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val start = Start(intent.getIntExtra(FIRST_DAY, 0), intent.getIntExtra(FIRST_HOUR, 0))
@@ -66,6 +63,7 @@ class WeatherWidget : AppWidgetProvider() {
     override fun onDisabled(context: Context) {
         RefreshJob.stop(context)
         context.getSystemService(AlarmManager::class.java).cancel(nextHour(context))
+        RainAlert.stop(context)
     }
 
     companion object {
@@ -91,6 +89,9 @@ class WeatherWidget : AppWidgetProvider() {
         private const val DAYS_WIDTH = 202f
         private const val COLUMN_WIDTH = 48f
 
+        /** More get too small to read. */
+        private const val MAX_HIGHLIGHTS = 2
+
         /** The weight of a column in widget_column.xml, where that of a gap in widget_gap.xml is 1. */
         private const val COLUMN_WEIGHT = 4
 
@@ -100,9 +101,18 @@ class WeatherWidget : AppWidgetProvider() {
         fun redrawAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
-            if (ids.isEmpty()) return
+            if (ids.isNotEmpty()) showNews(context, manager, ids)
+        }
+
+        /** Shows the hour or the forecast that is new, and tells of the rain that is due with it. */
+        private fun showNews(
+            context: Context,
+            manager: AppWidgetManager,
+            ids: IntArray,
+        ) {
             redrawNextHour(context)
             ids.forEach { redraw(context, manager, it) }
+            RainAlert.update(context)
         }
 
         private fun nextHour(context: Context): PendingIntent {
@@ -134,19 +144,12 @@ class WeatherWidget : AppWidgetProvider() {
             id: Int,
             start: Start = Start(),
         ) {
-            val openApp =
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    Intent(context, MainActivity::class.java),
-                    PendingIntent.FLAG_IMMUTABLE,
-                )
             val views =
                 draw(
                     context,
                     start = start,
                 ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
-            views.setOnClickPendingIntent(android.R.id.background, openApp)
+            views.setOnClickPendingIntent(android.R.id.background, openApp(context))
             manager.updateAppWidget(id, views)
         }
 
@@ -191,6 +194,7 @@ class WeatherWidget : AppWidgetProvider() {
                 R.id.message,
                 R.id.temperature,
             )
+            look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
             look.paintArrows(context, views, R.id.earlier_days, R.id.later_days, R.id.earlier_hours, R.id.later_hours)
             val forecast = store.forecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
@@ -230,6 +234,9 @@ class WeatherWidget : AppWidgetProvider() {
                 R.id.temperature,
                 context.getString(R.string.degrees, unit.degrees(weather.temperature)),
             )
+            val highlights = weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS)
+            views.setTextViewText(R.id.highlights, highlights.joinToString(" · "))
+            views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
             val showsHome = home != null && home.covers(now)
@@ -281,7 +288,7 @@ class WeatherWidget : AppWidgetProvider() {
                         ?.time
                         ?.toLocalDate()
                 val date = hour.time.toLocalDate()
-                column.setTextViewText(R.id.day, if (date == dayBefore) "" else weekday(date))
+                column.setTextViewText(R.id.day, if (date == dayBefore) "" else date.weekdayText())
                 column.setVisible(R.id.day, true)
                 if (showsChance) column.showChance(context, hour.chanceOfRain)
                 views.addView(R.id.hours, column)
@@ -326,9 +333,6 @@ class WeatherWidget : AppWidgetProvider() {
             )
         }
 
-        private fun weekday(date: LocalDate): String =
-            date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-
         /** An unknown [percent] keeps its place empty, so that the columns stay level. */
         private fun RemoteViews.showChance(
             context: Context,
@@ -357,9 +361,13 @@ class WeatherWidget : AppWidgetProvider() {
             unit: TemperatureUnit,
         ): RemoteViews {
             val views = newColumn(context, look)
-            views.setTextViewText(R.id.time, if (day.isNight) context.getText(R.string.night) else weekday(day.date))
+            views.setTextViewText(
+                R.id.time,
+                if (day.isNight) context.getText(R.string.night) else day.date.weekdayText(),
+            )
             look.setIcon(context, views, R.id.icon, day.condition, !day.isNight)
             views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
+            views.setOnClickPendingIntent(R.id.column, DayActivity.open(context, day))
             return views
         }
 
@@ -370,8 +378,7 @@ class WeatherWidget : AppWidgetProvider() {
             unit: TemperatureUnit,
         ): RemoteViews {
             val views = newColumn(context, look)
-            val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h a"
-            views.setTextViewText(R.id.time, DateTimeFormatter.ofPattern(pattern).format(hour.time))
+            views.setTextViewText(R.id.time, hour.time.hourText(context))
             look.setIcon(context, views, R.id.icon, hour.condition, hour.isDay)
             views.setTextViewText(
                 R.id.temperatures,
@@ -413,7 +420,7 @@ class WeatherWidget : AppWidgetProvider() {
                     }
 
                     in 1L..6L -> {
-                        "${weekday(date)} $time"
+                        "${date.weekdayText()} $time"
                     }
 
                     else -> {

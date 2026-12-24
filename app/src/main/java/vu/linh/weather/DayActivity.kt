@@ -1,0 +1,145 @@
+package vu.linh.weather
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.text.format.DateFormat
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** A day's hours and its sun, in a window over the home screen. It opens with a tap on that day in the widget. */
+class DayActivity : Activity() {
+    /** Tests replace it. */
+    internal var clock: () -> Instant = Instant::now
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val now = clock()
+        val store = WeatherStore(this)
+        val forecast = store.forecast
+        val days = forecast?.weather?.daysFrom(now, Int.MAX_VALUE).orEmpty()
+        // The widget can still show a day that has ended since it was drawn.
+        val day = days.find { it.key == intent.data?.schemeSpecificPart } ?: days.firstOrNull()
+        if (forecast == null || day == null) {
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+            return
+        }
+        setContentView(R.layout.activity_day)
+        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        setText(R.id.place, forecast.placeName)
+        showDay(day, store.temperatureUnit)
+        showHours(forecast.weather.hoursOf(day, now), store.temperatureUnit)
+    }
+
+    private fun showDay(
+        day: Day,
+        unit: TemperatureUnit,
+    ) {
+        title =
+            if (day.isNight) {
+                getText(R.string.tonight)
+            } else {
+                val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd")
+                DateTimeFormatter.ofPattern(pattern).format(day.date)
+            }
+        setText(R.id.title, title)
+        findViewById<ImageView>(R.id.icon).showCondition(day.condition, !day.isNight)
+        val condition = getString(day.condition.label)
+        setText(R.id.summary, getString(R.string.day_summary, condition, unit.degrees(day.high), unit.degrees(day.low)))
+        val sun =
+            listOfNotNull(
+                day.sunrise?.let { getString(R.string.sunrise, it.minuteText(this)) },
+                day.sunset?.let { getString(R.string.sunset, it.minuteText(this)) },
+            )
+        // Each stays whole where they don't fit on one line.
+        setText(R.id.sun, sun.joinToString(" · ") { it.replace(' ', NO_BREAK_SPACE) })
+        findViewById<View>(R.id.sun).visibility = if (sun.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun showHours(
+        hours: List<Hour>,
+        unit: TemperatureUnit,
+    ) {
+        if (hours.isEmpty()) return
+        addRow(
+            chance = getString(R.string.rain),
+            gusts = getString(R.string.gusts_column),
+            uv = getString(R.string.uv_column),
+        )
+        for (hour in hours) {
+            val row =
+                addRow(
+                    time = hour.time.hourText(this),
+                    temperature = getString(R.string.degrees, unit.degrees(hour.temperature)),
+                    chance = hour.chanceOfRain?.let { getString(R.string.percent, it) },
+                    gusts = hour.gusts?.let { unit.speedText(this, it) },
+                    uv = hour.uvIndex?.roundToInt()?.toString(),
+                )
+            row.findViewById<ImageView>(R.id.icon).showCondition(hour.condition, hour.isDay)
+        }
+    }
+
+    private fun addRow(
+        time: String? = null,
+        temperature: String? = null,
+        chance: String?,
+        gusts: String?,
+        uv: String?,
+    ): View {
+        val list = findViewById<ViewGroup>(R.id.hours)
+        val row = layoutInflater.inflate(R.layout.day_hour, list, false)
+        val texts =
+            mapOf(
+                R.id.time to time,
+                R.id.temperature to temperature,
+                R.id.chance to chance,
+                R.id.gusts to gusts,
+                R.id.uv to uv,
+            )
+        for ((id, text) in texts) row.findViewById<TextView>(id).text = text
+        list.addView(row)
+        return row
+    }
+
+    private fun ImageView.showCondition(
+        condition: Condition,
+        isDay: Boolean,
+    ) {
+        setImageResource(condition.icon(isDay, isOnLight = !resources.configuration.isNightModeActive))
+        contentDescription = context.getText(condition.label)
+    }
+
+    private fun setText(
+        id: Int,
+        text: CharSequence,
+    ) {
+        findViewById<TextView>(id).text = text
+    }
+
+    companion object {
+        private const val NO_BREAK_SPACE = '\u00A0'
+
+        /** Tells the days apart that the widget can show at the same time. */
+        private val Day.key: String
+            get() = if (isNight) "night" else date.toString()
+
+        /** What a tap on [day] does. */
+        fun open(
+            context: Context,
+            day: Day,
+        ): PendingIntent {
+            val intent = Intent(context, DayActivity::class.java).setData(Uri.fromParts("day", day.key, null))
+            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        }
+    }
+}
