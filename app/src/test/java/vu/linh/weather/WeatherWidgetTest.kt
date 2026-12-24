@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -166,7 +167,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `an arrow on the home screen turns the widget`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         store.daysShown = 7
         val manager = shadowOf(AppWidgetManager.getInstance(context))
         val id = manager.createWidget(WeatherWidget::class.java, R.layout.widget)
@@ -247,6 +248,48 @@ class WeatherWidgetTest {
         val old = draw(384f, 200f, "widget-everything-old")
         assertEquals("25°", old.textsIn(R.id.temperature).single())
         assertTrue(old.textsIn(R.id.chance).all(String::isEmpty))
+    }
+
+    @Test
+    fun `says below the current weather what is unusual about it, but no more than two things`() {
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+
+        fun highlightsWith(
+            felt: Double,
+            gusts: Double,
+            uv: Double,
+        ): String? {
+            hourly.getJSONArray("apparent_temperature").put(0, felt)
+            hourly.getJSONArray("wind_gusts_10m").put(0, gusts)
+            hourly.getJSONArray("uv_index").put(0, uv)
+            store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+            val name = "widget-highlights-${felt.toInt()}-${gusts.toInt()}-${uv.toInt()}"
+            for (height in listOf(50f, 100f)) draw(250f, height, "$name-$height").assertNothingClipped(name)
+            return draw(384f, 118f, name).textsIn(R.id.highlights).singleOrNull()
+        }
+        assertEquals(null, highlightsWith(felt = 26.0, gusts = 30.0, uv = 5.4))
+        assertEquals("Feels like 31°", highlightsWith(felt = 31.0, gusts = 49.0, uv = 5.4))
+        assertEquals("Feels like 20°", highlightsWith(felt = 20.0, gusts = 49.0, uv = 5.4))
+        assertEquals("Gusts 64 km/h · UV 11", highlightsWith(felt = 24.6, gusts = 64.4, uv = 10.6))
+        store.temperatureUnit = TemperatureUnit.FAHRENHEIT
+        assertEquals("Gusts 40 mph · Feels like 101°", highlightsWith(felt = 38.6, gusts = 64.4, uv = 10.6))
+        store.showsFeelsLike = true
+        assertEquals("Gusts 40 mph · UV 11", highlightsWith(felt = 38.6, gusts = 64.4, uv = 10.6))
+        store.hoursShown = 6
+        store.showsChanceOfRain = true
+        store.look = WidgetLook(WidgetTheme.LIGHT)
+        draw(384f, 200f, "widget-highlights-everything").assertNothingClipped("everything")
+    }
+
+    @Test
+    fun `a tap on a day opens that day`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val widget = draw(384f, 118f, "widget-tapped")
+        widget.findViewById<ViewGroup>(R.id.days).columns()[1].performClick()
+        val opened = shadowOf(context).nextStartedActivity
+        assertEquals(DayActivity::class.java.name, opened.component?.className)
+        assertEquals("day:2026-12-24", opened.dataString)
     }
 
     @Test
@@ -437,19 +480,22 @@ class WeatherWidgetTest {
     @Test
     fun `moves on at every full hour, for as long as there is a widget`() {
         val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+
+        // Not the alarm for rain, which wakes the phone.
+        fun hourly() = alarms.scheduledAlarms.filter { it.type == AlarmManager.RTC }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         WeatherWidget.redrawAll(context)
         assertEquals("no widget", 0, alarms.scheduledAlarms.size)
         shadowOf(AppWidgetManager.getInstance(context)).createWidget(WeatherWidget::class.java, R.layout.widget)
         WeatherWidget.redrawAll(context)
-        val alarm = alarms.scheduledAlarms.single()
+        val alarm = hourly().single()
         assertEquals(0, alarm.triggerAtMs % Duration.ofHours(1).toMillis())
         assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 0..Duration.ofHours(1).toMillis())
         // The alarm goes off, which sets the next one.
-        shadowOf(context.getSystemService(AlarmManager::class.java)).scheduledAlarms.clear()
+        alarms.scheduledAlarms.clear()
         alarm.operation!!.send()
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(1, alarms.scheduledAlarms.size)
+        assertEquals(1, hourly().size)
         WeatherWidget().onDisabled(context)
         assertEquals(0, alarms.scheduledAlarms.size)
     }
@@ -459,7 +505,7 @@ class WeatherWidgetTest {
         store.refreshEvery = Duration.ofHours(24)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
         val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
-        assertEquals(listOf("New York, NY", "31°"), widget.shownTexts().take(2))
+        assertEquals("31°", widget.textsIn(R.id.temperature).single())
         // Two of the hours left are cloudy and two have light rain, which is the worse.
         assertEquals(listOf("Clear", "Light rain"), widget.icons().take(2))
         val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(8)))

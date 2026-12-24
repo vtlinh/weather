@@ -55,6 +55,24 @@
     <string name="remove_home">Remove</string>
     <string name="choose_result">Choose a place</string>
     <string name="night">Night</string>
+    <string name="tonight">Tonight</string>
+    <string name="day_summary">%1$s, %2$d° / %3$d°</string>
+    <string name="sunrise">Sunrise %1$s</string>
+    <string name="sunset">Sunset %1$s</string>
+    <string name="gusts_column">Gusts</string>
+    <string name="uv_column">UV</string>
+    <!-- Below the current weather, while they are unusual. -->
+    <string name="gusts">Gusts %1$s</string>
+    <string name="feels_like_now">Feels like %1$d°</string>
+    <string name="uv">UV %1$d</string>
+    <string name="km_per_hour">%1$d km/h</string>
+    <string name="miles_per_hour">%1$d mph</string>
+    <string name="rain_notices">Rain and snow</string>
+    <!-- Such as "Light rain around 3 PM". -->
+    <string name="rain_around">%1$s around %2$s</string>
+    <string name="rain_until">Until about %1$s</string>
+    <string name="allow_notifications">Tell me before it rains</string>
+    <string name="allow_notifications_help">Weather can send a notification shortly before rain or snow, between 7 AM and 9 PM. For that, allow its notifications.</string>
     <string name="feels_like">Show what the temperature feels like</string>
     <string name="chance_of_rain">Show the chance of rain or snow</string>
     <string name="widget_theme">Widget theme</string>

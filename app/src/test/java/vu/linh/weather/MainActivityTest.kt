@@ -1,6 +1,8 @@
 package vu.linh.weather
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlertDialog
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.graphics.Rect
@@ -9,6 +11,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.ViewGroup
@@ -66,7 +69,7 @@ class MainActivityTest {
     @Config(qualifiers = "w360dp-h1700dp-night-xhdpi")
     fun `changes how the widget looks`() {
         val application = RuntimeEnvironment.getApplication()
-        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val store = WeatherStore(activity)
         activity.findViewById<Spinner>(R.id.widget_theme).setSelection(1)
@@ -86,6 +89,26 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-look")
         assertEquals(WidgetTheme.entries.size, activity.resources.getStringArray(R.array.theme_choices).size)
+    }
+
+    @Test
+    fun `asks for notifications until they are allowed`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val group = activity.findViewById<View>(R.id.allow_notifications_group)
+        val notifications = shadowOf(activity.getSystemService(NotificationManager::class.java))
+        notifications.setNotificationsEnabled(false)
+        activity.findViewById<View>(R.id.allow_notifications).performClick()
+        val request = shadowOf(activity).lastRequestedPermission
+        assertEquals(listOf(POST_NOTIFICATIONS), request.requestedPermissions.toList())
+        activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1))
+        assertEquals(View.VISIBLE, group.visibility)
+        val opened = shadowOf(activity).nextStartedActivity
+        assertEquals("refused for good", Settings.ACTION_APP_NOTIFICATION_SETTINGS, opened.action)
+        shadowOf(activity).clearNextStartedActivities()
+        notifications.setNotificationsEnabled(true)
+        activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(0))
+        assertEquals(View.GONE, group.visibility)
+        assertNull(shadowOf(activity).nextStartedActivity)
     }
 
     @Test
@@ -173,7 +196,7 @@ class MainActivityTest {
     fun `the arrows turn the widget on the screen too`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         WeatherStore(activity).daysShown = 7
-        WeatherStore(activity).saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        WeatherStore(activity).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         activity.findViewById<Spinner>(R.id.hours_shown).setSelection(6)
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -305,7 +328,7 @@ class MainActivityTest {
     private fun checkScreen(screenshot: String) {
         val application = RuntimeEnvironment.getApplication()
         // A forecast without a chosen place: the screen shows it and doesn't go online for a new one.
-        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         shadowOf(AppWidgetManager.getInstance(application)).setRequestPinAppWidgetSupported(true)
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val screen = activity.window.decorView

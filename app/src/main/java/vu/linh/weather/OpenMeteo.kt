@@ -7,6 +7,7 @@ import java.net.URLEncoder
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -14,6 +15,9 @@ import java.util.Locale
  * Open-Meteo's free API, which needs no key. Reading an answer can throw [JSONException].
  */
 object OpenMeteo {
+    private const val MEASURED = "temperature_2m"
+    private const val FELT = "apparent_temperature"
+
     /** The most days there are, so the widget still has enough after days without a connection. */
     fun forecastUrl(place: Place): String =
         "https://api.open-meteo.com/v1/forecast" +
@@ -22,10 +26,10 @@ object OpenMeteo {
             "?latitude=%.3f&longitude=%.3f".format(Locale.ROOT, place.latitude, place.longitude) +
             "&current=temperature_2m,apparent_temperature,weather_code,is_day,precipitation,cloud_cover" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-            ",apparent_temperature_max,apparent_temperature_min,precipitation_probability_max" +
+            ",apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,sunrise,sunset" +
             // The hours of all those days, for a widget that shows only every few hours.
             "&hourly=temperature_2m,apparent_temperature,weather_code,is_day" +
-            ",precipitation,precipitation_probability,cloud_cover" +
+            ",precipitation,precipitation_probability,cloud_cover,wind_gusts_10m,uv_index" +
             "&timezone=auto&forecast_days=16"
 
     /** With [feelsLike], its temperatures are what they feel like. */
@@ -34,25 +38,28 @@ object OpenMeteo {
         feelsLike: Boolean = false,
     ): Weather =
         try {
-            readForecast(JSONObject(json), if (feelsLike) "apparent_temperature" else "temperature_2m")
+            readForecast(JSONObject(json), feelsLike)
         } catch (e: DateTimeException) {
             throw JSONException("Unknown date or time zone in the forecast", e)
         }
 
-    /** A forecast that an older version of the app fetched can lack [temperature]. Then it reads the measured one. */
+    /** A forecast that an older version of the app fetched can lack what it feels like. Then it reads what was measured. */
     private fun readForecast(
         root: JSONObject,
-        temperature: String,
+        feelsLike: Boolean,
     ): Weather {
+        val temperature = if (feelsLike) FELT else MEASURED
         val current = root.getJSONObject("current")
         val daily = root.getJSONObject("daily")
         val dates = daily.getJSONArray("time")
         val codes = daily.getJSONArray("weather_code")
-        val highs = daily.optJSONArray(temperature + "_max") ?: daily.getJSONArray("temperature_2m_max")
-        val lows = daily.optJSONArray(temperature + "_min") ?: daily.getJSONArray("temperature_2m_min")
+        val highs = daily.optJSONArray(temperature + "_max") ?: daily.getJSONArray(MEASURED + "_max")
+        val lows = daily.optJSONArray(temperature + "_min") ?: daily.getJSONArray(MEASURED + "_min")
         val chances = daily.optJSONArray("precipitation_probability_max")
+        val sunrises = daily.optJSONArray("sunrise")
+        val sunsets = daily.optJSONArray("sunset")
         return Weather(
-            temperature = current.optDouble(temperature, current.getDouble("temperature_2m")),
+            temperature = current.optDouble(temperature, current.getDouble(MEASURED)),
             condition =
                 conditionOf(
                     current.getInt("weather_code"),
@@ -63,22 +70,26 @@ object OpenMeteo {
             zone = ZoneId.of(root.getString("timezone")),
             forecast =
                 dates.indices().whereKnown(codes, highs, lows).map {
+                    val date = LocalDate.parse(dates.getString(it))
                     Day(
-                        date = LocalDate.parse(dates.getString(it)),
+                        date = date,
                         condition = Condition.of(codes.getInt(it)),
                         high = highs.getDouble(it),
                         low = lows.getDouble(it),
                         chanceOfRain = chances?.percentAt(it),
+                        sunrise = sunrises?.timeOn(date, it),
+                        sunset = sunsets?.timeOn(date, it),
                     )
                 },
-            hours = readHours(root, temperature),
+            hours = readHours(root, feelsLike),
+            isFelt = feelsLike,
         )
     }
 
     /** Empty in a forecast that an older version of the app fetched. */
     private fun readHours(
         root: JSONObject,
-        temperature: String,
+        feelsLike: Boolean,
     ): List<Hour> {
         val hourly = root.optJSONObject("hourly") ?: return emptyList()
         val times = hourly.getJSONArray("time")
@@ -86,17 +97,21 @@ object OpenMeteo {
         val rains = hourly.getJSONArray("precipitation")
         val clouds = hourly.getJSONArray("cloud_cover")
         val days = hourly.getJSONArray("is_day")
-        val temperatures = hourly.optJSONArray(temperature) ?: hourly.getJSONArray("temperature_2m")
-        val measured = hourly.getJSONArray("temperature_2m")
+        val measured = hourly.getJSONArray(MEASURED)
+        val felt = hourly.optJSONArray(FELT) ?: measured
         val chances = hourly.optJSONArray("precipitation_probability")
-        return times.indices().whereKnown(codes, days, temperatures, measured).map {
+        val gusts = hourly.optJSONArray("wind_gusts_10m")
+        val uvIndexes = hourly.optJSONArray("uv_index")
+        return times.indices().whereKnown(codes, days, felt, measured).map {
             Hour(
                 time = LocalDateTime.parse(times.getString(it)),
                 condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),
                 isDay = days.getInt(it) == 1,
-                temperature = temperatures.getDouble(it),
+                temperature = (if (feelsLike) felt else measured).getDouble(it),
                 chanceOfRain = chances?.percentAt(it),
-                feltDifference = temperatures.getDouble(it) - measured.getDouble(it),
+                feltDifference = felt.getDouble(it) - measured.getDouble(it),
+                gusts = gusts?.numberAt(it),
+                uvIndex = uvIndexes?.numberAt(it),
             )
         }
     }
@@ -107,6 +122,19 @@ object OpenMeteo {
     private fun IntRange.whereKnown(vararg values: JSONArray): List<Int> = filter { i -> values.none { it.isNull(i) } }
 
     private fun JSONArray.percentAt(index: Int): Int? = if (isNull(index)) null else getInt(index)
+
+    private fun JSONArray.numberAt(index: Int): Double? = if (isNull(index)) null else getDouble(index)
+
+    /** Null when it is on another date, which is how a sun that doesn't rise or set is told. */
+    private fun JSONArray.timeOn(
+        date: LocalDate,
+        index: Int,
+    ): LocalTime? =
+        if (isNull(index)) {
+            null
+        } else {
+            LocalDateTime.parse(getString(index)).takeIf { it.toLocalDate() == date }?.toLocalTime()
+        }
 
     /** The model can call it a storm because one is likely, while not a drop falls. Then only its clouds count. */
     private fun conditionOf(

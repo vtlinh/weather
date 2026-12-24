@@ -3,6 +3,7 @@ package vu.linh.weather
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -30,6 +31,9 @@ data class Day(
     val chanceOfRain: Int? = null,
     /** Whether it is the night that begins on [date] or, after midnight, began the evening before. */
     val isNight: Boolean = false,
+    /** At the place. Null when the sun doesn't rise or set then, or when that isn't known. */
+    val sunrise: LocalTime? = null,
+    val sunset: LocalTime? = null,
 )
 
 data class Hour(
@@ -40,8 +44,23 @@ data class Hour(
     val temperature: Double,
     /** As in [Day]. */
     val chanceOfRain: Int? = null,
-    /** How many degrees above the measured temperature [temperature] is, because it feels like it. */
+    /** How many degrees warmer it feels than it is, whichever of the two [temperature] is. */
     val feltDifference: Double = 0.0,
+    /** In km/h. Null when it isn't known, as with [uvIndex]. */
+    val gusts: Double? = null,
+    val uvIndex: Double? = null,
+) {
+    /** Wet, and more likely than not. A chance that isn't known counts as one. */
+    val isLikelyWet: Boolean
+        get() = condition.isWet && (chanceOfRain ?: 100) >= 50
+}
+
+/** Hours in a row of likely rain, snow or storm. A dry one between them doesn't end it. */
+data class WetSpell(
+    val start: LocalDateTime,
+    /** The first dry hour. */
+    val end: LocalDateTime,
+    val condition: Condition,
 )
 
 /** An hour of another forecast, with what that knows of it. Its [temperature] is the measured one. */
@@ -59,6 +78,8 @@ data class Weather(
     val zone: ZoneId,
     private val forecast: List<Day>,
     private val hours: List<Hour>,
+    /** Whether its temperatures are what they feel like. */
+    val isFelt: Boolean = false,
 ) {
     /** With what a weather station sees now, when one does, in place of the model's estimate. */
     fun seenAs(observed: Condition?): Weather = if (observed == null) this else copy(condition = observed)
@@ -72,7 +93,7 @@ data class Weather(
                     val other = byTime[hour.time] ?: return@map hour
                     hour.copy(
                         condition = other.condition ?: hour.condition,
-                        temperature = other.temperature + hour.feltDifference,
+                        temperature = other.temperature + if (isFelt) hour.feltDifference else 0.0,
                         chanceOfRain = other.chanceOfRain ?: hour.chanceOfRain,
                     )
                 },
@@ -81,9 +102,39 @@ data class Weather(
 
     /** With what was forecast for the hour of [now], or unchanged when the forecast doesn't reach it. */
     fun forecastFor(now: Instant): Weather {
-        val current = now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
-        val hour = hours.find { it.time == current } ?: return this
+        val hour = hourAt(now) ?: return this
         return copy(temperature = hour.temperature, condition = hour.condition, isDay = hour.isDay)
+    }
+
+    /** The forecast for the hour of [now]. Null when it doesn't reach it. */
+    fun hourAt(now: Instant): Hour? {
+        val current = currentHour(now)
+        return hours.find { it.time == current }
+    }
+
+    private fun currentHour(now: Instant): LocalDateTime =
+        now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
+
+    /**
+     * The next rain, snow or storm that is likely and starts while the person is awake. Not one that has already started.
+     */
+    fun nextWetSpell(now: Instant): WetSpell? {
+        val current = currentHour(now)
+        val spells = mutableListOf<MutableList<Hour>>()
+        // From the hour before on, so that showers that pause now don't count as new.
+        for (hour in hours.filter { it.time >= current.minusHours(1) && it.isLikelyWet }) {
+            val last = spells.lastOrNull()
+            val goesOn = last != null && hour.time <= last.last().time.plusHours(2)
+            if (goesOn) last += hour else spells += mutableListOf(hour)
+        }
+        val next =
+            spells.find { it.first().time > current && it.first().time.hour in MORNING until BEDTIME } ?: return null
+        return WetSpell(
+            start = next.first().time,
+            end = next.last().time.plusHours(1),
+            condition =
+                Condition.THUNDERSTORM.takeIf { storm -> next.any { it.condition == storm } } ?: next.first().condition,
+        )
     }
 
     /**
@@ -94,7 +145,7 @@ data class Weather(
         now: Instant,
         count: Int,
     ): List<Day> {
-        val current = now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
+        val current = currentHour(now)
         val today = current.toLocalDate()
         if (current.hour in MORNING until BEDTIME) {
             return daytimesFrom(today, current).take(count)
@@ -102,7 +153,25 @@ data class Weather(
         val morning = (if (current.hour < MORNING) today else today.plusDays(1)).atTime(MORNING, 0)
         // An old forecast may lack the night's hours. Then today stays until midnight.
         val night = sumUp(current, morning) ?: return daytimesFrom(today, current).take(count)
-        return (listOf(night.copy(isNight = true)) + daytimesFrom(morning.toLocalDate(), morning)).take(count)
+        val sunrise = forecast.find { it.date == morning.toLocalDate() }?.sunrise
+        val days = daytimesFrom(morning.toLocalDate(), morning)
+        return (listOf(night.copy(isNight = true, sunrise = sunrise)) + days).take(count)
+    }
+
+    /** The hours of [day] still ahead at [now], this one included: of a day from [MORNING] to midnight. */
+    fun hoursOf(
+        day: Day,
+        now: Instant,
+    ): List<Hour> {
+        val current = currentHour(now)
+        val start = if (day.isNight) current else maxOf(current, day.date.atTime(MORNING, 0))
+        val end =
+            when {
+                !day.isNight -> day.date.plusDays(1).atStartOfDay()
+                current.hour < MORNING -> current.toLocalDate().atTime(MORNING, 0)
+                else -> current.toLocalDate().plusDays(1).atTime(MORNING, 0)
+            }
+        return hours.filter { it.time >= start && it.time < end }
     }
 
     private fun daytimesFrom(
@@ -111,7 +180,7 @@ data class Weather(
     ): List<Day> =
         forecast.filter { it.date >= first }.map { day ->
             val dayStart = maxOf(start, day.date.atTime(MORNING, 0))
-            sumUp(dayStart, day.date.atTime(BEDTIME, 0)) ?: day
+            sumUp(dayStart, day.date.atTime(BEDTIME, 0))?.copy(sunrise = day.sunrise, sunset = day.sunset) ?: day
         }
 
     /** What most of the hours from [start] until [end] are like, with their average chance of rain. Null when the forecast doesn't have them all. */
@@ -147,29 +216,35 @@ data class Weather(
         return hours.filter { it.time > current }.filterIndexed { index, _ -> (index + 1) % step == 0 }.take(count)
     }
 
-    private companion object {
+    companion object {
         /** Hours of the day that the person gets up and goes to bed. */
         const val MORNING = 7
-        const val BEDTIME = 21
+        private const val BEDTIME = 21
     }
 }
 
-enum class TemperatureUnit {
-    CELSIUS,
-    FAHRENHEIT,
+/** Speeds go with it: miles per hour with Fahrenheit. */
+enum class TemperatureUnit(
+    val speedLabel: Int,
+) {
+    CELSIUS(R.string.km_per_hour),
+    FAHRENHEIT(R.string.miles_per_hour),
     ;
 
     /** Whole degrees of this unit. */
     fun degrees(celsius: Double): Int = (if (this == CELSIUS) celsius else celsius * 9 / 5 + 32).roundToInt()
+
+    /** Whole [speedLabel]. */
+    fun speed(kmPerHour: Double): Int = (if (this == CELSIUS) kmPerHour else kmPerHour / 1.609344).roundToInt()
 }
 
 /** The icons for a light background are the same with darker clouds and a darker moon. */
 enum class Condition(
     val label: Int,
-    val dayIcon: Int,
-    val lightDayIcon: Int,
-    val nightIcon: Int = dayIcon,
-    val lightNightIcon: Int = lightDayIcon,
+    private val dayIcon: Int,
+    private val lightDayIcon: Int,
+    private val nightIcon: Int = dayIcon,
+    private val lightNightIcon: Int = lightDayIcon,
     val isWet: Boolean = false,
 ) {
     CLEAR(
@@ -203,6 +278,16 @@ enum class Condition(
         isWet = true,
     ),
     ;
+
+    fun icon(
+        isDay: Boolean,
+        isOnLight: Boolean,
+    ): Int =
+        if (isOnLight) {
+            if (isDay) lightDayIcon else lightNightIcon
+        } else {
+            if (isDay) dayIcon else nightIcon
+        }
 
     companion object {
         /** From a WMO weather code, as listed at https://open-meteo.com/en/docs. */
