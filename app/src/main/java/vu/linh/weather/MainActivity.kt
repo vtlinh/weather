@@ -353,6 +353,8 @@ class MainActivity : Activity() {
                 // Android no longer asks, so the button would do nothing.
                 val isRefusedForGood = !shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
                 if (!mayNotify() && isRefusedForGood) openNotificationSettings()
+                // Some rain may be due already.
+                WeatherWidget.redrawAll(this)
                 showWeather()
             }
         }

@@ -1,9 +1,12 @@
 package vu.linh.weather
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -16,6 +19,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -290,6 +294,41 @@ class WeatherWidgetTest {
         val opened = shadowOf(context).nextStartedActivity
         assertEquals(DayActivity::class.java.name, opened.component?.className)
         assertEquals("day:2026-12-24", opened.dataString)
+    }
+
+    @Test
+    fun `a tap in the middle of a day opens it beside the arrows, too`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.daysShown = 14
+        for ((width, perLine) in listOf(384 to 4, 384 to 5, 340 to 4, 384 to 3)) {
+            store.daysPerLine = perLine
+            val widget = draw(width.toFloat(), 118f, "widget-days-to-tap-$perLine-$width", start = Start(day = 3))
+            for (arrow in listOf(R.id.earlier_days, R.id.later_days)) {
+                widget.findViewById<View>(arrow).setOnClickListener {}
+            }
+            // Android delivers taps only in a window.
+            val size = FrameLayout.LayoutParams(widget.width, widget.height)
+            Robolectric
+                .buildActivity(Activity::class.java)
+                .setup()
+                .get()
+                .setContentView(widget.parent as View, size)
+            shadowOf(Looper.getMainLooper()).idle()
+            for ((index, column) in widget.findViewById<ViewGroup>(R.id.days).columns().withIndex()) {
+                widget.tapMiddleOf(column)
+                val opened = shadowOf(context).nextStartedActivity
+                assertEquals("day $index of $perLine at $width", "day:2026-12-${26 + index}", opened?.dataString)
+            }
+        }
+    }
+
+    private fun View.tapMiddleOf(view: View) {
+        val place = Rect(0, 0, view.width, view.height)
+        (this as ViewGroup).offsetDescendantRectToMyCoords(view, place)
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            dispatchTouchEvent(MotionEvent.obtain(0, 0, action, place.exactCenterX(), place.exactCenterY(), 0))
+        }
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     @Test

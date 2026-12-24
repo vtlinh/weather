@@ -45,9 +45,7 @@ class WeatherWidget : AppWidgetProvider() {
         manager: AppWidgetManager,
         ids: IntArray,
     ) {
-        redrawNextHour(context)
-        ids.forEach { redraw(context, manager, it) }
-        RainAlert.update(context)
+        showNews(context, manager, ids)
         RefreshJob.start(context)
     }
 
@@ -104,7 +102,14 @@ class WeatherWidget : AppWidgetProvider() {
         fun redrawAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
-            if (ids.isEmpty()) return
+            if (ids.isNotEmpty()) showNews(context, manager, ids)
+        }
+
+        private fun showNews(
+            context: Context,
+            manager: AppWidgetManager,
+            ids: IntArray,
+        ) {
             redrawNextHour(context)
             ids.forEach { redraw(context, manager, it) }
             RainAlert.update(context)

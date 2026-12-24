@@ -105,7 +105,8 @@
             android:visibility="gone" />
 
         <!-- The arrows lie over the days and hours beside them, and over the widget's side, to be easy to hit. The empty
-             "room" keeps the days and hours off their signs. -->
+             "room" keeps the days and hours off their signs. A tap on a day opens it, so the arrows of the days reach over
+             no more than 16dp of one, and the first over the current weather instead. -->
         <FrameLayout
             android:id="@+id/weather"
             android:layout_width="match_parent"
@@ -240,26 +241,48 @@
                                 android:visibility="gone" />
                         </LinearLayout>
                     </LinearLayout>
-
-                    <ImageView
-                        android:id="@+id/earlier_days"
-                        android:layout_width="48dp"
-                        android:layout_height="match_parent"
-                        android:contentDescription="@string/earlier_days"
-                        android:paddingEnd="40dp"
-                        android:scaleType="centerInside"
-                        android:src="@drawable/earlier"
-                        android:visibility="gone" />
                 </FrameLayout>
+            </LinearLayout>
+
+            <!-- Its margins keep the shares of the width as above, with the arrow over where the days begin. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="-28dp"
+                    android:layout_weight="42" />
+
+                <ImageView
+                    android:id="@+id/earlier_days"
+                    android:layout_width="48dp"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/earlier_days"
+                    android:paddingStart="28dp"
+                    android:paddingEnd="12dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/earlier"
+                    android:visibility="gone" />
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="-20dp"
+                    android:layout_weight="58" />
             </LinearLayout>
 
             <ImageView
                 android:id="@+id/later_days"
-                android:layout_width="66dp"
+                android:layout_width="48dp"
                 android:layout_height="match_parent"
                 android:layout_gravity="end"
                 android:contentDescription="@string/later_days"
-                android:paddingStart="40dp"
+                android:paddingStart="22dp"
                 android:paddingEnd="18dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/later"
