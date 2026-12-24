@@ -55,7 +55,7 @@ data class Hour(
         get() = condition.isWet && (chanceOfRain ?: 100) >= 50
 }
 
-/** Hours in a row of likely rain, snow or storm. A dry one between them doesn't end it. */
+/** Hours in a row of likely rain, snow or storm. A single dry one between them doesn't end it. */
 data class WetSpell(
     val start: LocalDateTime,
     /** The first dry hour. */
@@ -116,19 +116,24 @@ data class Weather(
         now.atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.HOURS)
 
     /**
-     * The next rain, snow or storm that is likely and starts while the person is awake. Not one that has already started.
+     * The next rain, snow or storm that is likely and starts while the person is awake. Of what starts in this hour, only
+     * that at [MORNING], when the person has just got up.
      */
     fun nextWetSpell(now: Instant): WetSpell? {
         val current = currentHour(now)
+        val wet = hours.filter(Hour::isLikelyWet)
         val spells = mutableListOf<MutableList<Hour>>()
-        // From the hour before on, so that showers that pause now don't count as new.
-        for (hour in hours.filter { it.time >= current.minusHours(1) && it.isLikelyWet }) {
+        for (hour in wet.filter { it.time >= current }) {
             val last = spells.lastOrNull()
             val goesOn = last != null && hour.time <= last.last().time.plusHours(2)
             if (goesOn) last += hour else spells += mutableListOf(hour)
         }
+        val hasBegun = current.hour != MORNING || wet.any { it.time == current.minusHours(1) }
         val next =
-            spells.find { it.first().time > current && it.first().time.hour in MORNING until BEDTIME } ?: return null
+            spells.find {
+                val start = it.first().time
+                start.hour in MORNING until BEDTIME && (start > current || !hasBegun)
+            } ?: return null
         return WetSpell(
             start = next.first().time,
             end = next.last().time.plusHours(1),

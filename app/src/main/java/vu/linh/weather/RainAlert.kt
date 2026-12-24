@@ -34,7 +34,7 @@ object RainAlert {
         val zone = forecast.weather.zone
         val due = maxOf(spell.start - LEAD, spell.start.toLocalDate().atTime(Weather.MORNING, 0)).at(zone)
         if (now < due) {
-            // Also on a sleeping phone, at most once for each rain: a heads-up is for one that is in a pocket.
+            // It wakes the phone, which is likely in a pocket. That is rare enough: once for each rain.
             context
                 .getSystemService(AlarmManager::class.java)
                 .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due.toEpochMilli(), alarm(context))
@@ -43,19 +43,16 @@ object RainAlert {
         // Rain that the forecast moved a little is still the one the person knows of.
         if (spell.start.at(zone) < store.toldOfRainUntil) return
         val end = spell.end.at(zone)
+        val condition = context.getString(spell.condition.label)
         Notice.RAIN.cancel(context)
-        Notice.RAIN.show(
-            context,
-            title =
-                context.getString(
-                    R.string.rain_around,
-                    context.getString(spell.condition.label),
-                    spell.start.hourText(context),
-                ),
-            text = context.getString(R.string.rain_until, endText(context, spell)),
-            lasts = Duration.between(now, end),
-        )
-        store.toldOfRainUntil = end
+        val isShown =
+            Notice.RAIN.show(
+                context,
+                title = context.getString(R.string.rain_around, condition, spell.start.hourText(context)),
+                text = context.getString(R.string.rain_until, endText(context, spell)),
+                lasts = Duration.between(now, end),
+            )
+        if (isShown) store.toldOfRainUntil = end
     }
 
     fun stop(context: Context) = context.getSystemService(AlarmManager::class.java).cancel(alarm(context))

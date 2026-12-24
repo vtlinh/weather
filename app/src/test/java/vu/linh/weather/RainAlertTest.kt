@@ -122,12 +122,34 @@ class RainAlertTest {
         RainAlert.update(context, at(11))
         forecast(11 to 63, 12 to 63)
         RainAlert.update(context, at(11, 5))
-        forecast(10 to 63, 12 to 63)
-        RainAlert.update(context, at(11, 5))
         forecast(36 to 63)
         RainAlert.update(context, at(36).minusSeconds(60))
         assertEquals(emptyList<String>(), shown())
         assertNull(alarmAt())
+    }
+
+    @Test
+    fun `tells of rain that starts as the person gets up, also after some in the night`() {
+        forecast(31 to 63)
+        RainAlert.update(context, at(31, 2))
+        assertEquals(listOf("Rain around 7 AM, Until about 8 AM"), shown())
+
+        notifications.cancelAll()
+        store.toldOfRainUntil = Instant.EPOCH
+        forecast(30 to 63, 32 to 63)
+        RainAlert.update(context, at(31, 2))
+        assertEquals(listOf("Rain around 8 AM, Until about 9 AM"), shown())
+    }
+
+    @Test
+    fun `tells of the rain after all once notifications are allowed`() {
+        forecast(12 to 63)
+        shadowOf(notifications).setNotificationsEnabled(false)
+        RainAlert.update(context, at(11))
+        notifications.cancelAll()
+        shadowOf(notifications).setNotificationsEnabled(true)
+        RainAlert.update(context, at(11, 10))
+        assertEquals(listOf("Rain around 12 PM, Until about 1 PM"), shown())
     }
 
     @Test

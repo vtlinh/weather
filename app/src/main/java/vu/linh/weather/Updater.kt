@@ -118,12 +118,13 @@ class Updater(
         Notice.UPDATES.cancel(context)
     }
 
-    private fun notifyReady(version: String) =
+    private fun notifyReady(version: String) {
         Notice.UPDATES.show(
             context,
             title = context.getString(R.string.update_ready, version),
             text = context.getString(R.string.tap_to_install),
         )
+    }
 
     private companion object {
         /** CI replaces both files with every build of main. */

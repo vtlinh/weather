@@ -25,13 +25,13 @@ enum class Notice(
     private val id = ordinal + 1
     private val channel = name.lowercase()
 
-    /** Shows nothing when the person doesn't allow notifications. It goes away by itself after [lasts]. */
+    /** False, and shows nothing, when the person doesn't allow notifications. It goes away by itself after [lasts]. */
     fun show(
         context: Context,
         title: String,
         text: String,
         lasts: Duration? = null,
-    ) {
+    ): Boolean {
         val importance = if (isUrgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
         val notifications = context.getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(NotificationChannel(channel, context.getString(label), importance))
@@ -47,6 +47,7 @@ enum class Notice(
                 .setAutoCancel(true)
         if (lasts != null) builder.setTimeoutAfter(lasts.toMillis())
         notifications.notify(id, builder.build())
+        return notifications.areNotificationsEnabled()
     }
 
     fun cancel(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(id)

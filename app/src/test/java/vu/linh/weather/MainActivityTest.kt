@@ -92,6 +92,7 @@ class MainActivityTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun `asks for notifications until they are allowed`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val group = activity.findViewById<View>(R.id.allow_notifications_group)
@@ -102,6 +103,8 @@ class MainActivityTest {
         assertEquals(listOf(POST_NOTIFICATIONS), request.requestedPermissions.toList())
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1))
         assertEquals(View.VISIBLE, group.visibility)
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("app-allow-notifications")
         val opened = shadowOf(activity).nextStartedActivity
         assertEquals("refused for good", Settings.ACTION_APP_NOTIFICATION_SETTINGS, opened.action)
         shadowOf(activity).clearNextStartedActivities()
