@@ -18,7 +18,7 @@ class CapFeeds(
 ) {
     /**
      * The warnings at [place] that aren't over, in [language] where there is a choice. Blocking. Empty when its
-     * [country], a code of two letters, has no feed. Throws [IOException] when it has, but none can be fetched.
+     * [country], a code of two letters, has no feed. Throws [IOException] when it has but none can be fetched, or when that can't be found out.
      */
     fun warningsAt(
         place: Place,

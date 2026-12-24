@@ -19,18 +19,21 @@ object WarningAlert {
         val warnings = store.warningsFrom(now)
         if (zone == null || warnings.isEmpty()) return Notice.WARNINGS.cancel(context)
         val told = store.toldOfWarnings
-        val (known, others) = warnings.partition { warning -> told[warning.key]?.let { warning.start < it } ?: false }
+        val area = store.place?.area
+
+        // Services send the same warning again whenever they reword or extend it, so this is all that tells it apart.
+        fun keyOf(warning: Warning) = "$area ${warning.severity} ${warning.event}"
+        val (known, others) =
+            warnings.partition { warning ->
+                told[keyOf(warning)]?.let { warning.start < it } ?: false
+            }
         val isAwake = Weather.isAwakeAt(LocalDateTime.ofInstant(now, zone))
         val news = others.filter { isAwake || it.severity == Severity.EXTREME }
         val isShown = news.isNotEmpty() && tell(context, news, now, zone)
-        val toldNow = (if (isShown) known + news else known).groupBy { it.key }
+        val toldNow = (if (isShown) known + news else known).groupBy(::keyOf)
         store.toldOfWarnings =
             told.filterValues { it > now } + toldNow.mapValues { (_, same) -> same.maxOf(Warning::end) }
     }
-
-    /** Services send the same warning again whenever they reword or extend it, so this is all that tells it apart. */
-    private val Warning.key: String
-        get() = "$severity $event"
 
     private fun tell(
         context: Context,

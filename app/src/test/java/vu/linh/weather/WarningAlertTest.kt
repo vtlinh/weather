@@ -188,4 +188,21 @@ class WarningAlertTest {
         store.savePhonePlace(Place("Yonkers, NY", 40.93, -73.9))
         assertEquals(emptyList<Warning>(), store.warnings)
     }
+
+    @Test
+    fun `tells of the same kind of warning again only in another state or country`() {
+        store.savePhonePlace(NEW_YORK)
+        store.followPhone()
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val places = listOf(NEW_YORK, Place("Yonkers, NY", 40.93, -73.9), Place("Newark, NJ", 40.74, -74.17))
+        val counts =
+            places.map { place ->
+                notifications.cancelAll()
+                store.savePhonePlace(place)
+                store.saveWarnings(place, listOf(warning("Flood Watch", from = 9, until = 15)))
+                WarningAlert.update(context, at(10))
+                shown().size
+            }
+        assertEquals(listOf(1, 0, 1), counts)
+    }
 }
