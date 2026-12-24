@@ -98,13 +98,13 @@ class WeatherWidget : AppWidgetProvider() {
         /** How late a refresh can be before the widget says when the weather is from. */
         private val REFRESH_MARGIN = Duration.ofHours(2)
 
-        /** Shows the hour or the forecast that is new, which can also make it time to tell of rain. */
         fun redrawAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
             if (ids.isNotEmpty()) showNews(context, manager, ids)
         }
 
+        /** Shows the hour or the forecast that is new, and tells of the rain that is due with it. */
         private fun showNews(
             context: Context,
             manager: AppWidgetManager,

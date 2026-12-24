@@ -21,25 +21,41 @@ object RainAlert {
     private val FORECAST_LASTS = Duration.ofHours(26)
 
     /**
-     * Tells of the next rain in the saved forecast if it is due, and sets the alarm for it if it isn't. Every new
-     * forecast needs it again, because the rain can have moved.
+     * Tells of the rain in the saved forecast that is due, and sets the alarm for the next one. Every new forecast needs
+     * it again, because the rain can have moved.
      */
     fun update(
         context: Context,
         now: Instant = Instant.now(),
     ) {
         val store = WeatherStore(context)
-        val forecast = store.forecast?.takeIf { Duration.between(it.fetchedAt, now) < FORECAST_LASTS }
-        val spell = forecast?.weather?.nextWetSpell(now) ?: return stop(context)
+        val forecast = store.forecast
+        // Of another place.
+        if (forecast == null) Notice.RAIN.cancel(context)
+        val isTooOld = forecast == null || Duration.between(forecast.fetchedAt, now) >= FORECAST_LASTS
+        if (isTooOld) return stop(context)
         val zone = forecast.weather.zone
-        val due = maxOf(spell.start - LEAD, spell.start.toLocalDate().atTime(Weather.MORNING, 0)).at(zone)
-        if (now < due) {
-            // It wakes the phone, which is likely in a pocket. That is rare enough: once for each rain.
-            context
-                .getSystemService(AlarmManager::class.java)
-                .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due.toEpochMilli(), alarm(context))
-            return
-        }
+        val (due, later) = forecast.weather.wetSpellsAfter(now).partition { dueTime(it, zone) <= now }
+        due.firstOrNull()?.let { tell(context, store, it, zone, now) }
+        val next = later.firstOrNull() ?: return stop(context)
+        // It wakes the phone, which is likely in a pocket. That is rare enough: once for each rain.
+        context
+            .getSystemService(AlarmManager::class.java)
+            .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, dueTime(next, zone).toEpochMilli(), alarm(context))
+    }
+
+    private fun dueTime(
+        spell: WetSpell,
+        zone: ZoneId,
+    ): Instant = maxOf(spell.start - LEAD, spell.start.toLocalDate().atTime(Weather.MORNING, 0)).at(zone)
+
+    private fun tell(
+        context: Context,
+        store: WeatherStore,
+        spell: WetSpell,
+        zone: ZoneId,
+        now: Instant,
+    ) {
         // Rain that the forecast moved a little is still the one the person knows of.
         if (spell.start.at(zone) < store.toldOfRainUntil) return
         val end = spell.end.at(zone)

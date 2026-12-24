@@ -90,6 +90,7 @@ class RainAlertTest {
     fun `tells of the next rain of the same day, too`() {
         forecast(11 to 61, 17 to 95)
         RainAlert.update(context, at(10))
+        assertEquals("its alarm is set already", at(15, 30), alarmAt())
         RainAlert.update(context, at(16))
         assertEquals(listOf("Thunderstorm around 5 PM, Until about 6 PM"), shown())
     }
@@ -166,7 +167,8 @@ class RainAlertTest {
         forecast(12 to 63, 13 to 63, 14 to 63)
         RainAlert.update(context, at(11))
         store.pickCity(Place("Boston, MA", 42.36, -71.06))
-        notifications.cancelAll()
+        RainAlert.update(context, at(11, 1))
+        assertEquals(emptyList<String>(), shown())
         forecast(13 to 63)
         RainAlert.update(context, at(12))
         assertTrue(shown().toString(), shown().single().startsWith("Rain around 1 PM"))

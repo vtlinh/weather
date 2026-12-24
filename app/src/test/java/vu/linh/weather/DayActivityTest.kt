@@ -56,6 +56,7 @@ class DayActivityTest {
                         0
                 },
             )
+            if (text.maxLines == 1) assertEquals("$name: ${text.text} breaks", 1, text.layout.lineCount)
             assertTrue("$name: ${text.text} is wider than its place", text.layout.getLineWidth(0) <= text.width)
         }
         window.saveScreenshot(name)
@@ -85,6 +86,13 @@ class DayActivityTest {
         assertEquals("Thursday, December 24", tomorrow.text(R.id.title))
         assertEquals(listOf("7 AM", "11 PM"), listOf(tomorrow.rows()[1], tomorrow.rows().last()).map { it.first() })
         tomorrow.checkAndSave("day-light")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi", fontScale = 1.5f)
+    fun `fits with large texts`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        open(1).checkAndSave("day-large")
     }
 
     @Test
