@@ -143,7 +143,6 @@ class WeatherStore(
             WidgetLook(
                 theme = WidgetTheme.valueOf(preferences.getString("widget_theme", null) ?: "DARK"),
                 background = BackgroundColor.valueOf(preferences.getString("background_color", null) ?: "PLAIN"),
-                opacity = preferences.getInt("background_opacity", 100),
                 isFrosted = preferences.getBoolean("is_frosted", false),
             )
         set(value) =
@@ -151,7 +150,6 @@ class WeatherStore(
                 .edit()
                 .putString("widget_theme", value.theme.name)
                 .putString("background_color", value.background.name)
-                .putInt("background_opacity", value.opacity)
                 .putBoolean("is_frosted", value.isFrosted)
                 .apply()
 

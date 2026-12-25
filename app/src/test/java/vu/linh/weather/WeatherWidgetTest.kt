@@ -486,32 +486,27 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `follows the chosen theme, color and transparency`() {
+    fun `follows the chosen theme, color and frosting`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.hoursShown = 12
         store.daysShown = 7
         store.showsChanceOfRain = true
 
-        fun View.background() = findViewById<ImageView>(R.id.background_color)
-
         fun View.textColor() = findViewById<TextView>(R.id.temperature).currentTextColor
         val dark = drawLook("widget-dark", WidgetLook())
         assertEquals(Color.WHITE, dark.textColor())
-        assertEquals(255, dark.background().imageAlpha)
         assertFalse(dark.findViewById<View>(R.id.frosting).isShownIn(dark))
 
         val light = drawLook("widget-light", WidgetLook(WidgetTheme.LIGHT))
         assertEquals(context.getColor(R.color.widget_text_light), light.textColor())
         light.assertNothingClipped("light")
         for (color in BackgroundColor.entries) {
-            drawLook("widget-dark-${color.name.lowercase()}", WidgetLook(background = color, opacity = 50))
+            drawLook("widget-dark-${color.name.lowercase()}", WidgetLook(background = color))
             drawLook("widget-light-${color.name.lowercase()}", WidgetLook(WidgetTheme.LIGHT, color))
         }
-        val glass =
-            drawLook("widget-glass", WidgetLook(background = BackgroundColor.BLUE, opacity = 60, isFrosted = true))
-        assertEquals(153, glass.background().imageAlpha)
+        val glass = drawLook("widget-glass", WidgetLook(background = BackgroundColor.BLUE, isFrosted = true))
         assertTrue(glass.findViewById<View>(R.id.frosting).isShownIn(glass))
-        drawLook("widget-glass-light", WidgetLook(WidgetTheme.LIGHT, opacity = 60, isFrosted = true))
+        drawLook("widget-glass-light", WidgetLook(WidgetTheme.LIGHT, isFrosted = true))
     }
 
     @Test

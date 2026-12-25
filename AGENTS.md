@@ -48,7 +48,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   One that names its regions only by code, as much of Europe does, is left out, because the app doesn't know where those are.
 - A warning is announced once (`WarningAlert.kt`), told apart by its name, severity and state or country, because services
   send it again whenever they reword it. At night only an extreme one is, the others in the morning. Minor ones are never shown.
-- The widget's theme, color and transparency are set in code (`WidgetLook.kt`), each with a dark and a light value, so that
+- The widget's theme and color are set in code (`WidgetLook.kt`), each with a dark and a light value, so that
   the launcher switches by itself when the widget follows the phone's theme. Android can't blur the wallpaper behind a
   widget and doesn't let an app read it, so frosted glass is only a sheen, grain and an edge (`widget_frosting.xml`).
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
