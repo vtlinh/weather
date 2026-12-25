@@ -73,16 +73,18 @@ object BigDataCloud {
             "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, latitude, longitude) +
             "&localityLanguage=$language"
 
-    fun parsePlaceName(json: String): PlaceName? {
+    /** Without a city, as off a coast, the name of the region or the country. Outside of any country [atSea], unless the sea has a name. */
+    fun parsePlaceName(
+        json: String,
+        atSea: String,
+    ): PlaceName? {
         val answer = JSONObject(json)
+        val city = answer.text("city") ?: answer.text("locality")
+        val region = answer.text("principalSubdivision")
+        val country = answer.text("countryName")
         val countryCode = answer.text("countryCode")
-        val name =
-            placeName(
-                answer.text("city") ?: answer.text("locality"),
-                answer.text("principalSubdivision"),
-                answer.text("countryName"),
-                countryCode,
-            )
+        if (country == null && countryCode == null) return PlaceName(city ?: atSea, null)
+        val name = placeName(city ?: region, region, country, countryCode) ?: country
         return name?.let { PlaceName(it, countryCode) }
     }
 }

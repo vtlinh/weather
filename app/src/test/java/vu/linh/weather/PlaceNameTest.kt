@@ -65,7 +65,7 @@ class PlaceNameTest {
         phoneIsInNewYork()
         assertFalse(WeatherUpdater.refresh(context, ::forecastOnly))
         assertNull(store.place)
-        assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}"""))
+        assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}""", atSea = "At sea"))
     }
 
     private fun forecastOnly(url: String): String =
@@ -75,6 +75,7 @@ class PlaceNameTest {
         shadowOf(context).grantPermissions(ACCESS_COARSE_LOCATION)
         val manager = shadowOf(context.getSystemService(LocationManager::class.java))
         manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
         manager.simulateLocation(
             Location(LocationManager.NETWORK_PROVIDER).apply {
                 latitude = NEW_YORK.latitude
