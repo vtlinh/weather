@@ -34,13 +34,10 @@ enum class BackgroundColor(
 data class WidgetLook(
     val theme: WidgetTheme = WidgetTheme.DARK,
     val background: BackgroundColor = BackgroundColor.PLAIN,
-    /** In percent. The less, the more of the wallpaper comes through. */
-    val opacity: Int = 100,
     val isFrosted: Boolean = false,
 ) {
     fun paintBackground(views: RemoteViews) {
         views.setThemedColor(R.id.background_color, "setColorFilter", background.dark, background.light)
-        views.setInt(R.id.background_color, "setImageAlpha", opacity * 255 / 100)
         views.setViewVisibility(R.id.frosting, if (isFrosted) View.VISIBLE else View.GONE)
     }
 

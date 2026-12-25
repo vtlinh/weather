@@ -38,9 +38,12 @@ class DayActivity : Activity() {
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setText(R.id.place, forecast.placeName)
         showDay(day, store.temperatureUnit)
-        val zone = forecast.weather.zone
+        val weather = forecast.weather
+        val zone = weather.zone
+        // Today, or the night when that comes first.
+        val isNow = day == days.first()
         val start =
-            if (day == days.first()) {
+            if (isNow) {
                 now
             } else {
                 day.date
@@ -49,7 +52,13 @@ class DayActivity : Activity() {
                     .toInstant()
             }
         for (warning in store.warningsFrom(start)) addWarning(warning, warning.timeText(this, now, zone))
-        showHours(forecast.weather.hoursOf(day, now), store.temperatureUnit)
+        val hours =
+            if (isNow) {
+                listOfNotNull(weather.hourAt(now)) + weather.hoursFrom(now, NEXT_HOURS)
+            } else {
+                weather.wakingHoursOf(day.date)
+            }
+        showHours(hours, store.temperatureUnit)
     }
 
     private fun showDay(
@@ -156,6 +165,9 @@ class DayActivity : Activity() {
 
     companion object {
         private const val NO_BREAK_SPACE = '\u00A0'
+
+        /** That today shows after the current one, also past midnight. */
+        private const val NEXT_HOURS = 10
 
         /** Of a warning's text, until a tap opens it. */
         private const val FEW_LINES = 3

@@ -102,7 +102,6 @@
     <string name="color_purple">Purple</string>
     <string name="color_red">Red</string>
     <string name="color_orange">Orange</string>
-    <string name="background_opacity">Background opacity: %1$d%%</string>
     <string name="frosted_glass">Frosted glass</string>
     <string name="percent">%1$d%%</string>
     <string name="shows_home">Also show home when I\'m in another state or country</string>

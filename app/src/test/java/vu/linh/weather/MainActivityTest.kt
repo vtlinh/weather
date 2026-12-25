@@ -19,7 +19,6 @@ import android.widget.AutoCompleteTextView
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
-import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -84,16 +83,8 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         activity.findViewById<ViewGroup>(R.id.background_colors).getChildAt(BackgroundColor.BLUE.ordinal).performClick()
         assertEquals(WidgetLook(WidgetTheme.LIGHT, BackgroundColor.BLUE), store.look)
-        val opacity = activity.findViewById<SeekBar>(R.id.background_opacity)
-        val frosted = activity.findViewById<View>(R.id.is_frosted)
-        frosted.performClick()
-        assertEquals(WidgetLook(WidgetTheme.LIGHT, BackgroundColor.BLUE, 60, isFrosted = true), store.look)
-        frosted.performClick()
-        assertEquals("only tried it", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.BLUE), store.look)
-        frosted.performClick()
-        opacity.progress = 6
-        assertEquals(30, store.look.opacity)
-        assertEquals("Background opacity: 30%", activity.findViewById<TextView>(R.id.background_opacity_label).text)
+        activity.findViewById<View>(R.id.is_frosted).performClick()
+        assertEquals(WidgetLook(WidgetTheme.LIGHT, BackgroundColor.BLUE, isFrosted = true), store.look)
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-look")
         assertEquals(WidgetTheme.entries.size, activity.resources.getStringArray(R.array.theme_choices).size)
