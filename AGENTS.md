@@ -26,7 +26,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   fills in what it lacks: the days after a week, and how much warmer or colder it feels.
 - A day's column shows the most common weather of its waking hours (`Weather.daysFrom`), so that rain at 1 AM never
   makes an afternoon look rainy.
-- The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. When the
+- The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. Only where
+  there is no city, as at sea, is it named by the region, country or sea (`BigDataCloud.parsePlaceName`). When the
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The phone guesses its location from the Wi-Fi networks around it, which on a ship or a train were recorded somewhere else.
