@@ -86,22 +86,17 @@ class PhoneLocationTest {
     }
 
     @Test
-    fun `names what has no city`() {
-        fun nameOf(answer: String) = BigDataCloud.parsePlaceName(answer, atSea = "At sea")?.text
-        assertEquals("At sea", nameOf("""{"city":"","locality":"","countryName":"","countryCode":""}"""))
-        val ocean = """{"city":"","locality":"Atlantic Ocean","countryName":"","countryCode":""}"""
-        assertEquals("Atlantic Ocean", nameOf(ocean))
-        val coast =
-            """{"city":"","locality":"","principalSubdivision":"Cornwall","countryName":"United Kingdom",
-            "countryCode":"GB"}"""
-        assertEquals("Cornwall, United Kingdom", nameOf(coast))
-        assertEquals("United Kingdom", nameOf(coast.replace("Cornwall", "")))
+    fun `believes in a flight to where it was wrong before, once it was right in between`() {
+        find(guess = newYork, gps = newYork)
+        assertEquals(newYork, find(guess = london, gps = null))
+        assertEquals(newYork, find(guess = newYork, gps = null))
+        assertEquals(london, find(guess = london, gps = null, after = Duration.ofHours(8)))
     }
 
     @Test
-    fun `shows the weather out at sea`() {
+    fun `finds a place out at sea, without any networks`() {
         val gps = locationAt(openSea, LocationManager.GPS_PROVIDER)
-        manager.simulateLocation(locationAt(london, LocationManager.NETWORK_PROVIDER))
+        manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
         val get = { _: String -> """{"city":"","locality":"","countryName":"","countryCode":""}""" }
         val place = PhoneLocation(context, get, { now }, { gps }).find()
         assertEquals(Place("At sea", openSea.first, openSea.second), place)
@@ -113,7 +108,9 @@ class PhoneLocationTest {
         manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
         val satellites =
             thread {
-                while (manager.getLocationRequests(LocationManager.GPS_PROVIDER).isEmpty()) Thread.sleep(10)
+                val giveUpAt = System.nanoTime() + Duration.ofSeconds(20).toNanos()
+                val isAsked = { manager.getLocationRequests(LocationManager.GPS_PROVIDER).isNotEmpty() }
+                while (!isAsked() && System.nanoTime() < giveUpAt) Thread.sleep(10)
                 manager.simulateLocation(locationAt(newYork, LocationManager.GPS_PROVIDER))
             }
         val place = PhoneLocation(context, { """{"city":"New York"}""" }).find()

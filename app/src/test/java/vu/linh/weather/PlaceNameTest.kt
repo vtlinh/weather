@@ -68,6 +68,19 @@ class PlaceNameTest {
         assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}""", atSea = "At sea"))
     }
 
+    @Test
+    fun `names what has no city`() {
+        fun nameOf(answer: String) = BigDataCloud.parsePlaceName(answer, atSea = "At sea")?.text
+        assertEquals("At sea", nameOf("""{"city":"","locality":"","countryName":"","countryCode":""}"""))
+        val ocean = """{"city":"","locality":"Atlantic Ocean","countryName":"","countryCode":""}"""
+        assertEquals("Atlantic Ocean", nameOf(ocean))
+        val coast =
+            """{"city":"","locality":"","principalSubdivision":"Cornwall","countryName":"United Kingdom",
+            "countryCode":"GB"}"""
+        assertEquals("Cornwall, United Kingdom", nameOf(coast))
+        assertEquals("United Kingdom", nameOf(coast.replace("Cornwall", "")))
+    }
+
     private fun forecastOnly(url: String): String =
         if ("api.open-meteo" in url) sample("forecast.json") else throw IOException("offline")
 

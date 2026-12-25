@@ -43,6 +43,7 @@ class PhoneLocation(
 
     /** Where the phone is now, or null when that or its name can't be found. Blocking. */
     fun find(): Place? {
+        if (!isAllowed) return null
         val spot = currentSpot() ?: return null
         val name = nameOf(spot) ?: return null
         return name.at(spot.latitude, spot.longitude)
@@ -51,19 +52,20 @@ class PhoneLocation(
     /**
      * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
      * or a bus, that can be another country. So GPS has to confirm it, until it has done so near there. GPS often sees
-     * nothing indoors: then the guess counts, unless the phone can't have got there from where it surely was.
+     * nothing indoors: then the guess counts, unless the phone can't have got there from where it surely was. Far from
+     * any known network, as at sea, there is only GPS.
      */
     private fun currentSpot(): Spot? {
-        val guess = guess()?.toSpot() ?: return null
+        val guess = guess()?.toSpot()
         val lastSure = store.sureSpot
-        if (lastSure != null && lastSure.metersTo(guess) < NEAR) return guess.also { store.sureSpot = it }
-        val sure = askGps(this)?.toSpot()
+        val isNearLastSure = guess != null && lastSure != null && lastSure.metersTo(guess) < NEAR
+        val sure = if (isNearLastSure) guess else askGps(this)?.toSpot()
         if (sure != null) {
             store.sureSpot = sure
             store.wrongSpot = null
             return sure
         }
-        if (lastSure == null) return guess
+        if (guess == null || lastSure == null) return guess
         val isStillWrong = store.wrongSpot?.let { it.metersTo(guess) < NEAR } ?: false
         if (!isStillWrong && lastSure.canReach(guess)) return guess
         // The same networks will go on saying so, also once there was time enough to get there.

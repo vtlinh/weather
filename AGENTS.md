@@ -31,7 +31,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The phone guesses its location from the Wi-Fi networks around it, which on a ship or a train were recorded somewhere else.
   So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the guess
-  counts, unless no plane is that fast.
+  counts, unless no plane is that fast. Such a guess is left out until a place is confirmed again, because the same
+  networks go on saying it.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.

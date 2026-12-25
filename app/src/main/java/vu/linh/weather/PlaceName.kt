@@ -73,7 +73,10 @@ object BigDataCloud {
             "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, latitude, longitude) +
             "&localityLanguage=$language"
 
-    /** Without a city, as off a coast, the name of the region or the country. Outside of any country [atSea], unless the sea has a name. */
+    /**
+     * Without a city, as off a coast, the name of the region or the country. Outside of any country [atSea], unless the
+     * sea has a name.
+     */
     fun parsePlaceName(
         json: String,
         atSea: String,
