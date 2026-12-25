@@ -162,21 +162,9 @@ data class Weather(
         return (listOf(night.copy(isNight = true, sunrise = sunrise)) + days).take(count)
     }
 
-    /** The hours of [day] still ahead at [now], this one included: of a day from [MORNING] to midnight. */
-    fun hoursOf(
-        day: Day,
-        now: Instant,
-    ): List<Hour> {
-        val current = currentHour(now)
-        val start = if (day.isNight) current else maxOf(current, day.date.atTime(MORNING, 0))
-        val end =
-            when {
-                !day.isNight -> day.date.plusDays(1).atStartOfDay()
-                current.hour < MORNING -> current.toLocalDate().atTime(MORNING, 0)
-                else -> current.toLocalDate().plusDays(1).atTime(MORNING, 0)
-            }
-        return hours.filter { it.time >= start && it.time < end }
-    }
+    /** The hours of [date] from [MORNING] to [BEDTIME], the one that begins then included. */
+    fun wakingHoursOf(date: LocalDate): List<Hour> =
+        hours.filter { it.time.toLocalDate() == date && it.time.hour in MORNING..BEDTIME }
 
     private fun daytimesFrom(
         first: LocalDate,

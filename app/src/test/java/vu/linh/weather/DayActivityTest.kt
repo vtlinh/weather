@@ -45,6 +45,8 @@ class DayActivityTest {
         }
     }
 
+    private fun DayActivity.firstAndLastHour() = listOf(rows()[1], rows().last()).map { it.first() }
+
     private fun DayActivity.checkAndSave(name: String) {
         val window = window.decorView
         assertTrue("${window.width}", window.width > 0)
@@ -67,7 +69,7 @@ class DayActivityTest {
 
     @Test
     @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
-    fun `shows the hours of today that are left, and the sun`() {
+    fun `shows the current hour of today and the next 10, and the sun`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val today = open(0)
         assertEquals("Wednesday, December 23", today.text(R.id.title))
@@ -76,18 +78,19 @@ class DayActivityTest {
         val rows = today.rows()
         assertEquals(listOf("", "", "Rain", "Gusts", "UV"), rows.first())
         assertEquals(listOf("9 AM", "25°", "15%", "18 km/h", "4"), rows[1])
-        assertEquals("11 PM", rows.last().first())
+        assertEquals("7 PM", rows.last().first())
+        assertEquals(1 + 11, rows.size)
         today.checkAndSave("day-dark")
     }
 
     @Test
     @Config(qualifiers = "w320dp-h780dp-notnight-xhdpi")
-    fun `shows another day from 7 AM on`() {
+    fun `shows another day from 7 AM to 9 PM`() {
         store.temperatureUnit = TemperatureUnit.FAHRENHEIT
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val tomorrow = open(1)
         assertEquals("Thursday, December 24", tomorrow.text(R.id.title))
-        assertEquals(listOf("7 AM", "11 PM"), listOf(tomorrow.rows()[1], tomorrow.rows().last()).map { it.first() })
+        assertEquals(listOf("7 AM", "9 PM"), tomorrow.firstAndLastHour())
         tomorrow.checkAndSave("day-light")
     }
 
@@ -99,13 +102,17 @@ class DayActivityTest {
     }
 
     @Test
-    fun `shows the night until the morning, with its sunrise`() {
+    fun `goes on past midnight, and shows the night with its sunrise`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        for ((hoursLater, first) in listOf(13L to "10 PM", 17L to "2 AM")) {
-            val night = open(0, SAMPLE_TIME.plus(Duration.ofHours(hoursLater)))
+        val evening = open(0, SAMPLE_TIME.plus(Duration.ofHours(11)))
+        assertEquals(listOf("8 PM", "6 AM"), evening.firstAndLastHour())
+        for ((hoursLater, hours) in listOf(13L to listOf("10 PM", "8 AM"), 17L to listOf("2 AM", "12 PM"))) {
+            val now = SAMPLE_TIME.plus(Duration.ofHours(hoursLater))
+            val night = open(0, now)
             assertEquals("Tonight", night.text(R.id.title))
             assertEquals("Sunrise 7:17 AM", night.text(R.id.sun))
-            assertEquals(listOf(first, "6 AM"), listOf(night.rows()[1], night.rows().last()).map { it.first() })
+            assertEquals(hours, night.firstAndLastHour())
+            assertEquals("the day after it", listOf("7 AM", "9 PM"), open(1, now).firstAndLastHour())
         }
     }
 
