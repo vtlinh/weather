@@ -12,6 +12,8 @@
     <string name="using_my_location">✓ Using my location</string>
     <string name="location_denied">To use your location, allow it for Weather in the phone\'s settings, or search for a city.</string>
     <string name="location_not_found">Could not find where the phone is. Turn on its location, or search for a city.</string>
+    <!-- In place of a city's name. -->
+    <string name="at_sea">At sea</string>
     <string name="allow_always">Keep up when I travel</string>
     <string name="allow_always_help">The widget only notices a move when you open the app. To change that, choose “Allow all the time”.</string>
     <string name="search_city">Search for a city</string>

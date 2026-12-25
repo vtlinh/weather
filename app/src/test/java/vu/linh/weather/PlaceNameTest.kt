@@ -65,7 +65,20 @@ class PlaceNameTest {
         phoneIsInNewYork()
         assertFalse(WeatherUpdater.refresh(context, ::forecastOnly))
         assertNull(store.place)
-        assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}"""))
+        assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}""", atSea = "At sea"))
+    }
+
+    @Test
+    fun `names what has no city`() {
+        fun nameOf(answer: String) = BigDataCloud.parsePlaceName(answer, atSea = "At sea")?.text
+        assertEquals("At sea", nameOf("""{"city":"","locality":"","countryName":"","countryCode":""}"""))
+        val ocean = """{"city":"","locality":"Atlantic Ocean","countryName":"","countryCode":""}"""
+        assertEquals("Atlantic Ocean", nameOf(ocean))
+        val coast =
+            """{"city":"","locality":"","principalSubdivision":"Cornwall","countryName":"United Kingdom",
+            "countryCode":"GB"}"""
+        assertEquals("Cornwall, United Kingdom", nameOf(coast))
+        assertEquals("United Kingdom", nameOf(coast.replace("Cornwall", "")))
     }
 
     private fun forecastOnly(url: String): String =
@@ -75,6 +88,7 @@ class PlaceNameTest {
         shadowOf(context).grantPermissions(ACCESS_COARSE_LOCATION)
         val manager = shadowOf(context.getSystemService(LocationManager::class.java))
         manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
         manager.simulateLocation(
             Location(LocationManager.NETWORK_PROVIDER).apply {
                 latitude = NEW_YORK.latitude
