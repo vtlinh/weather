@@ -109,6 +109,28 @@ class WeatherWidgetTest {
         }
     }
 
+    @Test
+    fun `shows the current temperature right beside its icon, however wide the widget`() {
+        val json = JSONObject(sample("forecast.json"))
+        for (temperature in listOf(-12, 5, 25, 104)) {
+            json.getJSONObject("current").put("temperature_2m", temperature)
+            store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+            for ((width, height) in listOf(250 to 100, 384 to 118, 600 to 118, 840 to 100, 400 to 200)) {
+                val name = "widget-beside-$temperature-${width}x$height"
+                val widget = draw(width.toFloat(), height.toFloat(), name)
+                val dp = widget.resources.displayMetrics.density
+                val icon = widget.placeOf(widget.findViewById(R.id.icon))
+                val text = widget.findViewById<TextView>(R.id.temperature)
+                assertEquals("$temperature°", text.text.toString())
+                val start = widget.placeOf(text).left + text.layout.getLineLeft(0)
+                widget.assertNothingClipped(name)
+                assertEquals("$name begins at the side", 18 * dp, icon.left.toFloat(), 1f)
+                // The 6dp between them, and what the icon or the text may leave free of its place.
+                assertEquals("$name is beside its icon", 8 * dp, start - icon.right, 3 * dp)
+            }
+        }
+    }
+
     private fun View.icons() =
         descendants().filterIsInstance<ImageView>().filter { it.isShownIn(this) }.mapNotNull { it.contentDescription }
 
@@ -444,9 +466,17 @@ class WeatherWidgetTest {
             for (height in listOf(50f, 100f)) draw(250f, height, "$name-$height").assertNothingClipped(name)
             val widget = draw(384f, 118f, name)
             val line = widget.textsIn(R.id.highlights).singleOrNull() ?: return null
-            val centers = listOf(R.id.temperature, R.id.highlights).map { widget.centerOf(it) }
-            // "Gusts 40 mph · Feels like 101°" takes all the room there is.
-            if (line.length <= 22) assertEquals("$line is centered below the temperature", centers[0], centers[1], 1f)
+            val current = widget.placeOf(widget.findViewById(R.id.current))
+            if ("·" in line) {
+                val start = widget.findViewById<TextView>(R.id.highlights).layout.getLineLeft(0)
+                assertEquals("$line is longer, and begins with the current weather", 0f, start, 1f)
+                val place = widget.placeOf(widget.findViewById(R.id.highlights))
+                assertEquals(current.left, place.left)
+                assertTrue("$line has room beyond the current weather", place.right > current.right)
+            } else {
+                val center = widget.centerOf(R.id.highlights)
+                assertEquals("$line is centered below the current weather", current.exactCenterX(), center, 1f)
+            }
             return line
         }
         assertEquals(null, highlightsWith(felt = 26.0, gusts = 30.0, uv = 5.4))
@@ -515,13 +545,13 @@ class WeatherWidgetTest {
             NEW_YORK,
             listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, SAMPLE_TIME.plus(Duration.ofHours(6)), "")),
         )
-        draw(384f, 118f, "widget-warning-tapped").findViewById<View>(R.id.highlights_line).performClick()
+        draw(384f, 118f, "widget-warning-tapped").findViewById<View>(R.id.weather).performClick()
         val opened = shadowOf(context).nextStartedActivity
         assertEquals(DayActivity::class.java.name, opened.component?.className)
         assertEquals(null, opened.dataString)
 
         store.saveWarnings(NEW_YORK, emptyList())
-        draw(384f, 118f, "widget-warning-over").findViewById<View>(R.id.highlights_line).performClick()
+        draw(384f, 118f, "widget-warning-over").findViewById<View>(R.id.weather).performClick()
         assertEquals(MainActivity::class.java.name, shadowOf(context).nextStartedActivity.component?.className)
     }
 
