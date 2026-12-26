@@ -44,28 +44,80 @@
   .github svg { display: block; width: 28px; height: 28px; fill: currentColor; filter: drop-shadow(0 1px 6px rgb(8 16 30 / .7)); }
   .github:hover { color: #dce8f6; }
 
-  main { align-self: center; display: grid; justify-items: center; gap: 24px; width: min(100%, 460px); }
+  main { align-self: center; display: grid; justify-items: center; gap: 24px; width: min(100%, 600px); }
 
-  /* The app's widget.xml, in shares of its width. */
+  /* The app's widget. In it, --dp is one of the units that widget.xml and widget.js have 384 of side by side. */
+  /* On a phone it reaches further to the sides than the rest, to be large enough to read. */
+  .frame { width: calc(100% + 24px); container-type: inline-size; }
+  @media (min-width: 640px) { .frame { width: 100%; } }
   #widget {
-    display: grid; width: 100%; aspect-ratio: 1200 / 354; border-radius: 5.4cqw; background: #000; color: #fff;
-    box-shadow: 0 18px 50px rgb(5 12 25 / .5);
+    --dp: calc(100cqw / 384); position: relative; aspect-ratio: 384 / 220; overflow: hidden;
+    border-radius: calc(24 * var(--dp)); background: #000; box-shadow: 0 18px 50px rgb(5 12 25 / .5);
   }
-  div#widget {
-    grid-template: 27% 1fr / 41% repeat(3, 1fr); padding: 2.4% 4.5% 3%; text-align: center; line-height: 1.15;
+  #widget > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff; font-family: Roboto, system-ui, sans-serif; }
+  #widget img { display: block; width: 100%; }
+  #widget .small { fill: #e1e9f1; }
+  #widget .chance { fill: #bbddff; }
+  #widget .arrow { fill: none; stroke: #e1e9f1; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* Over the arrows of the picture, and larger than those. */
+  #widget button {
+    position: absolute; width: 12.5%; height: 41%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer;
   }
-  .frame { width: 100%; container-type: inline-size; }
-  img#widget { height: auto; }
-  #widget img { display: block; }
-  .place { grid-column: 1 / -1; text-align: left; font-size: 3.6cqw; }
-  .now { display: flex; align-items: center; gap: 1cqw; }
-  .now img { width: 13cqw; }
-  .temperature { font-size: 12cqw; font-weight: 300; line-height: 1; }
-  .day { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .weekday { font-size: 3.6cqw; }
-  .day img { width: 6.6cqw; }
-  .temperatures { font-size: 4cqw; }
-  .low { font-size: .8em; font-weight: 300; }
+  #widget button[data-line="days"] { top: 13%; }
+  #widget button[data-line="moments"] { bottom: 2%; }
+  #widget button[data-way="later"] { right: 0; }
+  #widget button[data-way="earlier"] { left: 0; }
+  #widget button[data-line="days"][data-way="earlier"] { left: 37%; }
+  #widget button:focus-visible { outline-offset: -4px; }
+
+  /* What is in the sky, as Sky.kt tints it. What moves does so by one tile of its picture, over and over. */
+  .sky { position: absolute; inset: 0; }
+  .sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgb(255 255 255 / .14)); }
+  .sky div {
+    --tile: 240; position: absolute; top: calc(-370 * var(--dp)); left: calc(-288 * var(--dp));
+    width: calc(960 * var(--dp)); height: calc(960 * var(--dp)); mask-size: calc(var(--tile) * var(--dp)) auto;
+  }
+  .sky .sun {
+    inset: 0; width: auto; height: auto;
+    background: radial-gradient(circle calc(198 * var(--dp)) at 100% 0, rgb(255 217 138 / .35), rgb(255 217 138 / .12) 50%, transparent);
+  }
+  .sky .rays {
+    --tile: 480; top: calc(-240 * var(--dp)); left: auto; right: calc(-240 * var(--dp)); width: calc(480 * var(--dp));
+    height: calc(480 * var(--dp)); background: #ffd98a; mask-image: url(sky/rays.webp); animation: turn 12s linear infinite;
+  }
+  .sky .stars { background: #dde6ff; mask-image: url(sky/stars.webp); }
+  .sky .stars-twinkling {
+    background: #dde6ff; mask-image: url(sky/stars_twinkling.webp); animation: twinkle 4s linear infinite alternate;
+  }
+  .sky .clouds-patches { --tile: 480; background: #7e9ab8; mask-image: url(sky/clouds_patches.webp); animation: drift 60s linear infinite; }
+  .sky .clouds-cover { --tile: 480; background: #6f7f90; mask-image: url(sky/clouds_cover.webp); animation: drift 60s linear infinite; }
+  .sky .fog { --tile: 480; background: #7f8b96; mask-image: url(sky/fog.webp); animation: drift 60s linear infinite; }
+  .sky .wind { --tile: 480; background: #dcebfa; mask-image: url(sky/wind.webp); animation: drift 2.2s linear infinite; }
+  .sky .rain-far { --tilt: -8deg; background: #dcebfa; mask-image: url(sky/rain_far.webp); animation: fall .62s linear infinite; }
+  .sky .rain-near { --tilt: -8deg; background: #dcebfa; mask-image: url(sky/rain_near.webp); animation: fall .43s linear infinite; }
+  .sky .snow-far { --tilt: -14deg; background: #fff; mask-image: url(sky/snow_far.webp); animation: fall 14s linear infinite; }
+  .sky .snow-near { --tilt: 6deg; background: #fff; mask-image: url(sky/snow_near.webp); animation: fall 8s linear infinite; }
+  .sky.windy .rain-far, .sky.windy .rain-near { --tilt: -30deg; }
+  .sky.windy .snow-far { --tilt: -50deg; }
+  .sky.windy .snow-near { --tilt: -56deg; }
+  .sky .lightning { background: #dde0ff; opacity: 0; animation: strike 9s step-end infinite; }
+  @keyframes fall {
+    from { transform: rotate(var(--tilt)) translateY(calc(-120 * var(--dp))); }
+    to { transform: rotate(var(--tilt)) translateY(calc(120 * var(--dp))); }
+  }
+  @keyframes drift {
+    from { transform: translateX(calc(-240 * var(--dp))); }
+    to { transform: translateX(calc(240 * var(--dp))); }
+  }
+  @keyframes turn { to { transform: rotate(30deg); } }
+  @keyframes twinkle { from { opacity: .35; } }
+  @keyframes strike {
+    96.4% { opacity: .16; } 96.9% { opacity: .05; } 97.3% { opacity: .3; } 97.9% { opacity: .22; } 98.5% { opacity: .14; }
+    99% { opacity: .08; } 99.5% { opacity: .03; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky div { animation: none !important; transform: rotate(var(--tilt, 0deg)); }
+  }
 
   .download {
     padding: 15px 36px; border-radius: 14px; background: #fff; color: #14202e; font-weight: 600; text-decoration: none;
@@ -91,10 +143,17 @@
 </header>
 <main>
   <p>The weather, on your home screen.</p>
-  <!-- The workflow puts both files beside this page: the widget's preview picture and the app. The picture shows until
-       page.js has New York's weather. -->
   <div class="frame">
-    <img id="widget" src="widget.png" width="1200" height="354" alt="The widget: New York, NY, cloudy, 25 degrees, and a three-day forecast.">
+    <!-- widget.js fills it in. The workflow puts the picture beside this page, and the app that the link leads to. -->
+    <div id="widget">
+      <div class="sky"></div>
+      <svg role="img" aria-label="The widget"></svg>
+      <button type="button" data-line="days" data-way="earlier" aria-label="Earlier days" hidden></button>
+      <button type="button" data-line="days" data-way="later" aria-label="Later days" hidden></button>
+      <button type="button" data-line="moments" data-way="earlier" aria-label="Earlier hours" hidden></button>
+      <button type="button" data-line="moments" data-way="later" aria-label="Later hours" hidden></button>
+      <noscript><img src="widget.png" alt="The widget: New York, NY, cloudy, 25 degrees, and a three-day forecast."></noscript>
+    </div>
   </div>
   <a class="download" href="weather.apk" download>Download for Android</a>
 </main>

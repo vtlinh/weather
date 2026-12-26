@@ -5,9 +5,20 @@
 const FORECAST =
   "https://api.open-meteo.com/v1/forecast?latitude=40.779&longitude=-73.969" +
   "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
-  "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-  "&hourly=temperature_2m,weather_code,precipitation,cloud_cover" +
-  "&timezone=America%2FNew_York&forecast_days=4";
+  "&daily=sunrise,sunset" +
+  "&hourly=temperature_2m,apparent_temperature,weather_code,is_day,precipitation,precipitation_probability" +
+  ",cloud_cover,wind_gusts_10m,uv_index" +
+  "&timezone=America%2FNew_York&forecast_days=7";
+
+/** In Los Angeles, the home that the example's traveler has. */
+const HOME =
+  "https://api.open-meteo.com/v1/forecast?latitude=34.054&longitude=-118.243" +
+  "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover&timezone=America%2FLos_Angeles";
+
+const DAYS = 6;
+/** The widget shows every other hour of this many. */
+const HOURS = 48;
+const HOUR_STEP = 2;
 
 /** The weather station in Central Park. */
 const STATION = "https://api.weather.gov/stations/KNYC/observations/latest";
@@ -18,12 +29,16 @@ export const LABELS = {
   "partly-cloudy": "partly cloudy",
   "cloudy": "cloudy",
   "fog": "fog",
+  "possible-rain": "rain possible",
+  "possible-snow": "snow possible",
   "light-rain": "light rain",
   "rain": "rain",
   "snow": "snow",
   "thunderstorm": "thunderstorm",
 };
 
+/** What only a chance of rain or snow makes of dry weather, so never the weather now. */
+export const ONLY_POSSIBLE = ["possible-rain", "possible-snow"];
 const WET = ["light-rain", "rain", "snow", "thunderstorm"];
 
 /** From a WMO weather code, as listed at https://open-meteo.com/en/docs. */
@@ -42,8 +57,25 @@ function conditionOfCode(code) {
 function modelledCondition(current) {
   const condition = conditionOfCode(current.weather_code);
   if (!WET.includes(condition) || current.precipitation > 0) return condition;
-  if (current.cloud_cover < 25) return "clear";
-  return current.cloud_cover < 75 ? "partly-cloudy" : "cloudy";
+  return conditionOfClouds(current.cloud_cover);
+}
+
+function conditionOfClouds(percent) {
+  if (percent < 25) return "clear";
+  return percent < 75 ? "partly-cloudy" : "cloudy";
+}
+
+/** What is forecast, but not light rain that a chance this low makes unlikely. */
+const likelyCondition = (hour, chance) =>
+  hour.condition === "light-rain" && chance !== null && chance < 20 ? conditionOfClouds(hour.clouds) : hour.condition;
+
+/** Dry weather with a high chance of rain or snow shows it. */
+function withChance(condition, chance, temperature) {
+  if (chance === null || chance < 50) return condition;
+  const isSnow = temperature <= 1;
+  if (condition === "clear" || condition === "partly-cloudy") return isSnow ? "possible-snow" : "possible-rain";
+  if (condition === "cloudy") return isSnow ? "snow" : "light-rain";
+  return condition;
 }
 
 /** Null when the station's words name no weather this page draws. */
@@ -78,40 +110,109 @@ async function observedCondition() {
   }
 }
 
+/** The forecast's hours that it knows. Their times are those in New York, such as 2026-12-23T09:00. */
+const hoursOf = ({ hourly, utc_offset_seconds: offset }) =>
+  hourly.time
+    .map((time, i) => ({
+      time,
+      instant: Date.parse(`${time}Z`) - offset * 1000,
+      condition: modelledCondition(
+        { weather_code: hourly.weather_code[i], precipitation: hourly.precipitation[i], cloud_cover: hourly.cloud_cover[i] }),
+      clouds: hourly.cloud_cover[i],
+      isDay: hourly.is_day[i] === 1,
+      temperature: hourly.temperature_2m[i],
+      felt: hourly.apparent_temperature[i],
+      chance: hourly.precipitation_probability[i],
+      gusts: hourly.wind_gusts_10m[i],
+      uv: hourly.uv_index[i],
+    }))
+    .filter((hour) => hour.temperature !== null);
+
+const average = (numbers) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
+
 /** What most of the hours from `start` until `end` are like, as in Weather.kt. */
-function sumUp(hourly, start, end) {
-  const within = hourly.time.map((_, index) => index).filter((i) => hourly.time[i] >= start && hourly.time[i] < end);
+function sumUp(hours, start, end) {
+  const within = hours.filter(({ time }) => time >= start && time < end);
+  const chances = within.map((hour) => hour.chance).filter((chance) => chance !== null);
+  const chance = chances.length ? Math.round(average(chances)) : null;
   const counts = {};
-  for (const i of within) {
-    const condition = modelledCondition(
-      { weather_code: hourly.weather_code[i], precipitation: hourly.precipitation[i], cloud_cover: hourly.cloud_cover[i] });
+  for (const hour of within) {
+    const condition = likelyCondition(hour, chance);
     counts[condition] = (counts[condition] ?? 0) + 1;
   }
   const worst = Object.keys(LABELS);
   const [condition] = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || worst.indexOf(b) - worst.indexOf(a));
-  const temperatures = within.map((i) => hourly.temperature_2m[i]);
-  return { condition, high: Math.round(Math.max(...temperatures)), low: Math.round(Math.min(...temperatures)) };
+  const temperatures = within.map((hour) => hour.temperature);
+  return {
+    condition: withChance(condition, chance, average(temperatures)),
+    high: Math.round(Math.max(...temperatures)),
+    low: Math.round(Math.min(...temperatures)),
+    chance,
+  };
 }
 
-/** Three days of the hours people are awake, 7 AM to 9 PM. At night, that night comes first. */
-function daysOf({ current, daily, hourly }) {
+// Noon, so that no time zone moves it to another day.
+const weekdayOf = (date) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+
+/** The days with the hours people are awake, 7 AM to 9 PM. At night, that night comes first. */
+function daysOf({ current, daily }, hours) {
   const now = `${current.time.slice(0, 13)}:00`;
   const hour = Number(now.slice(11, 13));
   const today = daily.time.indexOf(now.slice(0, 10));
   const morning = (index) => `${daily.time[index]}T07:00`;
   const isNight = hour < 7 || hour >= 21;
   const next = hour >= 21 ? today + 1 : today;
-  const days = daily.time.slice(next).map((date, offset) => ({
-    // Noon, so that no time zone moves it to another day.
-    weekday: new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
-    isDay: true,
-    ...sumUp(hourly, [now, morning(next + offset)].sort()[1], `${date}T21:00`),
+  // Without a last day that lacks hours.
+  const dates = daily.time.slice(next).filter((date) => hours.some(({ time }) => time === `${date}T20:00`));
+  const days = dates.map((date, offset) => ({
+    weekday: weekdayOf(date),
+    moonAngle: null,
+    ...sumUp(hours, [now, morning(next + offset)].sort()[1], `${date}T21:00`),
   }));
-  const night = isNight ? [{ weekday: "Night", isDay: false, ...sumUp(hourly, now, morning(next)) }] : [];
-  return [...night, ...days].slice(0, 3);
+  const night = { weekday: "Night", moonAngle: moonAngle(Date.now()), ...sumUp(hours, now, morning(next)) };
+  return [...(isNight ? [night] : []), ...days].slice(0, DAYS);
 }
 
-const KEPT = "new-york-weather";
+/** "9 AM", or "4:33 PM" for what isn't on the hour. */
+function timeText(time) {
+  const [hour, minute] = time.slice(11).split(":");
+  return `${hour % 12 || 12}${minute === "00" ? "" : `:${minute}`} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/** The hours ahead, with the sunrises and sunsets between them. */
+function momentsOf({ current, daily }, hours) {
+  const ahead = hours.filter(({ time }) => time > current.time).slice(0, HOURS).filter((_, i) => (i + 1) % HOUR_STEP === 0);
+  const shown = ahead.map(({ time, condition, ...hour }) => ({
+    time,
+    condition: withChance(likelyCondition({ condition, ...hour }, hour.chance), hour.chance, hour.temperature),
+    moonAngle: hour.isDay ? null : moonAngle(hour.instant),
+    temperature: Math.round(hour.temperature),
+    chance: hour.chance,
+  }));
+  const sun = [
+    ...daily.sunrise.map((time) => ({ time, sun: "Sunrise" })),
+    ...daily.sunset.map((time) => ({ time, sun: "Sunset" })),
+  ].filter(({ time }) => time > current.time && time < ahead.at(-1).time);
+  return [...shown, ...sun]
+    .sort((a, b) => (a.time < b.time ? -1 : 1))
+    .map(({ time, ...moment }) => ({ weekday: weekdayOf(time.slice(0, 10)), time: timeText(time), ...moment }));
+}
+
+/** In km/h. */
+const STRONG_GUSTS = 50;
+
+/** What is unusual about this hour, the most important first, as in Highlights.kt. */
+function highlightsOf({ gusts, felt, temperature, uv }, currentTemperature) {
+  const difference = felt - temperature;
+  return [
+    gusts >= STRONG_GUSTS && `Gusts ${Math.round(gusts)} km/h`,
+    Math.abs(difference) >= 4 && `Feels like ${Math.round(currentTemperature + difference)}°`,
+    Math.round(uv) >= 6 && `UV ${Math.round(uv)}`,
+  ].filter(Boolean).slice(0, 2);
+}
+
+const KEPT = "new-york-widget";
 const thisHour = () => Math.floor(Date.now() / (60 * 60 * 1000));
 
 /** What this browser already fetched in this hour, if anything. */
@@ -138,23 +239,48 @@ export async function newYorkWeather() {
   return weather;
 }
 
+const currentOf = (current, observed = null) => ({
+  temperature: Math.round(current.temperature_2m),
+  condition: observed ?? modelledCondition(current),
+  moonAngle: current.is_day === 1 ? null : moonAngle(Date.now()),
+});
+
+/** Null when it can't be fetched: the widget does without. */
+async function homeWeather() {
+  try {
+    return currentOf((await getJson(HOME)).current);
+  } catch {
+    return null;
+  }
+}
+
+/** What widget.js draws. */
 async function fetchWeather() {
-  const [forecast, observed] = await Promise.all([getJson(FORECAST), observedCondition()]);
+  const [forecast, observed, home] = await Promise.all([getJson(FORECAST), observedCondition(), homeWeather()]);
   const { current } = forecast;
-  const condition = observed ?? modelledCondition(current);
-  const isDay = current.is_day === 1;
+  const hours = hoursOf(forecast);
+  const nowHour = hours.find(({ time }) => time.slice(0, 13) === current.time.slice(0, 13));
   return {
-    temperature: Math.round(current.temperature_2m),
-    condition,
-    isDay,
-    days: daysOf(forecast),
+    now: currentOf(current, observed),
+    isWindy: nowHour.gusts >= STRONG_GUSTS,
+    highlights: highlightsOf(nowHour, current.temperature_2m),
+    home,
+    days: daysOf(forecast, hours),
+    moments: momentsOf(forecast, hours),
   };
 }
 
-/** The app's icons, as in its Classic icon pack. */
-export function iconOf(condition, isDay) {
-  const hasNight = condition === "clear" || condition === "partly-cloudy";
-  return `icons/${condition}${hasNight ? (isDay ? "-day" : "-night") : ""}.svg`;
+/** How far the moon is on its way from new moon to new moon, in degrees, as in Moon.kt. It is full at 180. */
+function moonAngle(instant) {
+  const sine = (degrees) => Math.sin((degrees * Math.PI) / 180);
+  const days = instant / 86400000 - 10957.5; // Since noon UTC on 1 January 2000.
+  const mean = 297.85 + 12.19074912 * days;
+  const sun = 357.529 + 0.98560028 * days;
+  const moon = 134.963 + 13.06499295 * days;
+  const angle =
+    mean + 6.289 * sine(moon) - 2.1 * sine(sun) + 1.274 * sine(2 * mean - moon) +
+    0.658 * sine(2 * mean) + 0.214 * sine(2 * moon) + 0.11 * sine(mean);
+  return ((angle % 360) + 360) % 360;
 }
 
 /** In degrees above the horizon in New York, to within about a degree. */
