@@ -1,31 +1,33 @@
 package vu.linh.weather
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.RotateDrawable
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.Animation
-import android.view.animation.Transformation
 import android.widget.FrameLayout
-import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
 // The oldest Android too: a widget may only call the view methods that version allows.
@@ -76,14 +78,12 @@ class SkyTest {
     private fun View.draw(): Bitmap =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
 
-    private fun View.layers(): List<ViewGroup> {
+    private fun View.layers(): List<View> {
         val sky = findViewById<ViewGroup>(R.id.sky)
-        return (0 until sky.childCount).map { sky.getChildAt(it) as ViewGroup }
+        return (0 until sky.childCount).map(sky::getChildAt)
     }
 
     private fun skyLayers() = checkNotNull(store.forecast).weather.sky(SAMPLE_TIME).layers
-
-    private fun ViewGroup.picture() = findViewById<ImageView>(R.id.sky_picture)
 
     private fun skies() = Condition.entries.flatMap { listOf(it to true, it to false) }
 
@@ -115,7 +115,9 @@ class SkyTest {
 
                 fun colorOf(id: Int) = widget.findViewById<TextView>(id).currentTextColor
                 val large = colorOf(R.id.temperature)
-                val small = listOf(R.id.day, R.id.chance).map(::colorOf)
+                val warning =
+                    if (theme == WidgetTheme.DARK) R.color.widget_warning_on_sky else R.color.widget_warning_light
+                val small = listOf(R.id.day, R.id.chance).map(::colorOf) + context.getColor(warning)
                 // Without the texts and icons, which are last.
                 widget.getChildAt(widget.childCount - 1).visibility = View.INVISIBLE
                 val picture = widget.draw()
@@ -141,72 +143,118 @@ class SkyTest {
         return (light + 0.05f) / (dark + 0.05f)
     }
 
-    @Test
-    fun `moves without end or seam`() {
-        val seen = mutableSetOf<SkyLayer>()
-        for ((condition, isDay) in skies()) {
-            save(condition, isDay, gusts = 70)
-            val widget = show()
-            widget.draw()
-            for ((layer, view) in skyLayers().zip(widget.layers())) {
-                if (layer.moving == R.layout.sky_still) continue
-                seen += layer
-                val picture = view.picture()
-                val animation = checkNotNull(picture.animation) { "$layer moves" }
-                assertEquals(Animation.INFINITE, animation.repeatCount)
-                val tile = picture.drawable as? BitmapDrawable ?: continue
-                val moved = Transformation()
-                animation.getTransformation(animation.startTime + animation.duration - 1, moved)
-                val values = FloatArray(9).also(moved.matrix::getValues)
-                for ((distance, size) in listOf(values[2] to tile.intrinsicWidth, values[5] to tile.intrinsicHeight)) {
-                    // The last millisecond is still missing.
-                    val missing = size * 5f / animation.duration
-                    val tiles = distance / size
-                    assertTrue("$layer moves $distance of $size", abs(tiles - tiles.roundToInt()) * size <= missing + 1)
-                    assertTrue("$layer goes down or to the right", distance >= 0)
-                }
-                assertTrue("$layer moves", !moved.matrix.isIdentity || layer == SkyLayer.TWINKLING_STARS)
+    /** The middle of the layer, which is where the widget shows it, that far into its movement. */
+    private fun ProgressBar.pictureAt(level: Int): Bitmap {
+        indeterminateDrawable.level = level
+        val density = resources.displayMetrics.density
+        val picture = Bitmap.createBitmap((400 * density).toInt(), (200 * density).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(picture)
+        canvas.drawColor(Color.BLACK)
+        canvas.translate((picture.width - width) / 2f, (picture.height - height) / 2f)
+        indeterminateDrawable.draw(canvas)
+        return picture
+    }
+
+    /** Of squares of 4dp, in which less than a dp makes no difference. */
+    private fun Bitmap.brightness(): List<Int> {
+        val side = width / 100
+        return (0 until width step side).flatMap { x ->
+            (0 until height step side).map { y ->
+                IntArray(side * side).also { getPixels(it, 0, side, x, y, side, side) }.sumOf(Color::green) / side
             }
         }
-        assertEquals(SkyLayer.entries.filter { it.moving != R.layout.sky_still }.toSet(), seen)
     }
+
+    @Test
+    fun `every movement ends where it began`() {
+        val seen = mutableSetOf<Int>()
+        for ((condition, isDay) in skies()) {
+            save(condition, isDay, gusts = 70)
+            for ((name, layer) in skyLayers().zip(show().layers())) {
+                if (layer !is ProgressBar) continue
+                val first = layer.pictureAt(0)
+                val last = layer.pictureAt(10_000)
+                val halfway = layer.pictureAt(5_000)
+                seen += (layer.indeterminateDrawable as? RotateDrawable)?.toDegrees?.toInt() ?: continue
+
+                fun differenceTo(other: Bitmap) =
+                    first.brightness().zip(other.brightness()) { one, another -> abs(one - another) }.average()
+                val case = "$name, $condition day=$isDay: ${differenceTo(halfway)}, ${differenceTo(last)}"
+                // Android draws nothing of too small a turn, and the picture would stand still for a while.
+                for (level in 0 until 10_000 step 1_000) {
+                    val now = layer.pictureAt(level)
+                    assertFalse("$case moves at $level", now.sameAs(layer.pictureAt(level + 1_000)))
+                }
+                assertTrue("$case ends as it began", differenceTo(last) < differenceTo(halfway) / 5)
+            }
+        }
+        assertTrue("turning, and as good as straight", seen == setOf(0, 30))
+    }
+
+    private fun View.isMoving() = layers().any { it is ProgressBar }
 
     @Test
     fun `is still when the person wants that, saves the battery or turned off movement`() {
         save(Condition.RAIN)
-
-        fun moves(sky: SkyBackground): Boolean {
-            val widget = show(sky)
-            widget.draw()
-            return widget.layers().any { it.picture().animation != null }
-        }
-        assertTrue(moves(SkyBackground.MOVING))
-        assertFalse(moves(SkyBackground.STILL))
-        assertFalse(moves(SkyBackground.OFF))
+        assertTrue(show(SkyBackground.MOVING).isMoving())
+        assertFalse(show(SkyBackground.STILL).isMoving())
+        assertFalse(show(SkyBackground.OFF).isMoving())
 
         val power = shadowOf(context.getSystemService(PowerManager::class.java))
         power.setIsPowerSaveMode(true)
-        assertFalse(moves(SkyBackground.MOVING))
+        assertFalse(show(SkyBackground.MOVING).isMoving())
         power.setIsPowerSaveMode(false)
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        assertFalse(moves(SkyBackground.MOVING))
+        assertFalse(show(SkyBackground.MOVING).isMoving())
     }
 
     @Test
-    fun `goes on moving when the widget is redrawn, and changes with the weather`() {
+    fun `goes on moving after the launcher took the widget off the screen and put it back`() {
+        save(Condition.THUNDERSTORM)
+        val widget = show()
+        val activity = Robolectric.setupActivity(Activity::class.java)
+        val pages = List(2) { FrameLayout(activity) }
+        activity.setContentView(LinearLayout(activity).apply { pages.forEach(::addView) })
+
+        fun levelsAfter(time: Long): List<Int> {
+            // Android itself sets it at every frame that it draws. Here nothing does.
+            val attachInfo = ReflectionHelpers.getField<Any>(widget, "mAttachInfo")
+            ReflectionHelpers.setField(attachInfo, "mDrawingTime", SystemClock.uptimeMillis() + time)
+            return widget.layers().filterIsInstance<ProgressBar>().map {
+                it.draw(Canvas(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)))
+                it.indeterminateDrawable.level
+            }
+        }
+        for (page in pages) {
+            (widget.parent as ViewGroup).removeView(widget)
+            page.addView(widget)
+            shadowOf(Looper.getMainLooper()).idle()
+            val before = levelsAfter(0)
+            val after = levelsAfter(100)
+            assertEquals(4, after.size)
+            assertTrue("$before to $after", before.zip(after).all { (one, other) -> one != other })
+        }
+    }
+
+    @Test
+    fun `lightning is nothing but a short flash`() {
+        save(Condition.THUNDERSTORM)
+        val lightning = show().layers()[skyLayers().indexOf(SkyLayer.LIGHTNING)] as ProgressBar
+        val lit = (0..10_000 step 10).filter { Color.green(lightning.pictureAt(it).getPixel(0, 0)) > 0 }
+        assertTrue("${lit.first()}", lit.first() > 9_500)
+    }
+
+    @Test
+    fun `keeps its layers when the widget is redrawn, and changes them with the weather`() {
         save(Condition.LIGHT_RAIN)
         val widget = show()
-        widget.draw()
-        val rain = widget.layers().last().picture()
-        val movement = rain.animation
-        assertNotNull(movement)
+        val rain = widget.layers().last()
         WeatherWidget.draw(context, SAMPLE_TIME).reapply(context, widget)
-        assertSame(rain, widget.layers().last().picture())
-        assertSame(movement, rain.animation)
+        assertSame(rain, widget.layers().last())
 
         save(Condition.SNOW)
         WeatherWidget.draw(context, SAMPLE_TIME).reapply(context, widget)
-        assertEquals(3, widget.layers().size)
+        assertEquals(skyLayers().size, widget.layers().size)
         store.look = WidgetLook()
         WeatherWidget.draw(context, SAMPLE_TIME).reapply(context, widget)
         assertEquals(View.GONE, widget.findViewById<View>(R.id.sky).visibility)

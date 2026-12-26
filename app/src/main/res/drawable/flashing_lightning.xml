@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing for most of the time, then a flicker and a flash that fades. -->
+<level-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:maxLevel="9640">
+        <color android:color="#00FFFFFF" />
+    </item>
+    <item android:maxLevel="9690">
+        <color android:color="#28FFFFFF" />
+    </item>
+    <item android:maxLevel="9730">
+        <color android:color="#0CFFFFFF" />
+    </item>
+    <item android:maxLevel="9790">
+        <color android:color="#4CFFFFFF" />
+    </item>
+    <item android:maxLevel="9850">
+        <color android:color="#38FFFFFF" />
+    </item>
+    <item android:maxLevel="9900">
+        <color android:color="#23FFFFFF" />
+    </item>
+    <item android:maxLevel="9950">
+        <color android:color="#14FFFFFF" />
+    </item>
+    <item android:maxLevel="10000">
+        <color android:color="#07FFFFFF" />
+    </item>
+</level-list>

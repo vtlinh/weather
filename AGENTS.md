@@ -51,9 +51,10 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - The widget's theme and color are set in code (`WidgetLook.kt`), each with a dark and a light value, so that
   the launcher switches by itself when the widget follows the phone's theme. Android can't blur the wallpaper behind a
   widget and doesn't let an app read it, so frosted glass is only a sheen, grain and an edge (`widget_frosting.xml`).
-- An app can't move anything in a widget, but the launcher runs an animation that a layout brings along
-  (`android:layoutAnimation`). So the weather in the background (`Sky.kt`) is made of layers, each a picture in a layout
-  that moves it by exactly one of its tiles, over and over. The launcher stops it by itself while something covers it.
+- An app can't move anything in a widget, but the launcher runs a progress bar without end. So each moving part of the
+  weather in the background (`Sky.kt`, `SkyLayer` in `styles.xml`) is one, whose drawable moves by exactly one tile of its
+  picture. An animation in a layout (`layoutAnimation`) works too, but is over for good once the launcher takes the
+  widget off its page, as while the person drags it. What nobody can see, the launcher doesn't draw.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),

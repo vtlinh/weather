@@ -14,34 +14,38 @@ enum class SkyBackground {
 }
 
 /**
- * What can be in the sky, from back to front. [picture] fills the widget, tinted [dark] or [light] as its theme is.
- * An app can't move anything in a widget, but the launcher runs the animation that the layout [moving] has.
+ * What can be in the sky, from back to front, tinted [dark] or [light] as the widget's theme is. An app can't move
+ * anything in a widget, but the launcher moves what is in the layout [moving]. [still] is a picture to show instead.
  */
 enum class SkyLayer(
-    val picture: Int,
     val dark: Int,
     val light: Int,
-    val moving: Int = R.layout.sky_still,
-    val isSeenStill: Boolean = true,
+    val still: Int?,
+    val moving: Int?,
 ) {
-    SUN(R.drawable.sky_sun, 0xFFFFD98A.toInt(), 0xFFFFF0C0.toInt(), R.layout.sky_glow),
-    STARS(R.drawable.sky_stars, 0xFFDDE6FF.toInt(), 0xFFFFFFFF.toInt()),
-    TWINKLING_STARS(R.drawable.sky_stars_twinkling, 0xFFDDE6FF.toInt(), 0xFFFFFFFF.toInt(), R.layout.sky_glow),
-    CLOUD_PATCHES(R.drawable.sky_clouds_patches, 0xFF7E9AB8.toInt(), 0xFFFFFFFF.toInt(), R.layout.sky_drift),
-    CLOUD_COVER(R.drawable.sky_clouds_cover, 0xFF6F7F90.toInt(), 0xFFFFFFFF.toInt(), R.layout.sky_drift),
-    FOG(R.drawable.sky_fog, 0xFF7F8B96.toInt(), 0xFFFFFFFF.toInt(), R.layout.sky_drift),
-    RAIN_FAR(R.drawable.sky_rain_far, 0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.layout.sky_rain_far),
-    RAIN_NEAR(R.drawable.sky_rain_near, 0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.layout.sky_rain_near),
-    SNOW_FAR(R.drawable.sky_snow_far, 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), R.layout.sky_snow_far),
-    SNOW_NEAR(R.drawable.sky_snow_near, 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), R.layout.sky_snow_near),
-    WIND(R.drawable.sky_wind, 0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.layout.sky_blow),
-    LIGHTNING(
-        R.drawable.sky_lightning,
-        0xFFDDE0FF.toInt(),
+    SUN(0xFFFFD98A.toInt(), 0xFFFFF0C0.toInt(), R.drawable.sky_sun, null),
+    SUN_RAYS(0xFFFFD98A.toInt(), 0xFFFFF0C0.toInt(), null, R.layout.moving_sun),
+    STARS(0xFFDDE6FF.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_stars, null),
+    TWINKLING_STARS(
+        0xFFDDE6FF.toInt(),
         0xFFFFFFFF.toInt(),
-        R.layout.sky_flash,
-        isSeenStill = false,
+        R.drawable.sky_stars_twinkling,
+        R.layout.moving_stars,
     ),
+    CLOUD_PATCHES(
+        0xFF7E9AB8.toInt(),
+        0xFFFFFFFF.toInt(),
+        R.drawable.sky_clouds_patches,
+        R.layout.moving_clouds_patches,
+    ),
+    CLOUD_COVER(0xFF6F7F90.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_clouds_cover, R.layout.moving_clouds_cover),
+    FOG(0xFF7F8B96.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_fog, R.layout.moving_fog),
+    LIGHTNING(0xFFDDE0FF.toInt(), 0xFFFFFFFF.toInt(), null, R.layout.moving_lightning),
+    RAIN_FAR(0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.drawable.sky_rain_far, R.layout.moving_rain_far),
+    RAIN_NEAR(0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.drawable.sky_rain_near, R.layout.moving_rain_near),
+    SNOW_FAR(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_snow_far, R.layout.moving_snow_far),
+    SNOW_NEAR(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_snow_near, R.layout.moving_snow_near),
+    WIND(0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.drawable.sky_wind, R.layout.moving_wind),
 }
 
 /** Its color on a dark and a light widget, and what is in it. */
@@ -59,11 +63,27 @@ data class Sky(
         look: WidgetLook,
     ) {
         val isMoving = look.sky == SkyBackground.MOVING && maySkyMove(context)
-        for (layer in layers.filter { isMoving || it.isSeenStill }) {
-            val picture = RemoteViews(context.packageName, if (isMoving) layer.moving else R.layout.sky_still)
-            picture.setImageViewResource(R.id.sky_picture, layer.picture)
-            look.tint(picture, R.id.sky_picture, layer.dark, layer.light)
-            if (isMoving) picture.setFloat(R.id.sky_layer, "setRotation", tiltOf(layer))
+        for (layer in layers) {
+            val picture =
+                when {
+                    isMoving && layer.moving != null -> {
+                        RemoteViews(context.packageName, layer.moving).also {
+                            look.tintMoving(it, R.id.sky_layer, layer.dark, layer.light)
+                            it.setFloat(R.id.sky_layer, "setRotation", tiltOf(layer))
+                        }
+                    }
+
+                    layer.still != null -> {
+                        RemoteViews(context.packageName, R.layout.sky_still).also {
+                            it.setImageViewResource(R.id.sky_layer, layer.still)
+                            look.tint(it, R.id.sky_layer, layer.dark, layer.light)
+                        }
+                    }
+
+                    else -> {
+                        continue
+                    }
+                }
             // The id lets the launcher keep a layer that is still there, whose movement would start over otherwise.
             views.addStableView(sky, picture, layer.ordinal)
         }
@@ -107,7 +127,7 @@ private fun skyOf(
     return when (condition) {
         Condition.CLEAR -> {
             if (isDay) {
-                sky(0xFF14508F, 0xFFA9D3F7, SkyLayer.SUN)
+                sky(0xFF14508F, 0xFFA9D3F7, SkyLayer.SUN, SkyLayer.SUN_RAYS)
             } else {
                 sky(0xFF070D24, 0xFFBCC3E6, SkyLayer.STARS, SkyLayer.TWINKLING_STARS)
             }
@@ -115,28 +135,28 @@ private fun skyOf(
 
         Condition.PARTLY_CLOUDY -> {
             if (isDay) {
-                sky(0xFF14416D, 0xFFACD0EE, SkyLayer.SUN, SkyLayer.CLOUD_PATCHES)
+                sky(0xFF14416D, 0xFFACD0EE, SkyLayer.SUN, SkyLayer.SUN_RAYS, SkyLayer.CLOUD_PATCHES)
             } else {
                 sky(0xFF0A1228, 0xFFBCC3E0, SkyLayer.STARS, SkyLayer.TWINKLING_STARS, SkyLayer.CLOUD_PATCHES)
             }
         }
 
         Condition.CLOUDY -> {
-            sky(if (isDay) 0xFF34414E else 0xFF12171F, 0xFFBCC8D3, SkyLayer.CLOUD_COVER)
+            sky(if (isDay) 0xFF34414E else 0xFF12171F, 0xFFC8D2DC, SkyLayer.CLOUD_COVER)
         }
 
         Condition.FOG -> {
-            sky(if (isDay) 0xFF444D55 else 0xFF1B2026, 0xFFC6CDD3, SkyLayer.FOG)
+            sky(if (isDay) 0xFF444D55 else 0xFF1B2026, 0xFFCDD4DA, SkyLayer.FOG)
         }
 
         Condition.LIGHT_RAIN -> {
-            sky(if (isDay) 0xFF263645 else 0xFF0D141C, 0xFFBCCAD8, SkyLayer.CLOUD_COVER, SkyLayer.RAIN_FAR)
+            sky(if (isDay) 0xFF263645 else 0xFF0D141C, 0xFFC8D4E0, SkyLayer.CLOUD_COVER, SkyLayer.RAIN_FAR)
         }
 
         Condition.RAIN -> {
             sky(
                 if (isDay) 0xFF1D2B39 else 0xFF0A1017,
-                0xFFB4C3D1,
+                0xFFC4D0DC,
                 SkyLayer.CLOUD_COVER,
                 SkyLayer.RAIN_FAR,
                 SkyLayer.RAIN_NEAR,
@@ -146,7 +166,7 @@ private fun skyOf(
         Condition.SNOW -> {
             sky(
                 if (isDay) 0xFF314154 else 0xFF172131,
-                0xFFAFC1D6,
+                0xFFBFD0E3,
                 SkyLayer.CLOUD_COVER,
                 SkyLayer.SNOW_FAR,
                 SkyLayer.SNOW_NEAR,
@@ -156,7 +176,7 @@ private fun skyOf(
         Condition.THUNDERSTORM -> {
             sky(
                 if (isDay) 0xFF1B1D31 else 0xFF0D0E1B,
-                0xFFB5B9D0,
+                0xFFC8CBDF,
                 SkyLayer.CLOUD_COVER,
                 SkyLayer.LIGHTNING,
                 SkyLayer.RAIN_FAR,

@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
@@ -85,6 +86,18 @@ data class WidgetLook(
         light: Int,
     ) = views.setThemedColor(id, "setColorFilter", dark, light)
 
+    /** As [tint], for a progress bar that goes on without end. */
+    fun tintMoving(
+        views: RemoteViews,
+        id: Int,
+        dark: Int,
+        light: Int,
+    ) {
+        val onDark = ColorStateList.valueOf(dark)
+        val onLight = ColorStateList.valueOf(light)
+        views.setColorStateList(id, "setIndeterminateTintList", byDay(onDark, onLight), byNight(onDark, onLight))
+    }
+
     /** Colors the texts [ids] with the color [dark] on a dark background and [light] on a light one. */
     fun paintTexts(
         context: Context,
@@ -111,6 +124,7 @@ data class WidgetLook(
             sky == SkyBackground.OFF -> color
             color == R.color.widget_day -> R.color.widget_day_on_sky
             color == R.color.widget_chance -> R.color.widget_chance_on_sky
+            color == R.color.widget_warning -> R.color.widget_warning_on_sky
             else -> color
         }
 
