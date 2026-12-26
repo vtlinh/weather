@@ -16,6 +16,7 @@ import android.os.SystemClock
 import org.json.JSONException
 import java.io.IOException
 import java.time.Duration
+import java.time.Instant
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -40,8 +41,8 @@ class PhoneLocation(
         get() = context.checkSelfPermission(ACCESS_BACKGROUND_LOCATION) == PERMISSION_GRANTED
 
     /**
-     * Where the phone is now, or null when that or its name can't be found and the last place is the best there is.
-     * Blocking.
+     * Where the phone is now. Null when the last place is still the best there is, because nothing else can be found,
+     * named or trusted. Blocking.
      *
      * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
      * or a bus, that can be another country. So it counts only near where GPS last found the phone. GPS often sees
@@ -53,10 +54,14 @@ class PhoneLocation(
         val guess = guess()?.toSpot()
         val lastSure = store.sureSpot
         val isNearLastSure = guess != null && lastSure != null && lastSure.metersTo(guess) < NEAR
+        if (guess != null) store.askedPhoneAt = Instant.now()
         if (isNearLastSure) return guess.named()
         val sure = askGps(this)?.toSpot()
-        // Never a guess, or many small moves would lead anywhere without GPS.
-        if (sure != null) store.sureSpot = sure
+        if (sure != null) {
+            store.askedPhoneAt = Instant.now()
+            // Never a guess, or many small moves would lead anywhere without GPS.
+            store.sureSpot = sure
+        }
         val isLastPlaceNear = lastSure != null && store.place?.let { it.spot.metersTo(lastSure) < NEAR } ?: false
         // The last place can be a newer guess near where GPS was sure, so it is kept.
         if (sure == null && isLastPlaceNear) return null

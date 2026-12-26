@@ -172,6 +172,18 @@ class WeatherStore(
             preferences.edit().putString("sure_spot", json?.toString()).apply()
         }
 
+    /** When the phone last knew anything of where it is, or was asked while the app was open. */
+    var askedPhoneAt: Instant
+        get() = Instant.ofEpochMilli(preferences.getLong("asked_phone", 0))
+        set(value) = preferences.edit().putLong("asked_phone", value.toEpochMilli()).apply()
+
+    /**
+     * Whether the person wants the phone's place, which is older than they want. The weather can be new even so: where
+     * the phone's location is only allowed while the app is open, the background goes on with the last place.
+     */
+    val isPhoneDue: Boolean
+        get() = followsPhone && askedPhoneAt + refreshEvery <= Instant.now()
+
     /** Where the person lives, if they said so. */
     var home: Place?
         get() = readPlace("home")

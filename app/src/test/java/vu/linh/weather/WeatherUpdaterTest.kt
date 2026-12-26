@@ -124,7 +124,7 @@ class WeatherUpdaterTest {
         assertEquals("not due yet", listOf(true), jobs().map { it.isPeriodic })
         store.refreshEvery = Duration.ofMinutes(15)
         RefreshJob.reschedule(context)
-        assertEquals("due", 2, jobs().size)
+        assertEquals("due", 1, jobs().count { !it.isPeriodic })
     }
 
     @Test
@@ -206,6 +206,9 @@ class WeatherUpdaterTest {
         assertFalse(stop(repeating))
         assertNotNull(scheduler.getPendingJob(once.id))
         assertTrue(stop(once))
+        RefreshJob.stop(context)
+        assertFalse("no widget is left", stop(repeating))
+        assertEquals(emptyList<JobInfo>(), jobs())
     }
 
     @Test

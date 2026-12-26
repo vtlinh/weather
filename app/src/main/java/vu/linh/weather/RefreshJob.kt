@@ -36,7 +36,9 @@ class RefreshJob : JobService() {
      * that one keeps its turns, and another tries again.
      */
     private fun triesAgain(params: JobParameters): Boolean {
-        if (params.jobId == REFRESH) startNow(this)
+        // The last widget's removal stops it too, and takes it off the list.
+        val isWanted = getSystemService(JobScheduler::class.java).getPendingJob(REFRESH) != null
+        if (params.jobId == REFRESH && isWanted) startNow(this)
         return params.jobId == NOW
     }
 

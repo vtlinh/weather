@@ -259,6 +259,31 @@ class MainActivityTest {
     }
 
     @Test
+    fun `looks for the phone when opened even though the background got new weather, but only after the interval`() {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.askedPhoneAt = Instant.now() - Duration.ofHours(2)
+        val screen = offlineActivity().create()
+        val searches = AtomicInteger()
+        val answers = LinkedBlockingQueue<Boolean>()
+        screen.get().getWeather = { throw AssertionError("the weather is new") }
+        screen.get().findPhone = {
+            searches.incrementAndGet()
+            answers.take()
+        }
+        screen.start().resume().visible()
+        val status = screen.get().findViewById<TextView>(R.id.status)
+        assertEquals("Checking where the phone is…", status.text)
+        answers.add(true)
+        waitUntil { status.text.isEmpty() }
+        screen.pause().resume()
+        assertEquals("", status.text)
+        assertEquals(1, searches.get())
+    }
+
+    @Test
     fun `drops an old problem once new weather came in the background`() {
         val store = WeatherStore(RuntimeEnvironment.getApplication())
         store.pickCity(NEW_YORK)

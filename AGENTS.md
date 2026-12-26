@@ -35,7 +35,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   is near where GPS last said, however long ago. A guess far from there counts only if GPS never said anything.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
-- Opening the app refreshes only when the chosen interval has passed. The button and a new place refresh at once.
+- Opening the app refreshes, or looks for the phone, only when the chosen interval has passed since the last time. The button and a new place refresh at once.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.

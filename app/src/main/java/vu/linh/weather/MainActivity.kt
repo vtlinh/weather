@@ -34,6 +34,7 @@ import android.widget.TextView
 import org.json.JSONException
 import java.io.IOException
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.reflect.KMutableProperty0
@@ -361,7 +362,9 @@ class MainActivity : Activity() {
     /** Not each time the person opens the app, but as often as they chose. */
     private fun refreshIfDue() {
         if (refreshesRunning > 0 || isFindingPhone) return
-        if (store.isRefreshDue()) refresh() else clearProblem()
+        if (store.isRefreshDue()) return refresh()
+        clearProblem()
+        if (store.isPhoneDue) followIfWanted()
     }
 
     /** The new weather can have come in the background meanwhile. */
@@ -415,6 +418,8 @@ class MainActivity : Activity() {
         val last = store.place
         finds.runThenShow(findPhone) {
             isFindingPhone = false
+            // Also when it knew nothing, or every look at the app would ask again.
+            store.askedPhoneAt = Instant.now()
             // The person may have picked a city meanwhile, which has a status of its own.
             if (store.followsPhone) status.say(if (store.isRefreshDue()) problem() else null)
             showWeather()
