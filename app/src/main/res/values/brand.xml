@@ -12,6 +12,8 @@
     <color name="widget_day_light">#515C69</color>
     <color name="widget_chance">#7DB8F5</color>
     <color name="widget_chance_light">#1A5CA6</color>
+    <color name="widget_day_on_sky">#E1E9F1</color>
+    <color name="widget_chance_on_sky">#BBDDFF</color>
     <color name="widget_warning">#FFC44D</color>
     <color name="widget_warning_light">#8F4A00</color>
     <dimen name="widget_corner">24dp</dimen>

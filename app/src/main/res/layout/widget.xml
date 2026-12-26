@@ -16,6 +16,15 @@
         android:scaleType="fitXY"
         android:src="@drawable/widget_background" />
 
+    <!-- The weather there is now, in pictures that Sky.kt adds. -->
+    <FrameLayout
+        android:id="@+id/sky"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/sky_light"
+        android:clipToOutline="true"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/frosting"
         android:layout_width="match_parent"

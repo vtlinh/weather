@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As sky_rain_far.xml, but sideways. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:id="@+id/sky_layer"
+    android:layout_width="960dp"
+    android:layout_height="960dp"
+    android:layout_gravity="center">
+
+    <aapt:attr name="android:layoutAnimation">
+        <layoutAnimation>
+            <aapt:attr name="android:animation">
+                <translate
+                    android:duration="60000"
+                    android:fromXDelta="0%"
+                    android:toXDelta="33.3333%"
+                    android:interpolator="@android:anim/linear_interpolator"
+                    android:repeatCount="infinite"
+                    android:repeatMode="restart" />
+            </aapt:attr>
+        </layoutAnimation>
+    </aapt:attr>
+
+    <ImageView
+        android:id="@+id/sky_picture"
+        android:layout_width="1440dp"
+        android:layout_height="1200dp"
+        android:layout_marginLeft="-480dp"
+        android:layout_marginTop="-240dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+</FrameLayout>

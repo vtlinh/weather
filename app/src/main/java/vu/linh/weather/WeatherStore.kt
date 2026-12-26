@@ -144,6 +144,7 @@ class WeatherStore(
                 theme = WidgetTheme.valueOf(preferences.getString("widget_theme", null) ?: "DARK"),
                 background = BackgroundColor.valueOf(preferences.getString("background_color", null) ?: "PLAIN"),
                 isFrosted = preferences.getBoolean("is_frosted", false),
+                sky = SkyBackground.valueOf(preferences.getString("sky_background", null) ?: "OFF"),
             )
         set(value) =
             preferences
@@ -151,6 +152,7 @@ class WeatherStore(
                 .putString("widget_theme", value.theme.name)
                 .putString("background_color", value.background.name)
                 .putBoolean("is_frosted", value.isFrosted)
+                .putString("sky_background", value.sky.name)
                 .apply()
 
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
