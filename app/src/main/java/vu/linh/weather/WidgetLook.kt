@@ -172,16 +172,13 @@ data class WidgetLook(
             views.addView(id, still)
             return
         }
-        val onDark = icons.partsOf(context, condition, moon, isOnLight = false)
-        val onLight = icons.partsOf(context, condition, moon, isOnLight = true)
-        for ((dark, light) in onDark.zip(onLight)) {
-            val part = dark.first
+        for ((part, picture) in icons.partsOf(context, condition, moon)) {
             val movement = if (isMoving) icons.movementOf(part) else null
-            val picture = RemoteViews(context.packageName, movement ?: R.layout.icon_still)
-            setPicture(context, picture, R.id.icon_part) { isOnLight -> if (isOnLight) light.second else dark.second }
+            val layer = RemoteViews(context.packageName, movement ?: R.layout.icon_still)
+            setPicture(context, layer, R.id.icon_part, picture)
             // Begins at once, and not only after the first pause between two rounds.
-            if (movement != null) picture.setDisplayedChild(R.id.icon_movement, 0)
-            views.addStableView(id, picture, part.ordinal)
+            if (movement != null) layer.setDisplayedChild(R.id.icon_movement, 0)
+            views.addStableView(id, layer, part.ordinal)
         }
     }
 

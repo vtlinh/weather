@@ -66,6 +66,7 @@ data class Moon(
         paint.color = color
         paint.alpha = SHADE
         drawCircle(inside.x, inside.y, inside.radius, paint)
+        // Also makes it solid again.
         paint.color = color
         val lit = litPart(inside)
         if (line.glows) {
@@ -167,7 +168,8 @@ fun Moon.picture(
     parts: List<IconPart>,
     isOnLight: Boolean,
 ): Icon {
-    val spot = if (parts.size == 1) MoonSpot(24f, 24f, radius = 17f) else MoonSpot(33.5f, 13.5f, radius = 10f)
+    val isAlone = parts == listOf(IconPart.MOON)
+    val spot = if (isAlone) MoonSpot(24f, 24f, radius = 17f) else MoonSpot(33.5f, 13.5f, radius = 10f)
     val size = (ICON_SIZE * context.resources.displayMetrics.density).toInt()
     val drawnSize = if (pack.isPixelated) PIXELS else size
     val bitmap = Bitmap.createBitmap(drawnSize, drawnSize, Bitmap.Config.ARGB_8888)

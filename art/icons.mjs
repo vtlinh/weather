@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PACKS, PARTS } from "./packs.mjs";
+import { PACKS, PARTS, partsOf } from "./packs.mjs";
 import { cloudPath, CLOUD, HIGH_CLOUD } from "./shapes.mjs";
 import { svgOf, vectorOf } from "./write.mjs";
 
@@ -25,10 +25,10 @@ vector("icon_cut_high_cloud", [{ d: cloudPath(HIGH_CLOUD, 2.4), fill: "#FFFFFF" 
 
 const paint = [];
 const arrays = [];
-for (const [pack, { isPicture, draw }] of Object.entries(PACKS)) {
+for (const [pack, draw] of Object.entries(PACKS)) {
   const written = new Map();
   for (const theme of ["dark", "light"]) {
-    const parts = draw(theme === "light");
+    const parts = partsOf(draw, theme === "light");
     const items = PARTS.map((part) => {
       const content = parts[part];
       if (content === undefined) throw new Error(`${pack} lacks ${part}`);
@@ -38,7 +38,7 @@ for (const [pack, { isPicture, draw }] of Object.entries(PACKS)) {
       if (!written.has(key)) {
         const name = `icon_${pack}_${part}${theme === "light" ? "_on_light" : ""}`;
         written.set(key, `@drawable/${name}`);
-        if (isPicture) paint.push({ name, svg: svgOf(content) });
+        if (typeof content === "string") paint.push({ name, svg: svgOf(content) });
         else vector(name, content);
       }
       return written.get(key);

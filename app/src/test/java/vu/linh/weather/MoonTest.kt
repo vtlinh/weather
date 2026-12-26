@@ -54,14 +54,17 @@ class MoonTest {
         val left = 0 until 100
         val right = 100 until 200
 
+        // The pixels along an edge are only partly there.
+        val tolerance = 0.03
+
         fun check(
             angle: Double,
             litLeft: Double,
             litRight: Double,
         ) {
-            assertEquals("left at $angle", litLeft, litShare(Moon(angle, isSouthern = false), left), 0.03)
-            assertEquals("right at $angle", litRight, litShare(Moon(angle, isSouthern = false), right), 0.03)
-            assertEquals("left at $angle, south", litRight, litShare(Moon(angle, isSouthern = true), left), 0.03)
+            assertEquals("left at $angle", litLeft, litShare(Moon(angle, isSouthern = false), left), tolerance)
+            assertEquals("right at $angle", litRight, litShare(Moon(angle, isSouthern = false), right), tolerance)
+            assertEquals("left at $angle, south", litRight, litShare(Moon(angle, isSouthern = true), left), tolerance)
         }
         check(0.0, 0.0, 0.0)
         check(60.0, 0.0, 0.5)

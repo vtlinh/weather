@@ -458,7 +458,7 @@ function round(isLight) {
 }
 
 /** Most packs use the same parts in more than one icon, and draw what falls in the same places. */
-const shared = (draw) => (isLight) => {
+export const partsOf = (draw, isLight) => {
   const { rainAt, snowAt, fogAt, ...own } = draw(isLight);
   const parts = {
     front_cloud: own.cloud,
@@ -478,16 +478,4 @@ const shared = (draw) => (isLight) => {
 };
 
 /** By the names of IconPack. */
-export const PACKS = {
-  classic: { draw: shared(classic) },
-  simple: { draw: shared(simple) },
-  lines: { draw: shared(lines) },
-  fine: { draw: shared(fine) },
-  solid: { draw: shared(solid) },
-  paper: { draw: shared(paper), isPicture: true },
-  watercolor: { draw: shared(watercolor), isPicture: true },
-  pixels: { draw: shared(pixels) },
-  neon: { draw: shared(neon), isPicture: true },
-  glass: { draw: shared(glass), isPicture: true },
-  round: { draw: shared(round), isPicture: true },
-};
+export const PACKS = { classic, simple, lines, fine, solid, paper, watercolor, pixels, neon, glass, round };

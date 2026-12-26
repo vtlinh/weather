@@ -41,7 +41,7 @@ enum class IconPart(
     POSSIBLE_MORE_SNOW(R.layout.icon_snowing_later),
 
     /** The full one, of which [Moon] shows as much as is lit. */
-    MOON,
+    MOON(R.layout.icon_glowing),
 }
 
 /** How the rays of a pack's suns move. */
@@ -97,7 +97,7 @@ enum class IconPack(
     ROUND(R.string.icons_round, R.array.icons_round, R.array.icons_round_on_light, Rays.TURN),
     ;
 
-    /** Whether one sees through its clouds, so that what is behind them has to end there. */
+    /** Whether what is behind a cloud ends at it, with a gap, instead of the cloud covering it. */
     val cutsWhatIsBehind = rays == Rays.TURN_ALONE
 
     /** Null when this pack has nothing for that [part]. */
@@ -134,23 +134,27 @@ enum class IconPack(
         return if (fades) R.layout.icon_fading else part.moving
     }
 
-    /** The parts of the icon for [condition] from back to front, at night with the [moon] of then. By day that is null. */
+    /**
+     * The parts of the icon for [condition] from back to front, at night with the [moon] of then. By day that is null.
+     * Each comes with its picture on a dark or a light background.
+     */
     fun partsOf(
         context: Context,
         condition: Condition,
         moon: Moon?,
-        isOnLight: Boolean,
-    ): List<Pair<IconPart, Icon>> {
+    ): List<Pair<IconPart, (isOnLight: Boolean) -> Icon>> {
         val parts = condition.parts(isNight = moon != null)
-        return parts.mapNotNull { part ->
-            val picture =
-                if (part == IconPart.MOON && moon != null) {
-                    tint(context, moon.picture(context, this, parts, isOnLight), isOnLight)
-                } else {
-                    picture(context, part, isOnLight)
+        return parts
+            .filter { it == IconPart.MOON || picture(context, it, isOnLight = false) != null }
+            .map { part ->
+                part to { isOnLight ->
+                    if (part == IconPart.MOON) {
+                        tint(context, checkNotNull(moon).picture(context, this, parts, isOnLight), isOnLight)
+                    } else {
+                        checkNotNull(picture(context, part, isOnLight))
+                    }
                 }
-            picture?.let { part to it }
-        }
+            }
     }
 
     /** The whole icon, as [partsOf] describes it. */
@@ -160,8 +164,11 @@ enum class IconPack(
         moon: Moon?,
         isOnLight: Boolean,
     ): Drawable {
-        val parts = partsOf(context, condition, moon, isOnLight).map { (_, picture) -> picture.loadDrawable(context) }
-        return LayerDrawable(parts.toTypedArray())
+        val pictures =
+            partsOf(context, condition, moon).map { (_, picture) ->
+                picture(isOnLight).loadDrawable(context)
+            }
+        return LayerDrawable(pictures.toTypedArray())
     }
 }
 

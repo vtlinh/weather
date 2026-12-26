@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 import kotlin.math.abs
 
 private const val COLUMN = 180
@@ -149,11 +150,23 @@ class IconPackTest {
         assertEquals(0, show(Condition.RAIN, WidgetLook(movesIcons = true)).movements().size)
     }
 
+    /** Only their order says which picture belongs to which part. */
+    @Test
+    fun `has the parts in the order in which they are drawn`() {
+        val parts = File("../art/packs.mjs").readText().substringAfter("PARTS = [").substringBefore("]")
+        val drawn = Regex("\"(\\w+)\"").findAll(parts).map { it.groupValues[1] }.toList()
+        assertEquals(drawn, IconPart.entries.map { it.name.lowercase() })
+        for (array in listOf(R.array.icons_classic, R.array.icons_round_on_light)) {
+            assertEquals(drawn.size, context.resources.obtainTypedArray(array).length())
+        }
+    }
+
     @Test
     fun `every movement begins again where it ended`() {
         val icons = Condition.entries.map { show(it, WidgetLook(movesIcons = true)) }
+        val night = show(Condition.CLEAR, WidgetLook(movesIcons = true), isDay = false)
         val movements =
-            (icons + show(Condition.CLEAR, WidgetLook(icons = IconPack.GLASS, movesIcons = true)))
+            (icons + night + show(Condition.CLEAR, WidgetLook(icons = IconPack.GLASS, movesIcons = true)))
                 .flatMap { it.findViewById<View>(R.id.icon).movements() }
         for (flipper in movements) {
             val animation = flipper.inAnimation

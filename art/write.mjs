@@ -1,4 +1,4 @@
-// Turns shapes into a VectorDrawable or an SVG.
+// Turns shapes into a VectorDrawable, and SVG elements into an SVG.
 
 const fillXml = ({ from, to, colors }) => `
         <aapt:attr name="android:fillColor">
@@ -46,22 +46,5 @@ ${paths.join("\n")}
 `;
 }
 
-export const svgOf = (content) => {
-  const inside = typeof content === "string" ? content : content.map(shapeSvg).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="256" height="256">${inside}</svg>`;
-};
-
-let count = 0;
-function shapeSvg({ d, fill, stroke, width, alpha, clip }) {
-  const id = `s${count++}`;
-  let defs = "";
-  let paint = fill ?? "none";
-  if (typeof fill === "object") {
-    paint = `url(#${id})`;
-    const [[x1, y1], [x2, y2]] = [fill.from, fill.to];
-    defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop stop-color="${fill.colors[0]}"/><stop offset="1" stop-color="${fill.colors[1]}"/></linearGradient>`;
-  }
-  if (clip) defs += `<clipPath id="c${id}"><path d="${clip}"/></clipPath>`;
-  const line = stroke ? ` stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"` : "";
-  return `<defs>${defs}</defs><path d="${d}" fill="${paint}"${line}${alpha ? ` opacity="${alpha}"` : ""}${clip ? ` clip-path="url(#c${id})"` : ""}/>`;
-}
+export const svgOf = (inside) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="256" height="256">${inside}</svg>`;
