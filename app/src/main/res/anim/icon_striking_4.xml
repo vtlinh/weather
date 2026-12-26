@@ -7,19 +7,19 @@
     <alpha
         android:duration="20"
         android:fromAlpha="0"
-        android:startOffset="240"
+        android:startOffset="330"
         android:toAlpha="1" />
 
     <alpha
         android:duration="450"
         android:fromAlpha="1"
         android:interpolator="@interpolator/icon_flickering"
-        android:startOffset="340"
+        android:startOffset="410"
         android:toAlpha="0" />
 
     <alpha
-        android:duration="300"
+        android:duration="400"
         android:fromAlpha="1"
-        android:startOffset="1400"
+        android:startOffset="1000"
         android:toAlpha="0" />
 </set>

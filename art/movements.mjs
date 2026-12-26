@@ -11,7 +11,7 @@ const FALLS = {
   snowing: { round: 2400, from: -12, to: 10, fade: 360 },
 };
 /** In milliseconds. Each step shows more of the bolt than the one before, the last one all of it. */
-const STRIKE = { round: 2000, steps: 4, step: 80, blend: 20, flicker: 100, flickering: 450, fades: 1400, fade: 300 };
+const STRIKE = { round: 2000, steps: 4, step: 110, blend: 20, flicker: 80, flickering: 450, fades: 1000, fade: 400 };
 
 const element = (name, attributes) => {
   const lines = Object.entries(attributes)
@@ -35,17 +35,14 @@ ${elements.join("\n")}</set>
 function fall({ round, from, to, fade: fading }, index) {
   const steady = 'interpolator="@android:anim/linear_interpolator"';
   const start = (round * index) / FALLING;
-  const begins = [
-    [from, to, { duration: round }],
-    [0, 1, { duration: fading }],
-  ];
   if (index === 0) {
-    const ends = fade(1, 0, { duration: fading, startOffset: round - fading });
     return set("It stays unseen at the end, until the next fall.", ['fillAfter="true"', steady], [
-      move(...begins[0]), fade(...begins[1]), ends,
+      move(from, to, { duration: round }),
+      fade(0, 1, { duration: fading }),
+      fade(1, 0, { duration: fading, startOffset: round - fading }),
     ]);
   }
-  const middle = to - ((to - from) * index) / FALLING;
+  const middle = Math.round((to - ((to - from) * index) / FALLING) * 100) / 100;
   // Neither half counts during the other one, which Android sees to only when told so.
   const first = { fillEnabled: true };
   const second = { fillEnabled: true, fillBefore: false, startOffset: start };

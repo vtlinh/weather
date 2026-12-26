@@ -12,6 +12,6 @@
     <alpha
         android:duration="1"
         android:fromAlpha="1"
-        android:startOffset="100"
+        android:startOffset="130"
         android:toAlpha="0" />
 </set>

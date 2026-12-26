@@ -190,7 +190,7 @@ class IconPackTest {
     fun `the sun comes up from behind the horizon, and goes down behind it`() {
         val (setting, rising) = sunMovements()
         for (sun in listOf(setting, rising)) {
-            // The horizon is at 34 of 48.
+            // It goes down until just above the line of the horizon, at 34 of 48.
             val icon = sun.parent as View
             assertEquals(icon.height * 34 / 48f, sun.height.toFloat(), 1f)
             assertTrue("cuts off what is below", (sun.parent as ViewGroup).clipChildren)
@@ -231,14 +231,10 @@ class IconPackTest {
             assertEquals(
                 "$pack",
                 listOf(listOf(0), listOf(1), listOf(2), listOf(3)),
-                listOf(40L, 120L, 200L, 300L).map(::seenAt),
+                listOf(60L, 170L, 280L, 400L).map(::seenAt),
             )
-            val flashes =
-                (300L..1300L step 10).map { seenAt(it).size }.zipWithNext().count { (before, after) ->
-                    before <
-                        after
-                }
-            assertEquals("$pack", 3, flashes)
+            val shown = (400L..1400L step 10).map { seenAt(it).size }
+            assertEquals("$pack flashes", 3, shown.indices.drop(1).count { shown[it] > shown[it - 1] })
             assertEquals("$pack", emptyList<Int>(), seenAt(1900))
         }
     }

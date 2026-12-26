@@ -23,7 +23,7 @@ fun CharSequence.withShadow(
         setSpan(TextAppearanceSpan(context, style), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-/** This icon on a shadow of the color [color], with one of [every] pixels in each direction. */
+/** This icon on a shadow of the color [color], with a pixel for each [every] of the screen's in both directions. */
 fun Icon.withShadow(
     context: Context,
     color: Int,

@@ -6,7 +6,7 @@
     <translate
         android:duration="1920"
         android:fillEnabled="true"
-        android:fromYDelta="-7.600000000000001%"
+        android:fromYDelta="-7.6%"
         android:toYDelta="10%" />
 
     <alpha
@@ -22,7 +22,7 @@
         android:fillEnabled="true"
         android:fromYDelta="-12%"
         android:startOffset="1920"
-        android:toYDelta="-7.600000000000001%" />
+        android:toYDelta="-7.6%" />
 
     <alpha
         android:duration="360"

@@ -80,7 +80,7 @@ private val STRIKING =
  */
 class IconLayer(
     val movement: Int?,
-    /** One of several small things, whose picture is as sharp with fewer pixels. */
+    /** A drop, or a bolt that isn't whole yet: too small or too short to see that its picture has fewer pixels. */
     val isSmall: Boolean = false,
     val picture: (isOnLight: Boolean) -> Icon,
 )
@@ -259,7 +259,11 @@ enum class IconPack(
             val layers =
                 dark.indices.map { index ->
                     val movement = if (isMoving) movementOf(part, parts, index, dark.size) else null
-                    IconLayer(movement, isSmall = dark.size > 1) { if (it) light[index] else dark[index] }
+                    val isWholeBolt = part == IconPart.BOLT && index == dark.lastIndex
+                    IconLayer(
+                        movement,
+                        isSmall = dark.size > 1 && !isWholeBolt,
+                    ) { if (it) light[index] else dark[index] }
                 }
             if (part == IconPart.BOLT && !isMoving) layers.takeLast(1) else layers
         }
