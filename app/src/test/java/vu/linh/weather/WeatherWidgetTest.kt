@@ -270,7 +270,11 @@ class WeatherWidgetTest {
             store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
             val name = "widget-highlights-${felt.toInt()}-${gusts.toInt()}-${uv.toInt()}"
             for (height in listOf(50f, 100f)) draw(250f, height, "$name-$height").assertNothingClipped(name)
-            return draw(384f, 118f, name).textsIn(R.id.highlights).singleOrNull()
+            val widget = draw(384f, 118f, name)
+            val line = widget.textsIn(R.id.highlights).singleOrNull() ?: return null
+            val centers = listOf(R.id.temperature, R.id.highlights).map { widget.centerOf(it) }
+            assertEquals("$line is below the temperature", centers[0], centers[1], 1f)
+            return line
         }
         assertEquals(null, highlightsWith(felt = 26.0, gusts = 30.0, uv = 5.4))
         assertEquals("Feels like 31°", highlightsWith(felt = 31.0, gusts = 49.0, uv = 5.4))
@@ -654,6 +658,14 @@ class WeatherWidgetTest {
                 view.layout.getLineWidth(0) <= view.width && view.layout.height <= view.height,
             )
         }
+    }
+
+    /** Of the first line of the text [id], across the widget. */
+    private fun View.centerOf(id: Int): Float {
+        val text = findViewById<TextView>(id)
+        val place = Rect().also(text::getDrawingRect)
+        (this as ViewGroup).offsetDescendantRectToMyCoords(text, place)
+        return place.left + (text.layout.getLineLeft(0) + text.layout.getLineRight(0)) / 2
     }
 
     /** That the texts of neighboring days or hours keep [gap] pixels apart. */

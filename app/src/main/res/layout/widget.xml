@@ -113,7 +113,7 @@
             android:layout_height="0dp"
             android:layout_weight="90">
 
-            <!-- Below the current weather, which stays in the middle. -->
+            <!-- Below the current weather, which stays in the middle, and centered with its temperature. -->
             <LinearLayout
                 android:id="@+id/highlights_line"
                 android:layout_width="match_parent"
@@ -135,17 +135,23 @@
                     android:orientation="horizontal"
                     android:weightSum="100">
 
+                    <!-- Its middle and the temperature's are both at 23. -->
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="4" />
+
                     <TextView
                         android:id="@+id/highlights"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="42"
+                        android:layout_weight="38"
                         android:autoSizeMaxTextSize="200dp"
                         android:autoSizeMinTextSize="5dp"
                         android:autoSizeTextType="uniform"
                         android:ellipsize="end"
                         android:fallbackLineSpacing="false"
-                        android:gravity="start|center_vertical"
+                        android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="@color/widget_day"
@@ -163,7 +169,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="15"
+                    android:layout_weight="13"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
@@ -180,7 +186,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="27"
+                    android:layout_weight="20"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
@@ -194,12 +200,17 @@
                         android:autoSizeMinTextSize="5dp"
                         android:autoSizeTextType="uniform"
                         android:fontFamily="sans-serif-light"
-                        android:gravity="start|center_vertical"
+                        android:gravity="center"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:textColor="@color/widget_text"
                         tools:text="25°" />
                 </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="9" />
 
                 <FrameLayout
                     android:layout_width="0dp"

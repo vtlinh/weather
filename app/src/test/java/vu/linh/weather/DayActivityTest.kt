@@ -1,9 +1,12 @@
 package vu.linh.weather
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +50,7 @@ class DayActivityTest {
 
     private fun DayActivity.firstAndLastHour() = listOf(rows()[1], rows().last()).map { it.first() }
 
-    private fun DayActivity.checkAndSave(name: String) {
+    private fun DayActivity.checkAndSave(name: String): Bitmap {
         val window = window.decorView
         assertTrue("${window.width}", window.width > 0)
         for (text in window.descendants().filterIsInstance<TextView>().filter { it.text.isNotEmpty() }) {
@@ -64,7 +67,7 @@ class DayActivityTest {
                 text.layout.getLineWidth(0) <= text.width - text.paddingLeft - text.paddingRight,
             )
         }
-        window.saveScreenshot(name)
+        return window.saveScreenshot(name)
     }
 
     @Test
@@ -87,6 +90,7 @@ class DayActivityTest {
     @Config(qualifiers = "w320dp-h780dp-notnight-xhdpi")
     fun `shows another day from 7 AM to 9 PM`() {
         store.temperatureUnit = TemperatureUnit.FAHRENHEIT
+        store.look = WidgetLook(WidgetTheme.PHONE)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val tomorrow = open(1)
         assertEquals("Thursday, December 24", tomorrow.text(R.id.title))
@@ -98,7 +102,31 @@ class DayActivityTest {
     @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi", fontScale = 1.5f)
     fun `fits with large texts`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        open(1).checkAndSave("day-large")
+        val day = open(1)
+        assertEquals(1.5f, day.resources.configuration.fontScale)
+        day.checkAndSave("day-large")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi")
+    fun `looks like the widget, whatever the phone's theme`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+
+        /** Left of the texts, halfway down. */
+        fun colorOf(
+            name: String,
+            look: WidgetLook,
+        ): Int {
+            store.look = look
+            val picture = open(1).checkAndSave(name)
+            return picture.getPixel(picture.width / 10, picture.height / 2)
+        }
+        assertEquals(Color.BLACK, colorOf("day-plain", WidgetLook()))
+        val blue = WidgetLook(background = BackgroundColor.BLUE)
+        assertEquals(BackgroundColor.BLUE.dark, colorOf("day-blue", blue))
+        assertNotEquals("frosted", BackgroundColor.BLUE.dark, colorOf("day-glass-blue", blue.copy(isFrosted = true)))
+        colorOf("day-glass", WidgetLook(isFrosted = true))
+        colorOf("day-glass-light", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE, isFrosted = true))
     }
 
     @Test
