@@ -1,9 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Weather" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <!-- Not Theme.DeviceDefault, which every phone maker restyles: the app looks the same on all phones. -->
+    <style name="Theme.Weather.Plain" parent="@android:style/Theme.Material.Light">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="Theme.Weather.PlainDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert" />
+
+    <style name="Theme.Weather" parent="Theme.Weather.Plain">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/screen</item>
+        <item name="android:statusBarColor">@color/screen</item>
+        <item name="android:navigationBarColor">@color/screen</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:buttonStyle">@style/Button</item>
+        <item name="android:switchStyle">@style/Switch</item>
+        <item name="android:alertDialogTheme">@style/Theme.Weather.Dialog</item>
+    </style>
+
+    <style name="Theme.Weather.Dialog" parent="Theme.Weather.PlainDialog">
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
     </style>
 
     <!-- A window over whatever is on the screen. -->

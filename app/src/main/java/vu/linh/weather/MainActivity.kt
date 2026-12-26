@@ -10,11 +10,14 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -172,21 +175,32 @@ class MainActivity : Activity() {
         val isLight =
             look.theme == WidgetTheme.LIGHT ||
                 (look.theme == WidgetTheme.PHONE && !resources.configuration.isNightModeActive)
-        val density = resources.displayMetrics.density
         val circles = findViewById<LinearLayout>(R.id.background_colors)
         for ((index, color) in BackgroundColor.entries.withIndex()) {
             val circle = circles.getChildAt(index) as ImageView
             circle.isSelected = color == look.background
-            circle.setImageDrawable(
-                GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (isLight) color.light else color.dark)
-                    setSize((34 * density).toInt(), (34 * density).toInt())
-                    val edge = if (circle.isSelected) R.color.text_primary else R.color.circle_edge
-                    setStroke(((if (circle.isSelected) 3 else 1) * density).toInt(), getColor(edge))
-                },
-            )
+            circle.setImageDrawable(colorCircle(if (isLight) color.light else color.dark, circle.isSelected))
         }
+    }
+
+    /** The chosen one has a ring, with a gap between them, because the two can have the same color. */
+    private fun colorCircle(
+        color: Int,
+        isChosen: Boolean,
+    ): Drawable {
+        fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
+
+        fun oval(size: Int) =
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setSize(px(size), px(size))
+            }
+        val ring = oval(32)
+        if (isChosen) ring.setStroke(px(2), getColor(R.color.accent))
+        val circle = oval(24)
+        circle.setColor(color)
+        circle.setStroke(px(1), getColor(R.color.circle_edge))
+        return LayerDrawable(arrayOf(ring, circle)).apply { setLayerGravity(1, Gravity.CENTER) }
     }
 
     /** Also refreshes, because the last forecast can lack what the person turned on. */
@@ -215,7 +229,7 @@ class MainActivity : Activity() {
         onChange: (Int) -> Unit,
     ) {
         val spinner = findViewById<Spinner>(id)
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, choices)
+        val adapter = ArrayAdapter(this, R.layout.chosen, choices)
         adapter.setDropDownViewResource(R.layout.choice)
         spinner.adapter = adapter
         spinner.setSelection(selected)
@@ -242,7 +256,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         showWeather()
-        if (store.followsPhone || store.place != null) refresh()
+        // One can take more than a minute while GPS looks for the phone. A second one would only wait for the first.
+        if (refreshesRunning == 0 && (store.followsPhone || store.place != null)) refresh()
         showUpdate()
         updates.runThenShow({ updater.check(atMostEvery = Duration.ofMinutes(10)) }) { showUpdate() }
     }
@@ -260,15 +275,16 @@ class MainActivity : Activity() {
     private fun checkForUpdate() {
         // So that the app can say when an update is ready.
         askForNotifications(REQUEST_NOTIFICATIONS)
-        updateStatus.setText(R.string.checking_for_update)
+        updateStatus.say(R.string.checking_for_update)
         updates.runThenShow({ updater.check() }) { worked ->
             showUpdate()
-            updateStatus.text =
+            updateStatus.say(
                 when {
-                    !worked -> getText(R.string.update_check_failed)
-                    updater.readyVersion == null -> getText(R.string.up_to_date)
+                    !worked -> R.string.update_check_failed
+                    updater.readyVersion == null -> R.string.up_to_date
                     else -> null
-                }
+                },
+            )
         }
     }
 
@@ -286,11 +302,11 @@ class MainActivity : Activity() {
 
     private fun installUpdate() {
         if (!packageManager.canRequestPackageInstalls()) {
-            updateStatus.setText(R.string.allow_install)
+            updateStatus.say(R.string.allow_install)
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        updateStatus.setText(R.string.installing_update)
+        updateStatus.say(R.string.installing_update)
         val install = {
             try {
                 updater.install()
@@ -302,7 +318,7 @@ class MainActivity : Activity() {
                 false
             }
         }
-        updates.runThenShow(install) { started -> if (!started) updateStatus.setText(R.string.update_failed) }
+        updates.runThenShow(install) { started -> if (!started) updateStatus.say(R.string.update_failed) }
     }
 
     override fun onDestroy() {
@@ -320,7 +336,7 @@ class MainActivity : Activity() {
     ) {
         when (requestCode) {
             REQUEST_LOCATION -> {
-                if (phoneLocation.isAllowed) followPhone() else showStatus(R.string.location_denied)
+                if (phoneLocation.isAllowed) followPhone() else status.say(R.string.location_denied)
             }
 
             REQUEST_NOTIFICATIONS_OR_SETTINGS -> {
@@ -341,9 +357,9 @@ class MainActivity : Activity() {
 
     /** Says how it went under the button when the person asked for it there, which can be far from the status line. */
     private fun refresh(isAsked: Boolean = false) {
-        refreshStatus.text = null
+        refreshStatus.say(null)
         // Whatever it said about the last one is over.
-        showStatus(if (isAsked) null else R.string.getting_weather)
+        status.say(if (isAsked) null else R.string.getting_weather)
         refreshesRunning++
         refreshes.runThenShow(getWeather) { refreshed ->
             refreshesRunning--
@@ -354,7 +370,7 @@ class MainActivity : Activity() {
                     store.forecast != null -> R.string.showing_saved_weather
                     else -> R.string.no_weather
                 }
-            if (isAsked) refreshStatus.setText(problem ?: R.string.weather_refreshed) else showStatus(problem)
+            if (isAsked) refreshStatus.say(problem ?: R.string.weather_refreshed) else status.say(problem)
             showWeather()
             // Apart, because in some countries they take long.
             warnings.runThenShow({ WarningUpdater.refresh(applicationContext, get = get) }) { showWeather() }
@@ -444,7 +460,7 @@ class MainActivity : Activity() {
         title: Int,
         onChosen: (Place) -> Unit,
     ) {
-        showStatus(R.string.searching)
+        status.say(R.string.searching)
         val findOrFail = {
             try {
                 find()
@@ -455,7 +471,7 @@ class MainActivity : Activity() {
             }
         }
         searches.runThenShow(findOrFail) { found ->
-            showStatus(null)
+            status.say(null)
             if (found.isNullOrEmpty()) {
                 // Not in the status line, which the weather's own progress overwrites.
                 AlertDialog
@@ -473,8 +489,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showStatus(message: Int?) {
-        status.text = message?.let(::getText)
+    /** Takes room on the screen only while there is a [message]. */
+    private fun TextView.say(message: Int?) {
+        // Before its text, because a screen reader hears only of what is shown.
+        visibility = if (message == null) View.GONE else View.VISIBLE
+        text = message?.let(::getText)
     }
 
     /** Runs [work] off the main thread, then [show] with its result unless the screen is gone. */

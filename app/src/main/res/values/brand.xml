@@ -21,10 +21,20 @@
     <color name="moon">#F3E3B0</color>
     <color name="moon_light">#E0B04A</color>
     <dimen name="widget_corner">24dp</dimen>
-    <color name="screen">#FAFAFA</color>
-    <color name="circle_edge">#9E9E9E</color>
-    <color name="text_primary">#212121</color>
-    <color name="text_secondary">#616161</color>
+
+    <!-- The app's own screens. -->
+    <color name="screen">#F1F5FA</color>
+    <color name="card">#FFFFFF</color>
+    <color name="field">#EAF0F7</color>
+    <color name="accent">#1A5CA6</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="tonal">#D8E6F8</color>
+    <color name="on_tonal">#123E70</color>
+    <color name="sky_top">#6FA8E0</color>
+    <color name="sky_bottom">#CFE3F7</color>
+    <color name="circle_edge">#76818D</color>
+    <color name="text_primary">#1B2430</color>
+    <color name="text_secondary">#515C69</color>
     <color name="rain">#1A5CA6</color>
     <color name="warning">#8F4A00</color>
 </resources>
