@@ -31,6 +31,7 @@ data class Moon(
         paint.color = color
         paint.alpha = SHADE
         canvas.drawCircle(spot.x, spot.y, spot.radius, paint)
+        // Also makes it solid again.
         paint.color = color
         canvas.save()
         // From full to new moon, the other side is lit.
@@ -101,13 +102,17 @@ class MoonSpot(
 
 private const val ICON_SIZE = 48
 
-/** At night, with the [moon] of then. By day that is null. */
+/** The icon to show, at night with the [moon] of then. By day that is null. */
 fun Condition.icon(
     context: Context,
     moon: Moon?,
     isOnLight: Boolean,
 ): Icon {
-    if (moon == null || moonSpot == null) return Icon.createWithResource(context, if (isOnLight) lightIcon else icon)
+    if (moon == null ||
+        moonSpot == null
+    ) {
+        return Icon.createWithResource(context, if (isOnLight) lightDayIcon else dayIcon)
+    }
     val size = (ICON_SIZE * context.resources.displayMetrics.density).toInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

@@ -348,8 +348,8 @@ class WeatherWidget : AppWidgetProvider() {
                         column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
                         // Beside an umbrella, the number would get too small in a narrow column.
                         val hasRoom = shown.size * COLUMN_WIDTH <= HOURS_WIDTH
-                        val text = if (hasRoom) R.string.umbrella_percent else R.string.percent
-                        if (showsChance) column.showChance(context, text, moment.chanceOfRain)
+                        val format = if (hasRoom) R.string.umbrella_percent else R.string.percent
+                        if (showsChance) column.showChance(context, format, moment.chanceOfRain)
                     }
                 }
                 views.addView(R.id.hours, column)
@@ -407,10 +407,10 @@ class WeatherWidget : AppWidgetProvider() {
         /** An unknown [percent] keeps its place empty, so that the columns stay level. */
         private fun RemoteViews.showChance(
             context: Context,
-            text: Int,
+            format: Int,
             percent: Int?,
         ) {
-            setTextViewText(R.id.chance, percent?.let { context.getString(text, it) }.orEmpty())
+            setTextViewText(R.id.chance, percent?.let { context.getString(format, it) }.orEmpty())
             setVisible(R.id.chance, true)
         }
 

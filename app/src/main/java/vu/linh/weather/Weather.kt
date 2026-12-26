@@ -274,11 +274,11 @@ enum class TemperatureUnit(
     fun speed(kmPerHour: Double): Int = (if (this == CELSIUS) kmPerHour else kmPerHour / 1.609344).roundToInt()
 }
 
-/** The icons for a light background are the same with darker clouds. Those with a [moonSpot] show the moon at night. */
+/** The icons for a light background are the same with darker clouds. Those with a [moonSpot] show the moon at night, the others look the same as by day. */
 enum class Condition(
     val label: Int,
-    val icon: Int,
-    val lightIcon: Int,
+    val dayIcon: Int,
+    val lightDayIcon: Int,
     val moonSpot: MoonSpot? = null,
     val isWet: Boolean = false,
 ) {
