@@ -1,0 +1,48 @@
+name: compare-forecasts
+
+# Temporary: see comparison/README.md.
+on:
+  schedule:
+    # Not on the full hour, when GitHub is busiest and drops runs.
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compare-forecasts
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Collect and encrypt
+        env:
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          PIRATE_WEATHER_API_KEY: ${{ secrets.PIRATE_WEATHER_API_KEY }}
+          COMPARISON_STATIONS: ${{ secrets.COMPARISON_STATIONS }}
+        run: |
+          python3 comparison/collect.py | gzip |
+            openssl cms -encrypt -binary -outform DER -aes-256-cbc \
+              -out "$RUNNER_TEMP/answers" comparison/public-key.pem
+      - name: Save on the forecast-data branch
+        run: |
+          # The first run creates the branch. When only the fetch failed, the push is refused and nothing is lost.
+          if git fetch --depth 1 origin forecast-data; then
+            git switch -c forecast-data FETCH_HEAD
+          else
+            git switch --orphan forecast-data
+          fi
+          file="$(date -u +%Y-%m-%dT%H%M).json.gz.cms"
+          mv "$RUNNER_TEMP/answers" "$file"
+          git add "$file"
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Save the forecasts of $file"
+          git push origin forecast-data
