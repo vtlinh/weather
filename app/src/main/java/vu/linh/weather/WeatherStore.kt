@@ -73,6 +73,8 @@ class WeatherStore(
         preferences
             .edit()
             .remove("forecast")
+            // Two addresses in one city have the same name.
+            .remove("forecast_place")
             .remove("told_of_rain_until")
             .remove("told_of_warnings")
             .apply()
@@ -207,6 +209,7 @@ class WeatherStore(
                 .putString("home", value?.place?.toJson())
                 .putString("home_address", value?.fullName)
                 .remove("home_forecast")
+                .remove("home_forecast_place")
                 .apply()
 
     /** Whether the widget also shows the weather at home while the person is away. */

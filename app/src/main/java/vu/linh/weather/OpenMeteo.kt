@@ -171,7 +171,9 @@ object OpenMeteo {
     }
 }
 
-/** A search result. [fullName] is its address or, of a city, also has the region, to tell those of the same name apart. */
+/**
+ * A search result. [fullName] is its address. Of a city, it also has the region, to tell those of the same name apart.
+ */
 data class City(
     val place: Place,
     val fullName: String,
