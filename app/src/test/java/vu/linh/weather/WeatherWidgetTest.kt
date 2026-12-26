@@ -331,6 +331,50 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `shows the line and the sun only when chosen`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 24
+        for (showsChance in listOf(true, false)) {
+            store.showsChanceOfRain = showsChance
+
+            fun drawn(name: String) =
+                draw(384f, 220f, "widget-$name-${if (showsChance) "chance" else "no-chance"}", start = Start(hour = 4))
+                    .also { it.assertNothingClipped(name) }
+
+            /** How many different ones there are. */
+            fun View.temperatureHeights() =
+                findViewById<ViewGroup>(R.id.hours)
+                    .columns()
+                    .filter { it.textsIn(R.id.temperatures) != listOf("") }
+                    .map { it.middleOf(R.id.temperatures) }
+                    .distinct()
+                    .size
+            store.showsTemperatureLine = false
+            store.showsSunTimes = true
+            val withoutLine = drawn("no-line")
+            assertFalse(withoutLine.findViewById<View>(R.id.curve).isShownIn(withoutLine))
+            assertFalse(withoutLine.descendants().any { it.id == R.id.dot && it.isShownIn(withoutLine) })
+            assertEquals(1, withoutLine.temperatureHeights())
+            assertTrue("4:33 PM" in withoutLine.textsIn(R.id.time))
+
+            store.showsSunTimes = false
+            assertEquals(
+                listOf("2 PM", "3 PM", "4 PM", "5 PM", "6 PM", "7 PM"),
+                drawn("no-line-no-sun").textsIn(R.id.time).takeLast(6),
+            )
+            store.showsTemperatureLine = true
+            val withLine = drawn("no-sun")
+            assertTrue(withLine.findViewById<View>(R.id.curve).isShownIn(withLine))
+            assertTrue(withLine.temperatureHeights() > 1)
+
+            // The launcher keeps the view it has, and only applies what is new.
+            store.showsTemperatureLine = false
+            WeatherWidget.draw(context, SAMPLE_TIME).reapply(context, withLine)
+            assertFalse(withLine.findViewById<View>(R.id.curve).isShownIn(withLine))
+        }
+    }
+
+    @Test
     fun `leaves the sun out where it doesn't rise, and with hours far apart`() {
         store.hoursShown = 12
         store.hoursPerLine = 12

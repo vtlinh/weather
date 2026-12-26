@@ -219,14 +219,15 @@ data class Weather(
         return hours.filter { it.time > current }.filterIndexed { index, _ -> (index + 1) % step == 0 }.take(count)
     }
 
-    /** The [hoursFrom] now on, and between them the sunrises and sunsets, unless the hours are too far apart for those. */
+    /** The [hoursFrom] now on, [withSun] with the sunrises and sunsets between them, unless they are too far apart for those. */
     fun timelineFrom(
         now: Instant,
         count: Int,
-        step: Int = 1,
+        step: Int,
+        withSun: Boolean,
     ): List<Moment> {
         val hours = hoursFrom(now, count, step)
-        if (hours.isEmpty() || step > MAX_STEP_WITH_SUN) return hours
+        if (!withSun || hours.isEmpty() || step > MAX_STEP_WITH_SUN) return hours
         val current = now.atZone(zone).toLocalDateTime()
         val sun =
             forecast.flatMap { day ->

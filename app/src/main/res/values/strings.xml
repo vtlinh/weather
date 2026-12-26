@@ -95,6 +95,8 @@
     <string name="allow_notifications_help">Weather can send a notification shortly before rain or snow, and when there is an official warning of severe weather. Between 9 PM and 7 AM it only sends the most serious warnings. For that, allow its notifications.</string>
     <string name="feels_like">Use “feels like” temperatures</string>
     <string name="chance_of_rain">Show chance of rain or snow</string>
+    <string name="temperature_line">Show line through hourly temperatures</string>
+    <string name="sun_times">Show sunrise and sunset between hours</string>
     <string name="widget_theme">Widget theme</string>
     <!-- In the order of WidgetTheme. -->
     <string-array name="theme_choices">

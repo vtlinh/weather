@@ -115,6 +115,8 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.home_button).setOnClickListener { askForHome() }
         turnOnOrOff(R.id.feels_like, store::showsFeelsLike)
         turnOnOrOff(R.id.chance_of_rain, store::showsChanceOfRain)
+        turnOnOrOff(R.id.temperature_line, store::showsTemperatureLine)
+        turnOnOrOff(R.id.sun_times, store::showsSunTimes)
         turnOnOrOff(R.id.shows_home, store::showsHome)
         showHome()
 
