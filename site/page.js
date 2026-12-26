@@ -39,18 +39,20 @@ function show(weather, whose) {
     "Below them are the next hours, with sunrise, sunset and the chance of rain.");
 }
 
-let hasWeather = false;
+/** The weather in the widget, to tell when it is new. */
+let shown = null;
 
 async function refresh() {
   try {
     const weather = await newYorkWeather();
-    show(weather, "New York's weather now");
-    hasWeather = true;
+    // Drawn again, it would start again from today and its sky would jump.
+    if (JSON.stringify(weather) !== shown) show(weather, "New York's weather now");
+    shown = JSON.stringify(weather);
     condition = askedSky ?? weather.now.condition;
   } catch (error) {
     console.warn("No weather for New York", error);
     // Otherwise the last weather stays.
-    if (!hasWeather) show(SAMPLE, "sample weather");
+    if (shown === null) show(SAMPLE, "sample weather");
   }
   draw();
 }
