@@ -25,7 +25,6 @@ import java.util.concurrent.TimeoutException
 class PhoneLocation(
     private val context: Context,
     private val get: (String) -> String = ::httpGet,
-    private val now: () -> Instant = Instant::now,
     private val askGps: (PhoneLocation) -> Location? = PhoneLocation::locationFromGps,
 ) {
     private val store = WeatherStore(context)
@@ -41,37 +40,35 @@ class PhoneLocation(
     val isAllowedInBackground: Boolean
         get() = context.checkSelfPermission(ACCESS_BACKGROUND_LOCATION) == PERMISSION_GRANTED
 
-    /** Where the phone is now, or null when that or its name can't be found. Blocking. */
+    /**
+     * Where the phone is now. Null when the last place is still the best there is, because nothing else can be found,
+     * named or trusted. Blocking.
+     *
+     * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
+     * or a bus, that can be another country. So it counts only near where GPS last found the phone. GPS often sees
+     * nothing indoors: then the phone is still near where GPS last said, and a guess far from there counts only if GPS
+     * never said anything.
+     */
     fun find(): Place? {
         if (!isAllowed) return null
-        val spot = currentSpot() ?: return null
-        val name = nameOf(spot) ?: return null
-        return name.at(spot.latitude, spot.longitude)
-    }
-
-    /**
-     * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
-     * or a bus, that can be another country. So GPS has to confirm it, until it has done so near there. GPS often sees
-     * nothing indoors: then the guess counts, unless the phone can't have got there from where it surely was. Far from
-     * any known network, as at sea, there is only GPS.
-     */
-    private fun currentSpot(): Spot? {
         val guess = guess()?.toSpot()
         val lastSure = store.sureSpot
         val isNearLastSure = guess != null && lastSure != null && lastSure.metersTo(guess) < NEAR
-        val sure = if (isNearLastSure) guess else askGps(this)?.toSpot()
+        if (guess != null) store.askedPhoneAt = Instant.now()
+        if (isNearLastSure) return guess.named()
+        val sure = askGps(this)?.toSpot()
         if (sure != null) {
+            store.askedPhoneAt = Instant.now()
+            // Never a guess, or many small moves would lead anywhere without GPS.
             store.sureSpot = sure
-            store.wrongSpot = null
-            return sure
         }
-        if (guess == null || lastSure == null) return guess
-        val isStillWrong = store.wrongSpot?.let { it.metersTo(guess) < NEAR } ?: false
-        if (!isStillWrong && lastSure.canReach(guess)) return guess
-        // The same networks will go on saying so, also once there was time enough to get there.
-        store.wrongSpot = guess
-        return lastSure
+        val isLastPlaceNear = lastSure != null && store.place?.let { it.spot.metersTo(lastSure) < NEAR } ?: false
+        // The last place can be a newer guess near where GPS was sure, so it is kept.
+        if (sure == null && isLastPlaceNear) return null
+        return (sure ?: lastSure ?: guess)?.named()
     }
+
+    private fun Spot.named(): Place? = nameOf(this)?.at(latitude, longitude)
 
     private fun guess(): Location? =
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -100,7 +97,11 @@ class PhoneLocation(
         val found = CompletableFuture<Location?>()
         val cancel = CancellationSignal()
         manager.getCurrentLocation(provider, cancel, Runnable::run, found::complete)
-        return found.within(Duration.ofSeconds(20)).also { cancel.cancel() }
+        return try {
+            found.within(Duration.ofSeconds(20))
+        } finally {
+            cancel.cancel()
+        }
     }
 
     /** Not getCurrentLocation, which gives up after half a minute. */
@@ -110,7 +111,12 @@ class PhoneLocation(
         val listener = LocationListener(found::complete)
         val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, request, Runnable::run, listener)
-        return found.within(Duration.ofMinutes(1)).also { manager.removeUpdates(listener) }
+        // Also when the search is given up meanwhile: GPS would stay on.
+        return try {
+            found.within(Duration.ofMinutes(1))
+        } finally {
+            manager.removeUpdates(listener)
+        }
     }
 
     private fun CompletableFuture<Location?>.within(time: Duration): Location? =
@@ -120,16 +126,11 @@ class PhoneLocation(
             null
         }
 
-    private fun Location.toSpot() = Spot(latitude, longitude, now())
+    private val Place.spot get() = Spot(latitude, longitude)
 
-    private fun Spot.metersTo(other: Spot): Float {
-        val meters = FloatArray(1)
-        Location.distanceBetween(latitude, longitude, other.latitude, other.longitude, meters)
-        return meters[0]
-    }
+    private fun Location.toSpot() = Spot(latitude, longitude)
 
-    private fun Spot.canReach(other: Spot): Boolean =
-        metersTo(other) <= PLANE_SPEED * Duration.between(at, other.at).toMinutes()
+    private fun Spot.metersTo(other: Spot): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
 
     /** An older one may be from another city, which is worse than the place already saved. */
     private fun isRecent(location: Location): Boolean =
@@ -155,9 +156,6 @@ class PhoneLocation(
     private companion object {
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
-
-        /** In meters per minute: 1000 km/h. */
-        const val PLANE_SPEED = 16_667f
     }
 }
 

@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.graphics.Rect
@@ -711,11 +712,21 @@ class WeatherWidgetTest {
         val alarm = hourly().single()
         assertEquals(0, alarm.triggerAtMs % Duration.ofHours(1).toMillis())
         assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 0..Duration.ofHours(1).toMillis())
+        // The widget started them when it was added.
+        RefreshJob.stop(context)
         // The alarm goes off, which sets the next one.
         alarms.scheduledAlarms.clear()
         alarm.operation!!.send()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, hourly().size)
+
+        fun jobs() = context.getSystemService(JobScheduler::class.java).allPendingJobs.size
+        assertEquals("the weather is new", 0, jobs())
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - Duration.ofHours(2)))
+        hourly().single().operation!!.send()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("the weather is overdue", 1, jobs())
         WeatherWidget().onDisabled(context)
         assertEquals(0, alarms.scheduledAlarms.size)
     }

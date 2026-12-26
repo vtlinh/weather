@@ -50,11 +50,14 @@ class PlaceNameTest {
         val answer =
             """{"city":null,"locality":"New York","principalSubdivision":"New York","countryCode":"US"}"""
         assertTrue(
-            WeatherUpdater.refresh(context) { url ->
-                if ("bigdatacloud" !in url) return@refresh forecastOnly(url)
-                assertTrue(url, "latitude=40.71&longitude=-74.01&localityLanguage=en" in url)
-                answer
-            },
+            WeatherUpdater.followPhone(context, { url ->
+                if ("bigdatacloud" in url) {
+                    assertTrue(url, "latitude=40.71&longitude=-74.01&localityLanguage=en" in url)
+                    answer
+                } else {
+                    forecastOnly(url)
+                }
+            }),
         )
         assertEquals("New York, NY", store.forecast?.placeName)
         assertEquals("US", store.place?.countryCode)
@@ -63,7 +66,7 @@ class PlaceNameTest {
     @Test
     fun `keeps the last place rather than one without a name`() {
         phoneIsInNewYork()
-        assertFalse(WeatherUpdater.refresh(context, ::forecastOnly))
+        assertFalse(WeatherUpdater.followPhone(context, ::forecastOnly))
         assertNull(store.place)
         assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}""", atSea = "At sea"))
     }

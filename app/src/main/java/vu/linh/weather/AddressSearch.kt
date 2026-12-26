@@ -2,7 +2,6 @@ package vu.linh.weather
 
 import android.content.Context
 import android.location.Geocoder
-import android.location.Location
 import org.json.JSONException
 import java.io.IOException
 import java.util.Locale
@@ -55,11 +54,7 @@ private fun addressesFromPhone(
     }
 }
 
-private fun Place.isNear(other: Place): Boolean {
-    val distance = FloatArray(1)
-    Location.distanceBetween(latitude, longitude, other.latitude, other.longitude, distance)
-    return distance[0] < SAME_ADDRESS
-}
+private fun Place.isNear(other: Place): Boolean = metersTo(other) < SAME_ADDRESS
 
 /** Blocking. */
 fun findCities(

@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.location.Location
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,6 +22,19 @@ data class Place(
 
     val isInUnitedStates: Boolean
         get() = area in STATE_CODES.values
+
+    fun metersTo(other: Place): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
+}
+
+fun metersBetween(
+    latitude: Double,
+    longitude: Double,
+    otherLatitude: Double,
+    otherLongitude: Double,
+): Float {
+    val meters = FloatArray(1)
+    Location.distanceBetween(latitude, longitude, otherLatitude, otherLongitude, meters)
+    return meters[0]
 }
 
 data class Day(

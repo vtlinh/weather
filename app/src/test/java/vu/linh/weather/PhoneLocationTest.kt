@@ -5,6 +5,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,14 +13,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
-import java.time.Instant
 import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 class PhoneLocationTest {
     private val context = RuntimeEnvironment.getApplication()
     private val manager = shadowOf(context.getSystemService(LocationManager::class.java))
-    private var now = Instant.parse("2026-12-23T14:00:00Z")
     private var gpsAsked = 0
 
     private val newYork = 40.71 to -74.01
@@ -45,19 +44,18 @@ class PhoneLocationTest {
 
     /** The latitude and longitude that the app settles on, when the Wi-Fi networks and GPS say these. */
     private fun find(
-        guess: Pair<Double, Double>,
+        guess: Pair<Double, Double>?,
         gps: Pair<Double, Double>?,
-        after: Duration = Duration.ofHours(1),
     ): Pair<Double, Double>? {
-        now += after
         gpsAsked = 0
-        manager.simulateLocation(locationAt(guess, LocationManager.NETWORK_PROVIDER))
+        manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, guess != null)
+        if (guess != null) manager.simulateLocation(locationAt(guess, LocationManager.NETWORK_PROVIDER))
         val get = { _: String -> """{"city":"Somewhere","countryName":"Nowhere","countryCode":"XX"}""" }
         val askGps = { _: PhoneLocation ->
             gpsAsked++
             gps?.let { locationAt(it, LocationManager.GPS_PROVIDER) }
         }
-        return PhoneLocation(context, get, { now }, askGps).find()?.let { it.latitude to it.longitude }
+        return PhoneLocation(context, get, askGps).find()?.let { it.latitude to it.longitude }
     }
 
     @Test
@@ -76,21 +74,37 @@ class PhoneLocationTest {
     }
 
     @Test
-    fun `believes in a flight, but not in one that is too fast`() {
+    fun `asks GPS again far from where it last was sure, however small the steps`() {
+        val trenton = 40.22 to -74.76
+        val philadelphia = 39.95 to -75.17
         find(guess = newYork, gps = newYork)
-        assertEquals("5600 km in an hour", newYork, find(guess = london, gps = null))
-        val later = find(guess = london, gps = null, after = Duration.ofDays(1))
-        assertEquals("the networks still say so", newYork, later)
-        assertEquals("unless GPS does, too", london, find(guess = london, gps = london))
-        assertEquals(newYork, find(guess = newYork, gps = null, after = Duration.ofHours(8)))
+        assertEquals(trenton, find(guess = trenton, gps = null))
+        assertEquals("near there, but not near New York", newYork, find(guess = philadelphia, gps = null))
+        assertEquals(1, gpsAsked)
     }
 
     @Test
-    fun `believes in a flight to where it was wrong before, once it was right in between`() {
+    fun `stays where GPS last was sure while it sees nothing`() {
         find(guess = newYork, gps = newYork)
         assertEquals(newYork, find(guess = london, gps = null))
-        assertEquals(newYork, find(guess = newYork, gps = null))
-        assertEquals(london, find(guess = london, gps = null, after = Duration.ofHours(8)))
+        assertEquals("nor any network", newYork, find(guess = null, gps = null))
+        assertEquals(london, find(guess = london, gps = london))
+        assertEquals(london, find(guess = newYork, gps = null))
+    }
+
+    @Test
+    fun `keeps the last place while it is near where GPS was sure, and leaves one that is far`() {
+        val trenton = 40.22 to -74.76
+        val store = WeatherStore(context)
+        store.followPhone()
+        find(guess = newYork, gps = newYork)
+        assertEquals(trenton, find(guess = trenton, gps = null))
+        store.savePhonePlace(Place("Trenton, NJ", trenton.first, trenton.second))
+        assertNull("nothing newer", find(guess = null, gps = null))
+        assertNull("networks that have moved", find(guess = london, gps = null))
+        store.savePhonePlace(Place("London, United Kingdom", london.first, london.second))
+        assertEquals("as an older version saved it", newYork, find(guess = london, gps = null))
+        assertEquals(newYork, find(guess = null, gps = null))
     }
 
     @Test
@@ -98,7 +112,7 @@ class PhoneLocationTest {
         val gps = locationAt(openSea, LocationManager.GPS_PROVIDER)
         manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
         val get = { _: String -> """{"city":"","locality":"","countryName":"","countryCode":""}""" }
-        val place = PhoneLocation(context, get, { now }, { gps }).find()
+        val place = PhoneLocation(context, get, { gps }).find()
         assertEquals(Place("At sea", openSea.first, openSea.second), place)
     }
 

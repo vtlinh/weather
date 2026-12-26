@@ -1,0 +1,79 @@
+package vu.linh.weather
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+class OneAtATimeTest {
+    @Test
+    fun `gives the running one's answer to who asks meanwhile, unless it is about something else`() {
+        val runs = OneAtATime(Duration.ofSeconds(20))
+        val count = AtomicInteger()
+        val started = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val callers = Executors.newCachedThreadPool()
+        val work = {
+            count.incrementAndGet()
+            started.countDown()
+            finish.await()
+            true
+        }
+        val first = callers.submit<Boolean> { runs.run("New York", work) }
+        started.await()
+        val second = callers.submit<Boolean> { runs.run("New York", work) }
+        Thread.sleep(200)
+        assertFalse(second.isDone)
+        finish.countDown()
+        assertTrue(first.get() && second.get())
+        assertEquals(1, count.get())
+        assertTrue("a new one afterwards", runs.run("New York", work))
+        assertEquals(2, count.get())
+        callers.shutdown()
+    }
+
+    @Test
+    fun `doesn't wait for one about something else`() {
+        val runs = OneAtATime(Duration.ofSeconds(20))
+        val started = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val callers = Executors.newCachedThreadPool()
+        val slow =
+            callers.submit<Boolean> {
+                runs.run("New York") {
+                    started.countDown()
+                    finish.await()
+                    true
+                }
+            }
+        started.await()
+        assertTrue(runs.run("London") { true })
+        assertFalse(slow.isDone)
+        finish.countDown()
+        assertTrue(slow.get())
+        callers.shutdown()
+    }
+
+    @Test
+    fun `gives up on one that hangs, and starts the next`() {
+        val runs = OneAtATime(Duration.ofMillis(300))
+        val never = CountDownLatch(1)
+        val hang = {
+            never.await()
+            true
+        }
+        assertFalse(runs.run("New York", hang))
+        assertTrue(runs.run("New York") { true })
+    }
+
+    @Test
+    fun `passes on a failure`() {
+        val runs = OneAtATime(Duration.ofSeconds(20))
+        assertThrows(IllegalStateException::class.java) { runs.run(null) { error("broken") } }
+    }
+}
