@@ -12,6 +12,7 @@ import android.view.animation.Animation
 import android.view.animation.Transformation
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -31,7 +32,11 @@ import kotlin.math.roundToInt
 @Config(qualifiers = "xxhdpi", sdk = [31, 36])
 class SkyTest {
     private val context = RuntimeEnvironment.getApplication()
-    private val store = WeatherStore(context).apply { hoursShown = 6 }
+    private val store =
+        WeatherStore(context).apply {
+            hoursShown = 6
+            showsChanceOfRain = true
+        }
 
     private fun save(
         condition: Condition,
@@ -76,6 +81,8 @@ class SkyTest {
         return (0 until sky.childCount).map { sky.getChildAt(it) as ViewGroup }
     }
 
+    private fun skyLayers() = checkNotNull(store.forecast).weather.sky(SAMPLE_TIME).layers
+
     private fun ViewGroup.picture() = findViewById<ImageView>(R.id.sky_picture)
 
     private fun skies() = Condition.entries.flatMap { listOf(it to true, it to false) }
@@ -87,12 +94,14 @@ class SkyTest {
             val name = "sky-${condition.name.lowercase()}-${if (isDay) "day" else "night"}"
             for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
                 val widget = show(theme = theme)
+                assertEquals(name, skyLayers().size, widget.layers().size)
                 widget.saveScreenshot("$name-${theme.name.lowercase()}")
             }
         }
         for (condition in listOf(Condition.CLOUDY, Condition.RAIN, Condition.SNOW)) {
             save(condition, gusts = 70)
             val widget = show()
+            assertTrue(SkyLayer.WIND in skyLayers())
             widget.saveScreenshot("sky-${condition.name.lowercase()}-windy")
         }
     }
@@ -103,8 +112,10 @@ class SkyTest {
             save(condition, isDay)
             for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
                 val widget = show(SkyBackground.STILL, theme) as ViewGroup
-                val texts = if (theme == WidgetTheme.DARK) R.color.widget_text else R.color.widget_text_light
-                val small = if (theme == WidgetTheme.DARK) R.color.widget_day_on_sky else R.color.widget_day_light
+
+                fun colorOf(id: Int) = widget.findViewById<TextView>(id).currentTextColor
+                val large = colorOf(R.id.temperature)
+                val small = listOf(R.id.day, R.id.chance).map(::colorOf)
                 // Without the texts and icons, which are last.
                 widget.getChildAt(widget.childCount - 1).visibility = View.INVISIBLE
                 val picture = widget.draw()
@@ -114,13 +125,10 @@ class SkyTest {
                     }
 
                 /** Of all but the least readable fiftieth: a drop or star is no bigger than a letter's stroke. */
-                fun contrast(color: Int): Float {
-                    val contrasts = sample.map { contrast(context.getColor(color), it) }
-                    return contrasts.sorted()[contrasts.size / 50]
-                }
+                fun least(color: Int): Float = sample.map { contrast(color, it) }.sorted()[sample.size / 50]
                 val case = "$condition day=$isDay $theme"
-                assertTrue("$case ${contrast(texts)}", contrast(texts) >= 4.5)
-                assertTrue("$case, small ${contrast(small)}", contrast(small) >= 3.0)
+                assertTrue("$case ${least(large)}", least(large) >= 4.5)
+                for (color in small) assertTrue("$case, small ${least(color)}", least(color) >= 3.0)
             }
         }
     }
@@ -135,39 +143,32 @@ class SkyTest {
 
     @Test
     fun `moves without end or seam`() {
-        for (layer in SkyLayer.entries.filter { it.moving != R.layout.sky_still }) {
-            val condition =
-                Condition.entries.first { condition ->
-                    save(condition, gusts = 70)
-                    layer in
-                        store.forecast!!
-                            .weather
-                            .sky(SAMPLE_TIME)
-                            .layers || layer == SkyLayer.TWINKLING_STARS
-                }
-            save(condition, isDay = layer != SkyLayer.TWINKLING_STARS, gusts = 70)
+        val seen = mutableSetOf<SkyLayer>()
+        for ((condition, isDay) in skies()) {
+            save(condition, isDay, gusts = 70)
             val widget = show()
             widget.draw()
-            val index =
-                store.forecast!!
-                    .weather
-                    .sky(SAMPLE_TIME)
-                    .layers
-                    .indexOf(layer)
-            val picture = widget.layers()[index].picture()
-            val animation = checkNotNull(picture.animation) { "$layer moves" }
-            assertEquals(Animation.INFINITE, animation.repeatCount)
-            val moved = Transformation()
-            animation.getTransformation(animation.startTime + animation.duration - 1, moved)
-            val values = FloatArray(9).also(moved.matrix::getValues)
-            val tile = picture.drawable as? BitmapDrawable ?: continue
-            for ((distance, size) in listOf(values[2] to tile.intrinsicWidth, values[5] to tile.intrinsicHeight)) {
-                // The last millisecond is still missing.
-                val missing = size * 5f / animation.duration
-                val tiles = distance / size
-                assertTrue("$layer moves $distance of $size", abs(tiles - tiles.roundToInt()) * size <= missing + 1)
+            for ((layer, view) in skyLayers().zip(widget.layers())) {
+                if (layer.moving == R.layout.sky_still) continue
+                seen += layer
+                val picture = view.picture()
+                val animation = checkNotNull(picture.animation) { "$layer moves" }
+                assertEquals(Animation.INFINITE, animation.repeatCount)
+                val tile = picture.drawable as? BitmapDrawable ?: continue
+                val moved = Transformation()
+                animation.getTransformation(animation.startTime + animation.duration - 1, moved)
+                val values = FloatArray(9).also(moved.matrix::getValues)
+                for ((distance, size) in listOf(values[2] to tile.intrinsicWidth, values[5] to tile.intrinsicHeight)) {
+                    // The last millisecond is still missing.
+                    val missing = size * 5f / animation.duration
+                    val tiles = distance / size
+                    assertTrue("$layer moves $distance of $size", abs(tiles - tiles.roundToInt()) * size <= missing + 1)
+                    assertTrue("$layer goes down or to the right", distance >= 0)
+                }
+                assertTrue("$layer moves", !moved.matrix.isIdentity || layer == SkyLayer.TWINKLING_STARS)
             }
         }
+        assertEquals(SkyLayer.entries.filter { it.moving != R.layout.sky_still }.toSet(), seen)
     }
 
     @Test

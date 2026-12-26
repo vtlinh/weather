@@ -8,31 +8,38 @@
     android:layout_height="match_parent"
     android:theme="@android:style/Theme.DeviceDefault">
 
-    <ImageView
-        android:id="@+id/background_color"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_background" />
-
-    <!-- The weather there is now, in pictures that Sky.kt adds. -->
+    <!-- Everything behind the weather, from back to front. -->
     <FrameLayout
-        android:id="@+id/sky"
+        android:id="@+id/background_layers"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/sky_light"
-        android:clipToOutline="true"
-        android:visibility="gone" />
+        android:layout_height="match_parent">
 
-    <ImageView
-        android:id="@+id/frosting"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_frosting"
-        android:visibility="gone" />
+        <ImageView
+            android:id="@+id/background_color"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_background" />
+
+        <!-- The weather there is now, in pictures that Sky.kt adds. -->
+        <FrameLayout
+            android:id="@+id/sky"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/sky_light"
+            android:clipToOutline="true"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/frosting"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_frosting"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -12,7 +12,7 @@
                 <alpha
                     android:duration="4500"
                     android:fromAlpha="0"
-                    android:toAlpha="0.4"
+                    android:toAlpha="0.3"
                     android:interpolator="@interpolator/flash"
                     android:repeatCount="infinite"
                     android:repeatMode="reverse" />

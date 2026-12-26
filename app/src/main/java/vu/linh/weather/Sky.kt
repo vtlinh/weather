@@ -69,7 +69,7 @@ data class Sky(
         }
     }
 
-    /** In degrees, against the clock: what falls goes to the right, as the wind does. */
+    /** In degrees. Below zero, what falls goes to the right, as the wind does. */
     private fun tiltOf(layer: SkyLayer): Float =
         when (layer) {
             SkyLayer.RAIN_FAR, SkyLayer.RAIN_NEAR -> if (isWindy) -30f else -8f
@@ -79,7 +79,10 @@ data class Sky(
         }
 }
 
-/** Not to save the battery, nor for someone who turned off all movement on the phone. */
+/**
+ * Not in battery saver, nor for someone who turned off all movement on the phone. Android tells a widget of neither, so a
+ * change counts from the next time the widget is drawn, which is within the hour.
+ */
 private fun maySkyMove(context: Context): Boolean {
     val speed = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     return speed > 0 && !context.getSystemService(PowerManager::class.java).isPowerSaveMode
@@ -93,7 +96,7 @@ fun Weather.sky(now: Instant): Sky {
         dark: Long,
         light: Long,
         vararg layers: SkyLayer,
-    ) = Sky(dark.toInt(), light.toInt(), layers.toList() + listOf(SkyLayer.WIND).filter { isWindy }, isWindy)
+    ) = Sky(dark.toInt(), light.toInt(), if (isWindy) layers.toList() + SkyLayer.WIND else layers.toList(), isWindy)
     return when (condition) {
         Condition.CLEAR -> {
             if (isDay) {
