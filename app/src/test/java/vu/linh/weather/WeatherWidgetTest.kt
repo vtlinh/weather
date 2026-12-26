@@ -112,7 +112,7 @@ class WeatherWidgetTest {
     @Test
     fun `shows the current temperature right beside its icon, however wide the widget`() {
         val json = JSONObject(sample("forecast.json"))
-        for (temperature in listOf(-12, 5, 25)) {
+        for (temperature in listOf(-12, 5, 25, 104)) {
             json.getJSONObject("current").put("temperature_2m", temperature)
             store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
             for ((width, height) in listOf(250 to 100, 384 to 118, 600 to 118, 840 to 100, 400 to 200)) {
@@ -123,7 +123,9 @@ class WeatherWidgetTest {
                 val text = widget.findViewById<TextView>(R.id.temperature)
                 assertEquals("$temperature°", text.text.toString())
                 val start = widget.placeOf(text).left + text.layout.getLineLeft(0)
+                widget.assertNothingClipped(name)
                 assertEquals("$name begins at the side", 18 * dp, icon.left.toFloat(), 1f)
+                // The 6dp between them, and what the icon or the text may leave free of its place.
                 assertEquals("$name is beside its icon", 8 * dp, start - icon.right, 3 * dp)
             }
         }
@@ -468,6 +470,9 @@ class WeatherWidgetTest {
             if ("·" in line) {
                 val start = widget.findViewById<TextView>(R.id.highlights).layout.getLineLeft(0)
                 assertEquals("$line is longer, and begins with the current weather", 0f, start, 1f)
+                val place = widget.placeOf(widget.findViewById(R.id.highlights))
+                assertEquals(current.left, place.left)
+                assertTrue("$line has room beyond the current weather", place.right > current.right)
             } else {
                 val center = widget.centerOf(R.id.highlights)
                 assertEquals("$line is centered below the current weather", current.exactCenterX(), center, 1f)
