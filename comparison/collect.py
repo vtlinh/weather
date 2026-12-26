@@ -35,10 +35,14 @@ def fetch(url):
 
 def fetch_chosen_airports():
     """The position of each airport in the secret, by its code. The first is the place that matters."""
-    stations = os.environ["COMPARISON_STATIONS"].replace(" ", "")
-    airports = json.loads(fetch(f"https://aviationweather.gov/api/data/stationinfo?ids={stations}&format=json"))
+    codes = os.environ["COMPARISON_STATIONS"].replace(" ", "")
+    airports = json.loads(fetch(f"https://aviationweather.gov/api/data/stationinfo?ids={codes}&format=json"))
     positions = {airport["icaoId"]: (airport["lat"], airport["lon"]) for airport in airports}
-    return {station: positions[station] for station in stations.split(",")}
+    stations = codes.split(",")
+    # A KeyError would show the airport in the log.
+    known = {station: positions[station] for station in stations if station in positions}
+    print(f"Found {len(known)} of the {len(stations)} airports in the secret", file=sys.stderr)
+    return known
 
 
 def fetch_open_airports():
