@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The interpolator goes from the middle to bright, to dim and back. -->
-<alpha xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="3200"
-    android:fromAlpha="0.67"
-    android:interpolator="@android:anim/cycle_interpolator"
-    android:toAlpha="1" />
+<!-- Moves as icon_drifting.xml does, so that it stays beside the cloud. From the middle to bright, to dim and back. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/cycle_interpolator">
+
+    <translate
+        android:duration="4000"
+        android:fromXDelta="0"
+        android:toXDelta="8%" />
+
+    <alpha
+        android:duration="4000"
+        android:fromAlpha="0.6"
+        android:toAlpha="1" />
+</set>

@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.animation.Transformation
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.ViewFlipper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +23,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Duration
+import java.time.Instant
 import kotlin.math.abs
 
 private const val COLUMN = 180
@@ -48,7 +51,7 @@ class IconPackTest {
             for ((row, pack) in IconPack.entries.withIndex()) {
                 for ((column, icon) in icons.withIndex()) {
                     val (condition, moon) = icon
-                    val picture = pack.icon(context, condition, moon, isOnLight)
+                    val picture = iconOf(context, pack.layersOf(context, condition, moon), isOnLight)
                     picture.setBounds(0, 0, 144, 144)
                     canvas.save()
                     canvas.translate(column * COLUMN + 18f, row * ROW + 13f)
@@ -64,7 +67,7 @@ class IconPackTest {
         for (pack in IconPack.entries) {
             for ((condition, moon) in icons(null) + icons(waxing)) {
                 for (isOnLight in listOf(false, true)) {
-                    val picture = pack.icon(context, condition, moon, isOnLight)
+                    val picture = iconOf(context, pack.layersOf(context, condition, moon), isOnLight)
                     val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
                     picture.setBounds(0, 0, 48, 48)
                     picture.draw(Canvas(bitmap))
@@ -99,12 +102,13 @@ class IconPackTest {
         condition: Condition,
         look: WidgetLook,
         isDay: Boolean = true,
+        now: Instant = SAMPLE_TIME,
     ): View {
         val json = sample("forecast.json").replace("\"is_day\": 1", "\"is_day\": ${if (isDay) 1 else 0}")
         store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME, condition))
         store.look = look
         val parent = FrameLayout(context)
-        val widget = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, parent)
+        val widget = WeatherWidget.draw(context, now).apply(context, parent)
         parent.addView(widget)
         val density = context.resources.displayMetrics.density
 
@@ -113,13 +117,6 @@ class IconPackTest {
         parent.layout(0, 0, parent.measuredWidth, parent.measuredHeight)
         return widget
     }
-
-    private fun View.movements(): List<ViewFlipper> =
-        when (this) {
-            is ViewFlipper -> listOf(this)
-            is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).movements() }
-            else -> emptyList()
-        }
 
     @Test
     fun `shows the chosen pack in the widget`() {
@@ -161,13 +158,49 @@ class IconPackTest {
         }
     }
 
+    /** Of the hours on the widget from 3 PM on, which have a sunset, and from 5 AM on, which have a sunrise. */
+    private fun sunMovements(): List<ViewFlipper> =
+        listOf(5L, 19L).map { hours ->
+            val look = WidgetLook(movesIcons = true)
+            val widget = show(Condition.CLEAR, look, now = SAMPLE_TIME.plus(Duration.ofHours(hours)))
+            val hour = widget.findViewById<ViewGroup>(R.id.hours).children().first { it.isSunEvent() }
+            hour.movements().single()
+        }
+
+    private fun ViewGroup.children() = (0 until childCount).map(::getChildAt)
+
+    private fun View.isSunEvent() =
+        findViewById<TextView>(R.id.chance)?.text?.toString() in
+            listOf(R.string.sunrise_label, R.string.sunset_label).map(context::getString)
+
+    @Test
+    fun `the sun grows at sunrise and shrinks at sunset`() {
+        val (setting, rising) =
+            sunMovements().map { sun ->
+                sun.inAnimation.initialize(100, 100, 100, 100)
+                sun.inAnimation.startTime = 0
+                listOf(500L, 3400L).map { time ->
+                    val state = Transformation()
+                    sun.inAnimation.getTransformation(time, state)
+                    state.matrix.mapRadius(1f)
+                }
+            }
+        assertTrue("$rising", rising[0] < 0.8f && rising[1] == 1f)
+        assertTrue("$setting", setting[0] == 1f && setting[1] < 0.8f)
+    }
+
     @Test
     fun `every movement begins again where it ended`() {
         val icons = Condition.entries.map { show(it, WidgetLook(movesIcons = true)) }
         val night = show(Condition.CLEAR, WidgetLook(movesIcons = true), isDay = false)
+        val halos =
+            listOf(IconPack.GLASS, IconPack.LINES).flatMap { pack ->
+                listOf(Condition.CLEAR, Condition.PARTLY_CLOUDY).map {
+                    show(it, WidgetLook(icons = pack, movesIcons = true))
+                }
+            }
         val movements =
-            (icons + night + show(Condition.CLEAR, WidgetLook(icons = IconPack.GLASS, movesIcons = true)))
-                .flatMap { it.findViewById<View>(R.id.icon).movements() }
+            (icons + night + halos).flatMap { it.findViewById<View>(R.id.icon).movements() } + sunMovements()
         for (flipper in movements) {
             val animation = flipper.inAnimation
             val part = flipper.currentView as ImageView

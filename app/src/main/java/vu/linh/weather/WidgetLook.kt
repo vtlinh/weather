@@ -6,8 +6,12 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.RemoteViews
+import android.widget.ViewFlipper
 import java.time.Instant
 
 /** Whether the widget has light text on a dark background or the other way around. */
@@ -162,40 +166,63 @@ data class WidgetLook(
         condition: Condition,
         moon: Moon?,
     ) {
-        views.removeAllViews(id)
         views.setContentDescription(id, context.getText(condition.label))
-        val isMoving = movesIcons && mayMove(context)
-        if (isSeeThrough && !isMoving) {
-            // One shadow around the whole icon, and one picture to send to the launcher instead of one for each part.
-            val still = RemoteViews(context.packageName, R.layout.icon_still)
-            setPicture(context, still, R.id.icon_part) { icons.icon(context, condition, moon, it).toIcon() }
-            views.addView(id, still)
-            return
-        }
-        for ((part, picture) in icons.partsOf(context, condition, moon)) {
-            val movement = if (isMoving) icons.movementOf(part) else null
-            val layer = RemoteViews(context.packageName, movement ?: R.layout.icon_still)
-            setPicture(context, layer, R.id.icon_part, picture)
-            // Begins at once, and not only after the first pause between two rounds.
-            if (movement != null) layer.setDisplayedChild(R.id.icon_movement, 0)
-            views.addStableView(id, layer, part.ordinal)
-        }
+        setLayers(context, views, id, icons.layersOf(context, condition, moon))
     }
 
-    /** Shows the [picture], which goes with every icon pack, in the empty view [id]. */
-    fun setIcon(
+    /** Shows a sunrise or a sunset in the empty view [id]. */
+    fun setSunIcon(
         context: Context,
         views: RemoteViews,
         id: Int,
-        picture: Int,
+        isRising: Boolean,
+    ) = setLayers(context, views, id, icons.layersOfSun(context, isRising))
+
+    private fun setLayers(
+        context: Context,
+        views: RemoteViews,
+        id: Int,
+        layers: List<IconLayer>,
     ) {
         views.removeAllViews(id)
-        val still = RemoteViews(context.packageName, R.layout.icon_still)
-        setPicture(context, still, R.id.icon_part) {
-            icons.tint(context, Icon.createWithResource(context, picture), isOnLight = it)
+        val isMoving = movesIconsNow(context)
+        // One shadow around the whole icon, and one picture to send to the launcher instead of one for each part.
+        val shown =
+            if (isSeeThrough && !isMoving) {
+                listOf(IconLayer(movement = null) { iconOf(context, layers, isOnLight = it).toIcon() })
+            } else {
+                layers
+            }
+        for ((index, layer) in shown.withIndex()) {
+            val movement = layer.movement.takeIf { isMoving }
+            val view = RemoteViews(context.packageName, movement ?: R.layout.icon_still)
+            setPicture(context, view, R.id.icon_part, layer.picture)
+            // Begins at once, and not only after the first pause between two rounds.
+            if (movement != null) view.setDisplayedChild(R.id.icon_movement, 0)
+            views.addStableView(id, view, index)
         }
-        views.addView(id, still)
     }
+
+    /** As [setIcon], in the empty [frame] of the app's own window, where pictures need no shadow. */
+    fun showIcon(
+        frame: ViewGroup,
+        condition: Condition,
+        moon: Moon?,
+        isOnLight: Boolean,
+    ) {
+        val context = frame.context
+        val isMoving = movesIconsNow(context)
+        frame.contentDescription = context.getText(condition.label)
+        for (layer in icons.layersOf(context, condition, moon)) {
+            val movement = layer.movement.takeIf { isMoving }
+            val view = LayoutInflater.from(context).inflate(movement ?: R.layout.icon_still, frame, false)
+            view.findViewById<ImageView>(R.id.icon_part).setImageIcon(layer.picture(isOnLight))
+            (view as? ViewFlipper)?.displayedChild = 0
+            frame.addView(view)
+        }
+    }
+
+    private fun movesIconsNow(context: Context) = movesIcons && mayMove(context)
 
     /** Shows what [picture] is on a dark or on a light widget. */
     private fun setPicture(

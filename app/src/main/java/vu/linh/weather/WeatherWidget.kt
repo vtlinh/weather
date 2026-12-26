@@ -561,7 +561,7 @@ class WeatherWidget : AppWidgetProvider() {
             event: SunEvent,
         ) {
             look.setText(context, this, R.id.time, event.time.toLocalTime().minuteText(context))
-            look.setIcon(context, this, R.id.icon, if (event.isSunrise) R.drawable.sunrise else R.drawable.sunset)
+            look.setSunIcon(context, this, R.id.icon, event.isSunrise)
             val label = if (event.isSunrise) R.string.sunrise_label else R.string.sunset_label
             look.setText(context, this, R.id.chance, context.getText(label))
             look.paintTexts(context, this, R.color.widget_day, R.color.widget_day_light, R.id.chance)

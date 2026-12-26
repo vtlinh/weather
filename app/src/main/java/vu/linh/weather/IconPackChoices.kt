@@ -32,7 +32,8 @@ class IconPackChoices(
         val density = context.resources.displayMetrics.density
         for (condition in SAMPLES) {
             val icon = ImageView(context)
-            icon.setImageDrawable(IconPack.entries[position].icon(context, condition, moon = null, isOnLight))
+            val layers = IconPack.entries[position].layersOf(context, condition, moon = null)
+            icon.setImageDrawable(iconOf(context, layers, isOnLight))
             val size = LinearLayout.LayoutParams((ICON_SIZE * density).toInt(), (ICON_SIZE * density).toInt())
             size.marginStart = (GAP * density).toInt()
             icons.addView(icon, size)

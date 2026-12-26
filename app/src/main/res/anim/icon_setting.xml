@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shrinks into the horizon. It stays unseen at the end, until the next time. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fillAfter="true">
+
+    <scale
+        android:duration="1500"
+        android:fromXScale="1"
+        android:fromYScale="1"
+        android:pivotY="70.833%"
+        android:startOffset="2200"
+        android:toXScale="1"
+        android:toYScale="0.05" />
+
+    <alpha
+        android:duration="400"
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+
+    <alpha
+        android:duration="200"
+        android:fromAlpha="1"
+        android:startOffset="3500"
+        android:toAlpha="0" />
+</set>
