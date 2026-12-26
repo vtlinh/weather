@@ -9,6 +9,8 @@ node art/icons.mjs
 ```
 
 - `shapes.mjs` has the outlines, `packs.mjs` the look of each pack, and `write.mjs` turns them into files.
+- `movements.mjs` writes the animations of what consists of several pictures: drops and flakes, which fall one after the
+  other, and the bolt, of which each picture shows more on its way down. The last one is the whole bolt.
 - An icon is made of parts, such as the sun's rays, a cloud and the drops, so that the launcher can move each part in
   its own way. `IconPart` in `IconPack.kt` has the same parts in the same order as `PARTS` in `packs.mjs`.
 - Every part is a drawing of 48 by 48, in which it is already where it belongs.

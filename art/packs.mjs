@@ -7,16 +7,31 @@ import {
 /** In the order of IconPart. */
 export const PARTS = [
   "sun_rays", "sun", "small_rays", "small_sun", "cloud", "back_cloud", "front_cloud", "high_cloud", "fog", "more_fog",
-  "light_rain", "rain", "more_rain", "snow", "more_snow", "storm_rain", "bolt", "possible_rays", "possible_sun",
-  "possible_cloud", "possible_rain", "possible_snow", "possible_more_snow", "moon",
+  "light_rain", "rain", "snow", "storm_rain", "bolt", "possible_rays", "possible_sun", "possible_cloud",
+  "possible_rain", "possible_snow", "moon",
 ];
 
-// Where what falls is. The second of each comes later, between the first.
-const RAIN = [[15.5, 35.5], [27.5, 35.5]];
-const MORE_RAIN = [[9.5, 39.5], [21.5, 39.5], [33.5, 39.5]];
+/** What falls, each on its own, in the order in which they fall. */
+const falling = (at, draw) => ({ each: at.map((place) => draw([place])) });
+
+/** How far down lightning has come at each step, before all of it shows. */
+const STEPS = [35, 39, 43];
+/** The [bolt] on its way down along its zigzag. */
+const striking = (bolt) => {
+  const above = (y) => `M0,0H48V${y}H0Z`;
+  const cut = (y) =>
+    typeof bolt === "string"
+      ? `<defs><clipPath id="above"><path d="${above(y)}"/></clipPath></defs><g clip-path="url(#above)">${bolt}</g>`
+      : bolt.map((shape) => ({ ...shape, clip: above(y) }));
+  return { each: [...STEPS.map(cut), bolt] };
+};
+
+// Where what falls is. Those next to each other don't fall one right after the other.
+const LIGHT_RAIN = [[15.5, 35.5], [27.5, 35.5]];
+const RAIN = [[9.5, 39.5], [27.5, 35.5], [15.5, 35.5], [33.5, 39.5], [21.5, 39.5]];
 const STORM_RAIN = [[10.8, 36], [32.4, 36]];
-const SNOW = [[12.8, 35], [30.2, 35]];
-const MORE_SNOW = [[21.5, 39.3], [12.8, 43.6], [30.2, 43.6]];
+// The lower flake follows the one above it, which would overtake it otherwise.
+const SNOW = [[12.8, 35], [12.8, 43.6], [21.5, 39.3], [30.2, 35], [30.2, 43.6]];
 const FOG = [[9, 34, 34], [9, 44, 30]];
 const MORE_FOG = [[14, 39, 39]];
 const BOLT = "M23.2,25.5L14.8,37.2H20.2L17.8,46.5L27.6,34H21.8L25.6,25.5Z";
@@ -58,12 +73,10 @@ function classic(isLight) {
   const sun = "#F5B940";
   // The possible rain and snow are smaller, with room for the sun.
   const smaller = (at) => at.map(([x, y, size]) => [x * 0.86, y * 0.86 + 6.72, size * 0.86]);
-  const LIGHT_RAIN = [[17, 28.5, 10], [28, 29.5, 16], [37, 28.5, 11]];
-  const FLAKES = [[14, 33, 2.4], [24, 36, 2.4], [34, 33, 2.4]];
-  const MORE_FLAKES = [[18.5, 43, 2.4], [30, 43.5, 2.4]];
-  const flakes = (at) => [{ d: balls(at), fill: snow }];
-  const streaks = (tips) =>
-    [{ d: same(tips.map(([x, y, length]) => streak(x, y, length))), fill: "#5B87BC" }];
+  const drizzle = [[17, 28.5, 10], [37, 28.5, 11], [28, 29.5, 16]];
+  const snowfall = [[14, 33, 2.4], [30, 43.5, 2.4], [24, 36, 2.4], [18.5, 43, 2.4], [34, 33, 2.4]];
+  const flakes = (at) => falling(at, (flake) => [{ d: balls(flake), fill: snow }]);
+  const streaks = (tips) => falling(tips, ([tip]) => [{ d: streak(...tip), fill: "#5B87BC" }]);
   const snow = isLight ? "#729ECA" : "#FFFFFF";
   const mist = isLight ? "#7796B9" : "#A9BDD3";
   return {
@@ -78,16 +91,13 @@ function classic(isLight) {
     front_cloud: cloud(1, 0, 0),
     cloud: cloud(0.86, 1, 8.36),
     high_cloud: cloud(0.66, 8, -1.84),
-    light_rain: streaks(LIGHT_RAIN),
+    light_rain: streaks(drizzle),
     possible_cloud: cloud(0.86 * 0.66, 0.86 * 8, 0.86 * -1.84 + 6.72),
-    possible_rain: streaks(smaller(LIGHT_RAIN)),
-    possible_snow: flakes(smaller(FLAKES)),
-    possible_more_snow: flakes(smaller(MORE_FLAKES)),
+    possible_rain: streaks(smaller(drizzle)),
+    possible_snow: flakes(smaller(snowfall)),
     storm_rain: streaks([[14, 29, 11], [40, 29, 13]]),
-    rain: streaks([[14, 28.5, 11], [31, 28.5, 14]]),
-    more_rain: streaks([[22, 29.5, 17], [40, 28.5, 17]]),
-    snow: flakes(FLAKES),
-    more_snow: flakes(MORE_FLAKES),
+    rain: streaks([[14, 28.5, 11], [31, 28.5, 14], [22, 29.5, 17], [40, 28.5, 17]]),
+    snow: flakes(snowfall),
     bolt: [{ d: "M26,27L17,38H23L19,47L31,34.5H25L30,27Z", fill: sun }],
     fog: [{ d: levels([[9, 31.5, 37], [9, 43.5, 33]]), stroke: mist, width: 2.8 }],
     more_fog: [{ d: levels([[14, 37.5, 42]]), stroke: mist, width: 2.8 }],
@@ -462,18 +472,21 @@ export const partsOf = (draw, isLight) => {
   const { rainAt, snowAt, fogAt, ...own } = draw(isLight);
   const parts = {
     front_cloud: own.cloud,
-    ...(rainAt && { rain: rainAt(RAIN), more_rain: rainAt(MORE_RAIN), storm_rain: rainAt(STORM_RAIN) }),
-    ...(snowAt && { snow: snowAt(SNOW), more_snow: snowAt(MORE_SNOW) }),
+    ...(rainAt && {
+      light_rain: falling(LIGHT_RAIN, rainAt),
+      rain: falling(RAIN, rainAt),
+      storm_rain: falling(STORM_RAIN, rainAt),
+    }),
+    ...(snowAt && { snow: falling(SNOW, snowAt) }),
     ...(fogAt && { fog: fogAt(FOG), more_fog: fogAt(MORE_FOG) }),
     ...own,
   };
   return {
-    light_rain: parts.rain,
     possible_cloud: parts.high_cloud,
-    possible_rain: parts.rain,
+    possible_rain: parts.light_rain,
     possible_snow: parts.snow,
-    possible_more_snow: parts.more_snow,
     ...parts,
+    bolt: striking(parts.bolt),
   };
 };
 

@@ -23,29 +23,35 @@ fun CharSequence.withShadow(
         setSpan(TextAppearanceSpan(context, style), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-/** This icon on a shadow of the color [color]. */
+/** This icon on a shadow of the color [color], with a pixel for each [every] of the screen's in both directions. */
 fun Icon.withShadow(
     context: Context,
     color: Int,
+    every: Int = 1,
 ): Icon {
-    val picture = checkNotNull(loadDrawable(context)).toBitmap()
+    val picture = checkNotNull(loadDrawable(context)).toBitmap(every)
     val blur = Paint()
-    blur.maskFilter = BlurMaskFilter(ICON_BLUR * context.resources.displayMetrics.density, BlurMaskFilter.Blur.NORMAL)
+    val density = context.resources.displayMetrics.density / every
+    blur.maskFilter = BlurMaskFilter(ICON_BLUR * density, BlurMaskFilter.Blur.NORMAL)
     val corner = IntArray(2)
     val shadow = picture.extractAlpha(blur, corner)
     val shaded = Bitmap.createBitmap(picture.width, picture.height, Bitmap.Config.ARGB_8888)
+    // Says how large it is meant to be. With another one than the picture's, the canvas would scale that.
+    shaded.density = picture.density
     val canvas = Canvas(shaded)
     val paint = Paint()
     paint.color = context.getColor(color)
     canvas.drawBitmap(shadow, corner[0].toFloat(), corner[1].toFloat(), paint)
     canvas.drawBitmap(picture, 0f, 0f, null)
-    return Icon.createWithBitmap(shaded)
+    // Otherwise Android copies small ones into the message to the launcher, which has room for only 1 MB.
+    return Icon.createWithBitmap(shaded.asShared())
 }
 
 fun Drawable.toIcon(): Icon = Icon.createWithBitmap(toBitmap())
 
-private fun Drawable.toBitmap(): Bitmap {
-    val bitmap = Bitmap.createBitmap(intrinsicWidth, intrinsicHeight, Bitmap.Config.ARGB_8888)
+private fun Drawable.toBitmap(every: Int = 1): Bitmap {
+    val bitmap = Bitmap.createBitmap(intrinsicWidth / every, intrinsicHeight / every, Bitmap.Config.ARGB_8888)
+    bitmap.density /= every
     setBounds(0, 0, bitmap.width, bitmap.height)
     draw(Canvas(bitmap))
     return bitmap

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group>
+    <clip-path android:pathData="M0,0H48V35H0Z" />
+    <path
+        android:fillColor="#F5B940"
+        android:pathData="M26,27L17,38H23L19,47L31,34.5H25L30,27Z" />
+    </group>
+</vector>

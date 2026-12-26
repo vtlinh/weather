@@ -23,9 +23,7 @@ enum class IconPart {
     MORE_FOG,
     LIGHT_RAIN,
     RAIN,
-    MORE_RAIN,
     SNOW,
-    MORE_SNOW,
     STORM_RAIN,
     BOLT,
     POSSIBLE_RAYS,
@@ -33,7 +31,6 @@ enum class IconPart {
     POSSIBLE_CLOUD,
     POSSIBLE_RAIN,
     POSSIBLE_SNOW,
-    POSSIBLE_MORE_SNOW,
 
     /** The full one, of which [Moon] shows as much as is lit. */
     MOON,
@@ -50,12 +47,41 @@ enum class Rays {
     BEAM,
 }
 
+/** How drops fall one after the other. With fewer of them, there is more time between two. */
+private val FALLING =
+    listOf(
+        R.layout.icon_falling_1,
+        R.layout.icon_falling_2,
+        R.layout.icon_falling_3,
+        R.layout.icon_falling_4,
+        R.layout.icon_falling_5,
+    )
+private val SNOWING =
+    listOf(
+        R.layout.icon_snowing_1,
+        R.layout.icon_snowing_2,
+        R.layout.icon_snowing_3,
+        R.layout.icon_snowing_4,
+        R.layout.icon_snowing_5,
+    )
+
+/** One for each picture of a bolt, which show more and more of it. */
+private val STRIKING =
+    listOf(
+        R.layout.icon_striking_1,
+        R.layout.icon_striking_2,
+        R.layout.icon_striking_3,
+        R.layout.icon_striking_4,
+    )
+
 /**
  * A picture that is a part of an icon. An app can't move anything in a widget, but the launcher moves what is in the layout
  * [movement]. Without one it stands still.
  */
 class IconLayer(
     val movement: Int?,
+    /** A drop, or a bolt that isn't whole yet: too small or too short to see that its picture has fewer pixels. */
+    val isSmall: Boolean = false,
     val picture: (isOnLight: Boolean) -> Icon,
 )
 
@@ -113,16 +139,27 @@ enum class IconPack(
     /** Whether what is behind a cloud ends at it, with a gap, instead of the cloud covering it. */
     val cutsWhatIsBehind = rays == Rays.TURN_ALONE
 
-    /** Null when this pack has nothing for that [part]. */
-    fun picture(
+    /**
+     * None when this pack has nothing for that [part]. Several when it is drops or flakes, or a bolt on its way down, whose
+     * last one is the whole bolt.
+     */
+    fun pictures(
         context: Context,
         part: IconPart,
         isOnLight: Boolean,
-    ): Icon? {
-        val pictures = context.resources.obtainTypedArray(if (isOnLight) onLight else onDark)
-        val picture = pictures.getResourceId(part.ordinal, 0)
-        pictures.recycle()
-        return if (picture == 0) null else tint(context, Icon.createWithResource(context, picture), isOnLight)
+    ): List<Icon> {
+        fun idsIn(array: Int): List<Int> {
+            val items = context.resources.obtainTypedArray(array)
+            return List(items.length()) { items.getResourceId(it, 0) }.also { items.recycle() }
+        }
+        val id = idsIn(if (isOnLight) onLight else onDark)[part.ordinal]
+        val pictures =
+            when {
+                id == 0 -> emptyList()
+                context.resources.getResourceTypeName(id) == "array" -> idsIn(id)
+                else -> listOf(id)
+            }
+        return pictures.map { tint(context, Icon.createWithResource(context, it), isOnLight) }
     }
 
     /** Gives the [picture] this pack's color, if it has only one. */
@@ -135,10 +172,12 @@ enum class IconPack(
         return picture.setTint(context.getColor(if (isOnLight) R.color.widget_text_light else R.color.widget_text))
     }
 
-    /** The layout that moves this [part] of an icon made of [parts], or null when it stands still. */
+    /** The layout that moves the picture [index] of the [count] of this [part] of an icon made of [parts], if one does. */
     private fun movementOf(
         part: IconPart,
         parts: List<IconPart>,
+        index: Int,
+        count: Int,
     ): Int? =
         when (part) {
             IconPart.SUN_RAYS -> {
@@ -183,60 +222,71 @@ enum class IconPack(
             }
 
             IconPart.LIGHT_RAIN, IconPart.RAIN, IconPart.STORM_RAIN, IconPart.POSSIBLE_RAIN -> {
-                R.layout.icon_falling
-            }
-
-            IconPart.MORE_RAIN -> {
-                R.layout.icon_falling_later
+                FALLING[index * FALLING.size / count]
             }
 
             IconPart.SNOW, IconPart.POSSIBLE_SNOW -> {
-                R.layout.icon_snowing
-            }
-
-            IconPart.MORE_SNOW, IconPart.POSSIBLE_MORE_SNOW -> {
-                R.layout.icon_snowing_later
+                SNOWING[index * SNOWING.size / count]
             }
 
             IconPart.BOLT -> {
-                R.layout.icon_flashing
+                STRIKING[index]
             }
         }
 
-    /** The icon for [condition] from back to front, at night with the [moon] of then. By day that is null. */
+    /**
+     * The icon for [condition] from back to front, at night with the [moon] of then. By day that is null. When it doesn't
+     * move, it lacks what shows only on the way.
+     */
     fun layersOf(
         context: Context,
         condition: Condition,
         moon: Moon?,
+        isMoving: Boolean = false,
     ): List<IconLayer> {
         val parts = condition.parts(isNight = moon != null)
-        return parts
-            .filter { it == IconPart.MOON || picture(context, it, isOnLight = false) != null }
-            .map { part ->
-                IconLayer(movementOf(part, parts)) { isOnLight ->
-                    if (part == IconPart.MOON) {
+        return parts.flatMap { part ->
+            if (part == IconPart.MOON) {
+                val movement = if (isMoving) movementOf(part, parts, index = 0, count = 1) else null
+                val layer =
+                    IconLayer(movement) { isOnLight ->
                         tint(context, checkNotNull(moon).picture(context, this, parts, isOnLight), isOnLight)
-                    } else {
-                        checkNotNull(picture(context, part, isOnLight))
                     }
-                }
+                return@flatMap listOf(layer)
             }
+            val dark = pictures(context, part, isOnLight = false)
+            val light = pictures(context, part, isOnLight = true)
+            val layers =
+                dark.indices.map { index ->
+                    val movement = if (isMoving) movementOf(part, parts, index, dark.size) else null
+                    val isWholeBolt = part == IconPart.BOLT && index == dark.lastIndex
+                    IconLayer(
+                        movement,
+                        isSmall = dark.size > 1 && !isWholeBolt,
+                    ) { if (it) light[index] else dark[index] }
+                }
+            if (part == IconPart.BOLT && !isMoving) layers.takeLast(1) else layers
+        }
     }
 
     /** The icon for the sun that rises or sets, which goes with every pack. */
     fun layersOfSun(
         context: Context,
         isRising: Boolean,
+        isMoving: Boolean,
     ): List<IconLayer> {
         fun layer(
-            movement: Int?,
             picture: Int,
+            movement: Int? = null,
         ) = IconLayer(movement) { tint(context, Icon.createWithResource(context, picture), isOnLight = it) }
-        return if (isRising) {
-            listOf(layer(R.layout.icon_rising, R.drawable.sunrise_sun), layer(null, R.drawable.sunrise_horizon))
-        } else {
-            listOf(layer(R.layout.icon_setting, R.drawable.sunset_sun), layer(null, R.drawable.sunset_horizon))
-        }
+        val sun =
+            when {
+                isMoving && isRising -> layer(R.drawable.sunrise_disc, R.layout.icon_rising)
+                isMoving -> layer(R.drawable.sunset_disc, R.layout.icon_setting)
+                isRising -> layer(R.drawable.sunrise_sun)
+                else -> layer(R.drawable.sunset_sun)
+            }
+        return listOf(sun, layer(if (isRising) R.drawable.sunrise_horizon else R.drawable.sunset_horizon))
     }
 }
 
@@ -264,9 +314,9 @@ private fun Condition.parts(isNight: Boolean): List<IconPart> =
             val behind = if (isNight) listOf(IconPart.MOON) else listOf(IconPart.POSSIBLE_RAYS, IconPart.POSSIBLE_SUN)
             val falling =
                 if (this == Condition.POSSIBLE_RAIN) {
-                    listOf(IconPart.POSSIBLE_RAIN)
+                    IconPart.POSSIBLE_RAIN
                 } else {
-                    listOf(IconPart.POSSIBLE_SNOW, IconPart.POSSIBLE_MORE_SNOW)
+                    IconPart.POSSIBLE_SNOW
                 }
             behind + falling + IconPart.POSSIBLE_CLOUD
         }
@@ -276,11 +326,11 @@ private fun Condition.parts(isNight: Boolean): List<IconPart> =
         }
 
         Condition.RAIN -> {
-            listOf(IconPart.RAIN, IconPart.MORE_RAIN, IconPart.HIGH_CLOUD)
+            listOf(IconPart.RAIN, IconPart.HIGH_CLOUD)
         }
 
         Condition.SNOW -> {
-            listOf(IconPart.SNOW, IconPart.MORE_SNOW, IconPart.HIGH_CLOUD)
+            listOf(IconPart.SNOW, IconPart.HIGH_CLOUD)
         }
 
         Condition.THUNDERSTORM -> {

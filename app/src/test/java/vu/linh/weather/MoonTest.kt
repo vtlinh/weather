@@ -39,7 +39,11 @@ class MoonTest {
     ): Double {
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
         val context = RuntimeEnvironment.getApplication()
-        val full = IconPack.CLASSIC.picture(context, IconPart.MOON, isOnLight = false)!!.loadDrawable(context)!!
+        val full =
+            IconPack.CLASSIC
+                .pictures(context, IconPart.MOON, isOnLight = false)
+                .single()
+                .loadDrawable(context)!!
         moon.draw(Canvas(bitmap), MoonSpot(100f, 100f, radius = 100f), full)
         val inside =
             half

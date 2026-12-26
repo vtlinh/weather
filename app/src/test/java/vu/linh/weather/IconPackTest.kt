@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.RectF
 import android.os.PowerManager
 import android.view.View
 import android.view.ViewGroup
@@ -173,20 +174,105 @@ class IconPackTest {
         findViewById<TextView>(R.id.chance)?.text?.toString() in
             listOf(R.string.sunrise_label, R.string.sunset_label).map(context::getString)
 
+    /** Where the middle of this picture is, in shares of its size from its top left corner, and how much of it shows. */
+    private fun ViewFlipper.at(time: Long): Triple<Float, Float, Float> {
+        val part = currentView
+        inAnimation.initialize(part.width, part.height, width, height)
+        inAnimation.startTime = 0
+        val state = Transformation()
+        inAnimation.getTransformation(time, state)
+        assertEquals("keeps its size", 1f, state.matrix.mapRadius(1f), 0.001f)
+        val middle = floatArrayOf(part.width / 2f, part.height / 2f)
+        state.matrix.mapPoints(middle)
+        return Triple(middle[0] / part.width, middle[1] / part.height, state.alpha)
+    }
+
     @Test
-    fun `the sun grows at sunrise and shrinks at sunset`() {
-        val (setting, rising) =
-            sunMovements().map { sun ->
-                sun.inAnimation.initialize(100, 100, 100, 100)
-                sun.inAnimation.startTime = 0
-                listOf(500L, 3400L).map { time ->
-                    val state = Transformation()
-                    sun.inAnimation.getTransformation(time, state)
-                    state.matrix.mapRadius(1f)
-                }
+    fun `the sun comes up from behind the horizon, and goes down behind it`() {
+        val (setting, rising) = sunMovements()
+        for (sun in listOf(setting, rising)) {
+            // It goes down until just above the line of the horizon, at 34 of 48.
+            val icon = sun.parent as View
+            assertEquals(icon.height * 34 / 48f, sun.height.toFloat(), 1f)
+            assertTrue("cuts off what is below", (sun.parent as ViewGroup).clipChildren)
+        }
+        assertTrue("above", setting.at(900).second == 0.5f && rising.at(3000).second == 0.5f)
+        assertTrue("half way", setting.at(2300).second in 0.8f..1.1f && rising.at(1300).second in 0.8f..1.1f)
+        assertTrue("below", setting.at(3599).second > 1.38f && rising.at(1).second > 1.38f)
+    }
+
+    @Test
+    fun `drops fall one after the other, each until it is gone at the bottom`() {
+        for ((condition, round) in listOf(Condition.RAIN to 1000L, Condition.SNOW to 2400L)) {
+            val icon =
+                show(
+                    condition,
+                    WidgetLook(icons = IconPack.LINES, movesIcons = true),
+                ).findViewById<View>(R.id.icon)
+            val drops = icon.movements().dropLast(1)
+            assertEquals(5, drops.size)
+            val lowest = drops.map { drop -> (0 until round step 10).maxBy { drop.at(it).second } }
+            assertEquals("$condition", 5, lowest.map { it / (round / 5) }.distinct().size)
+            for ((drop, time) in drops.zip(lowest)) assertEquals("$condition", 0f, drop.at(time).third, 0.1f)
+        }
+    }
+
+    @Test
+    fun `each moving picture is as large and in the same place on a see-through widget`() {
+        /** The part of the icon that each of its moving pictures fills, in 48ths. */
+        fun placesIn(
+            condition: Condition,
+            transparency: Int,
+        ): List<RectF> {
+            val look = WidgetLook(icons = IconPack.SIMPLE, movesIcons = true, transparency = transparency)
+            return show(condition, look).findViewById<View>(R.id.icon).movements().map { movement ->
+                val picture = (movement.currentView as ImageView).drawable
+                val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+                picture.setBounds(0, 0, 192, 192)
+                picture.draw(Canvas(bitmap))
+                // Without the shadow, which is fainter.
+                val seen = (0 until 192 * 192).filter { Color.alpha(bitmap.getPixel(it % 192, it / 192)) > 200 }
+                assertTrue("$condition is not empty", seen.isNotEmpty())
+                val (columns, rows) = seen.map { it % 192 / 4f } to seen.map { it / 192 / 4f }
+                RectF(columns.min(), rows.min(), columns.max(), rows.max())
             }
-        assertTrue("$rising", rising[0] < 0.8f && rising[1] == 1f)
-        assertTrue("$setting", setting[0] == 1f && setting[1] < 0.8f)
+        }
+        for (condition in listOf(Condition.RAIN, Condition.SNOW, Condition.THUNDERSTORM)) {
+            val places = placesIn(condition, transparency = 0).zip(placesIn(condition, transparency = 100))
+            assertTrue(places.size > 5)
+            for ((solid, seeThrough) in places) {
+                assertEquals("$condition", solid.centerX(), seeThrough.centerX(), 1f)
+                assertEquals("$condition", solid.centerY(), seeThrough.centerY(), 1f)
+                assertEquals("$condition", solid.height(), seeThrough.height(), 2f)
+            }
+        }
+        show(
+            Condition.RAIN,
+            WidgetLook(movesIcons = true, transparency = 100),
+        ).saveScreenshot("widget-icons-moving-see-through")
+    }
+
+    @Test
+    fun `lightning strikes down step by step, then flickers`() {
+        for (pack in IconPack.entries) {
+            val icon =
+                show(
+                    Condition.THUNDERSTORM,
+                    WidgetLook(icons = pack, movesIcons = true),
+                ).findViewById<View>(R.id.icon)
+            val bolt = icon.movements().takeLast(4)
+
+            /** Which steps show, of which the last is the whole bolt. */
+            fun seenAt(time: Long) = bolt.indices.filter { bolt[it].at(time).third > 0.5f }
+            assertEquals(
+                "$pack",
+                listOf(listOf(0), listOf(1), listOf(2), listOf(3)),
+                listOf(60L, 170L, 280L, 400L).map(::seenAt),
+            )
+            val shown = (400L..1400L step 10).map { seenAt(it).size }
+            assertEquals("$pack flashes", 3, shown.indices.drop(1).count { shown[it] > shown[it - 1] })
+            assertEquals("$pack", emptyList<Int>(), seenAt(1900))
+        }
     }
 
     @Test
