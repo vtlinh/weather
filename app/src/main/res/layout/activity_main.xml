@@ -247,11 +247,14 @@
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
-                <!-- MainActivity fills it with a circle for each color. -->
+                <!-- MainActivity fills it with a circle for each color. It reaches into the card's padding, so that each is
+                     easier to hit and the first lines up with the text above. -->
                 <LinearLayout
                     android:id="@+id/background_colors"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
+                    android:layout_marginStart="-8dp"
+                    android:layout_marginEnd="-8dp"
                     android:orientation="horizontal" />
 
                 <Switch

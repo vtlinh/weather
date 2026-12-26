@@ -40,6 +40,8 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/card</item>
+        <!-- For what reaches into the padding. -->
+        <item name="android:clipToPadding">false</item>
         <item name="android:orientation">vertical</item>
         <item name="android:paddingHorizontal">16dp</item>
         <item name="android:paddingVertical">8dp</item>
