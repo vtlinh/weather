@@ -107,6 +107,7 @@ object OpenMeteo {
             Hour(
                 time = LocalDateTime.parse(times.getString(it)),
                 condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),
+                dryCondition = Condition.ofClouds(clouds.optInt(it)),
                 isDay = days.getInt(it) == 1,
                 temperature = (if (feelsLike) felt else measured).getDouble(it),
                 chanceOfRain = chances?.percentAt(it),

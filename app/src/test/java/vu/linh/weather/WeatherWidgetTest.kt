@@ -384,6 +384,25 @@ class WeatherWidgetTest {
         }
     }
 
+    @Test
+    fun `shows the sun or moon, not light rain, beside a low chance of rain`() {
+        store.hoursShown = 6
+        store.hourStep = 2
+        store.showsChanceOfRain = true
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+        for (hour in 0 until hourly.getJSONArray("time").length()) {
+            hourly.getJSONArray("weather_code").put(hour, 51)
+            hourly.getJSONArray("precipitation").put(hour, 0.1)
+            hourly.getJSONArray("precipitation_probability").put(hour, 4)
+            hourly.getJSONArray("cloud_cover").put(hour, if (hour % 4 == 0) 10 else 27)
+        }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        val icons = draw(384f, 220f, "widget-unlikely-rain").icons()
+        assertTrue("$icons", "Clear" in icons && "Partly cloudy" in icons)
+        assertFalse("$icons", "Light rain" in icons)
+    }
+
     private fun litPixels(icon: View): Int {
         val picture = icon.descendants().first() as ImageView
         val moon = (picture.drawable as BitmapDrawable).bitmap

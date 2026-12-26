@@ -84,10 +84,13 @@ class OpenMeteoTest {
         assertEquals(26.4, hours.first().temperature, 0.0)
     }
 
-    /** Every hour the same, and nothing falls in any. */
-    private fun dryHours(
+    /** Every hour the same, but for the chance of rain in [everyOther]. */
+    private fun sameHours(
         code: Int,
         chance: Int,
+        everyOther: Int = chance,
+        millimeters: Double = 0.0,
+        clouds: Int = 50,
         celsius: Double = 25.0,
         felt: Double = celsius,
         feelsLike: Boolean = false,
@@ -97,43 +100,67 @@ class OpenMeteoTest {
         val values =
             mapOf(
                 "weather_code" to code,
-                "precipitation" to 0.0,
-                "precipitation_probability" to chance,
+                "precipitation" to millimeters,
+                "cloud_cover" to clouds,
                 "temperature_2m" to celsius,
                 "apparent_temperature" to felt,
             )
         for ((name, value) in values) {
             for (hour in 0 until hourly.getJSONArray("time").length()) hourly.getJSONArray(name).put(hour, value)
         }
+        val chances = hourly.getJSONArray("precipitation_probability")
+        for (hour in 0 until chances.length()) chances.put(hour, if (hour % 2 == 0) chance else everyOther)
         return OpenMeteo.parseForecast(json.toString(), feelsLike)
+    }
+
+    /** What the hours and the day of [weather] show. */
+    private fun check(
+        expected: Condition,
+        weather: Weather,
+    ) {
+        assertEquals(expected, weather.shownDuring(weather.hoursFrom(SAMPLE_TIME, 1).single()))
+        assertEquals(expected, weather.daysFrom(SAMPLE_TIME, 1).single().condition)
     }
 
     @Test
     fun `a dry hour or day shows rain or snow when that is likely`() {
-        fun check(
-            expected: Condition,
-            weather: Weather,
-        ) {
-            assertEquals(expected, weather.shownDuring(weather.hoursFrom(SAMPLE_TIME, 1).single()))
-            assertEquals(expected, weather.daysFrom(SAMPLE_TIME, 1).single().condition)
-        }
-        check(Condition.CLEAR, dryHours(code = 0, chance = 49))
-        check(Condition.POSSIBLE_RAIN, dryHours(code = 0, chance = 50))
-        check(Condition.POSSIBLE_RAIN, dryHours(code = 2, chance = 50))
-        check(Condition.LIGHT_RAIN, dryHours(code = 3, chance = 50))
-        check(Condition.FOG, dryHours(code = 45, chance = 50))
-        check(Condition.POSSIBLE_SNOW, dryHours(code = 0, chance = 50, celsius = 0.0))
-        check(Condition.SNOW, dryHours(code = 3, chance = 50, celsius = 1.0))
+        check(Condition.CLEAR, sameHours(code = 0, chance = 49))
+        check(Condition.POSSIBLE_RAIN, sameHours(code = 0, chance = 50))
+        check(Condition.POSSIBLE_RAIN, sameHours(code = 2, chance = 50))
+        check(Condition.LIGHT_RAIN, sameHours(code = 3, chance = 50))
+        check(Condition.FOG, sameHours(code = 45, chance = 50))
+        check(Condition.POSSIBLE_SNOW, sameHours(code = 0, chance = 50, celsius = 0.0))
+        check(Condition.SNOW, sameHours(code = 3, chance = 50, celsius = 1.0))
         for (feelsLike in listOf(false, true)) {
-            val chilly = dryHours(code = 0, chance = 50, celsius = 4.0, felt = -2.0, feelsLike = feelsLike)
+            val chilly = sameHours(code = 0, chance = 50, celsius = 4.0, felt = -2.0, feelsLike = feelsLike)
             check(Condition.POSSIBLE_RAIN, chilly)
         }
     }
 
     @Test
+    fun `light rain that is unlikely shows only its clouds`() {
+        for ((clouds, dry) in listOf(10 to Condition.CLEAR, 27 to Condition.PARTLY_CLOUDY, 90 to Condition.CLOUDY)) {
+            check(dry, sameHours(code = 51, chance = 19, millimeters = 0.1, clouds = clouds))
+            check(Condition.LIGHT_RAIN, sameHours(code = 51, chance = 20, millimeters = 0.1, clouds = clouds))
+        }
+        val heavier = mapOf(63 to Condition.RAIN, 71 to Condition.SNOW, 95 to Condition.THUNDERSTORM)
+        for ((code, condition) in heavier) check(condition, sameHours(code, chance = 4, millimeters = 2.0))
+    }
+
+    @Test
+    fun `a day goes by its average chance, whatever that of its hours`() {
+        val weather = sameHours(code = 51, chance = 4, everyOther = 30, millimeters = 0.1)
+        val hours = weather.hoursFrom(SAMPLE_TIME, 2).map(weather::shownDuring)
+        assertEquals(setOf(Condition.PARTLY_CLOUDY, Condition.LIGHT_RAIN), hours.toSet())
+        val day = weather.daysFrom(SAMPLE_TIME, 2).last()
+        assertEquals(17, day.chanceOfRain)
+        assertEquals(Condition.PARTLY_CLOUDY, day.condition)
+    }
+
+    @Test
     fun `tells of no rain that is only possible`() {
-        assertEquals(emptyList<WetSpell>(), dryHours(code = 0, chance = 90).wetSpellsAfter(SAMPLE_TIME))
-        assertEquals(emptyList<WetSpell>(), dryHours(code = 3, chance = 90).wetSpellsAfter(SAMPLE_TIME))
+        assertEquals(emptyList<WetSpell>(), sameHours(code = 0, chance = 90).wetSpellsAfter(SAMPLE_TIME))
+        assertEquals(emptyList<WetSpell>(), sameHours(code = 3, chance = 90).wetSpellsAfter(SAMPLE_TIME))
     }
 
     @Test
