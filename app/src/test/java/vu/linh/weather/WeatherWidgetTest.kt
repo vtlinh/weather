@@ -84,6 +84,20 @@ class WeatherWidgetTest {
         assertEquals(listOf("Night", "Thu", "Fri"), night.textsIn(R.id.time))
     }
 
+    @Test
+    fun `shows the current temperature large`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        for ((width, height, size) in listOf(
+            Triple(250f, 100f, 33f),
+            Triple(384f, 118f, 41f),
+            Triple(400f, 200f, 60f),
+        )) {
+            val text = draw(width, height, "widget-large-${width.toInt()}").findViewById<TextView>(R.id.temperature)
+            val dp = text.textSize / context.resources.displayMetrics.density
+            assertTrue("$dp dp at $width x $height", dp >= size)
+        }
+    }
+
     private fun View.icons() =
         descendants().filterIsInstance<ImageView>().filter { it.isShownIn(this) }.mapNotNull { it.contentDescription }
 
@@ -273,7 +287,8 @@ class WeatherWidgetTest {
             val widget = draw(384f, 118f, name)
             val line = widget.textsIn(R.id.highlights).singleOrNull() ?: return null
             val centers = listOf(R.id.temperature, R.id.highlights).map { widget.centerOf(it) }
-            assertEquals("$line is centered below the temperature", centers[0], centers[1], 1f)
+            // "Gusts 40 mph · Feels like 101°" takes all the room there is.
+            if (line.length < 25) assertEquals("$line is centered below the temperature", centers[0], centers[1], 1f)
             return line
         }
         assertEquals(null, highlightsWith(felt = 26.0, gusts = 30.0, uv = 5.4))
@@ -323,6 +338,15 @@ class WeatherWidgetTest {
         store.look = WidgetLook(WidgetTheme.LIGHT)
         lineWith("light", flood)
         assertEquals(null, lineWith("later", warning("Heat Advisory", Severity.EXTREME, inHours = 25)))
+        store.saveWarnings(NEW_YORK, listOf(flood, storm))
+        store.daysShown = 7
+        store.hoursShown = 12
+        store.showsChanceOfRain = true
+        val widget = draw(384f, 177f, "widget-warning-everything")
+        widget.assertNothingClipped("everything")
+        val line = widget.placeOf(widget.findViewById(R.id.highlights))
+        val days = widget.placeOf(widget.findViewById(R.id.days))
+        assertTrue("${line.right} is left of the days at ${days.left}", line.right <= days.left + 1)
     }
 
     @Test
@@ -660,12 +684,17 @@ class WeatherWidgetTest {
         }
     }
 
+    /** Of [view] in the widget. */
+    private fun View.placeOf(view: View): Rect {
+        val place = Rect().also(view::getDrawingRect)
+        (this as ViewGroup).offsetDescendantRectToMyCoords(view, place)
+        return place
+    }
+
     /** Of the first line of the text [id], across the widget. */
     private fun View.centerOf(id: Int): Float {
         val text = findViewById<TextView>(id)
-        val place = Rect().also(text::getDrawingRect)
-        (this as ViewGroup).offsetDescendantRectToMyCoords(text, place)
-        return place.left + (text.layout.getLineLeft(0) + text.layout.getLineRight(0)) / 2
+        return placeOf(text).left + (text.layout.getLineLeft(0) + text.layout.getLineRight(0)) / 2
     }
 
     /** That the texts of neighboring days or hours keep [gap] pixels apart. */

@@ -92,6 +92,9 @@ class WeatherWidget : AppWidgetProvider() {
         /** More get too small to read. */
         private const val MAX_HIGHLIGHTS = 2
 
+        /** In letters. A longer line, as of some warnings, would get too small to read centered below the temperature. */
+        private const val CENTERED_LENGTH = 24
+
         /** The weight of a column in widget_column.xml, where that of a gap in widget_gap.xml is 1. */
         private const val COLUMN_WEIGHT = 4
 
@@ -248,6 +251,7 @@ class WeatherWidget : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.highlights, highlights)
             views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
+            views.setVisible(R.id.highlights_room, highlights.length <= CENTERED_LENGTH)
             val onTap = if (warnings.isEmpty()) openApp(context) else DayActivity.openFirst(context)
             views.setOnClickPendingIntent(R.id.highlights_line, onTap)
 

@@ -135,27 +135,36 @@
                     android:orientation="horizontal"
                     android:weightSum="100">
 
-                    <!-- Its middle and the temperature's are both at 23. -->
-                    <FrameLayout
+                    <!-- Up to where the days begin. -->
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="4" />
+                        android:layout_weight="42"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/highlights"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="38"
-                        android:autoSizeMaxTextSize="200dp"
-                        android:autoSizeMinTextSize="5dp"
-                        android:autoSizeTextType="uniform"
-                        android:ellipsize="end"
-                        android:fallbackLineSpacing="false"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="@color/widget_day"
-                        tools:text="Feels like 31° · UV 9" />
+                        <!-- It puts the middle of the line at 25 of 100, as the temperature's. A long line takes its place. -->
+                        <FrameLayout
+                            android:id="@+id/highlights_room"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="8" />
+
+                        <TextView
+                            android:id="@+id/highlights"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="34"
+                            android:autoSizeMaxTextSize="200dp"
+                            android:autoSizeMinTextSize="5dp"
+                            android:autoSizeTextType="uniform"
+                            android:ellipsize="end"
+                            android:fallbackLineSpacing="false"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:textColor="@color/widget_day"
+                            tools:text="Feels like 31° · UV 9" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
@@ -169,7 +178,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="13"
+                    android:layout_weight="12"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
@@ -186,7 +195,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="20"
+                    android:layout_weight="26"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
@@ -210,7 +219,7 @@
                 <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="9" />
+                    android:layout_weight="4" />
 
                 <FrameLayout
                     android:layout_width="0dp"
