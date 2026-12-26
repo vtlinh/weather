@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An hour, or the sun rising or setting between two. It names its day where that changes. The weights are the design's
+     sizes in dp, as in widget.xml, which has to share out the height in the same way for the curve behind the dots. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/column"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="4"
+    android:orientation="vertical"
+    android:paddingHorizontal="1.5dp">
+
+    <TextView
+        android:id="@+id/day"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="11"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_day"
+        tools:text="Wed" />
+
+    <TextView
+        android:id="@+id/time"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="15"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_text"
+        tools:text="3 PM" />
+
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="22"
+        tools:ignore="ContentDescription" />
+
+    <TextView
+        android:id="@+id/chance"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="13"
+        android:autoSizeMaxTextSize="200dp"
+        android:autoSizeMinTextSize="5dp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_chance"
+        android:visibility="gone"
+        tools:text="☂ 40%" />
+
+    <!-- A widget can't place a view at a share of the height. So those of these spaces that are shown add up to how far
+         below the top of the curve this hour's temperature is. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="34"
+        android:orientation="vertical"
+        android:weightSum="34">
+
+        <FrameLayout
+            android:id="@+id/lower_by_8"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="8"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/lower_by_4"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="4"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/lower_by_2"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="2"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/lower_by_1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/dot"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="6"
+            android:importantForAccessibility="no"
+            android:src="@drawable/curve_dot"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/temperatures"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="16"
+            android:autoSizeMaxTextSize="200dp"
+            android:autoSizeMinTextSize="5dp"
+            android:autoSizeTextType="uniform"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_text"
+            tools:text="32°" />
+    </LinearLayout>
+</LinearLayout>

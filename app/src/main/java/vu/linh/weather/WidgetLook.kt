@@ -1,7 +1,6 @@
 package vu.linh.weather
 
 import android.content.Context
-import android.graphics.drawable.Icon
 import android.view.View
 import android.widget.RemoteViews
 
@@ -50,24 +49,25 @@ data class WidgetLook(
         vararg ids: Int,
     ) = ids.forEach { views.setThemedColor(it, "setTextColor", context.getColor(dark), context.getColor(light)) }
 
-    fun paintArrows(
+    /** As [paintTexts], for images of one color. */
+    fun paintImages(
         context: Context,
         views: RemoteViews,
+        dark: Int,
+        light: Int,
         vararg ids: Int,
-    ) = ids.forEach {
-        val dark = context.getColor(R.color.widget_day)
-        views.setThemedColor(it, "setColorFilter", dark, context.getColor(R.color.widget_day_light))
-    }
+    ) = ids.forEach { views.setThemedColor(it, "setColorFilter", context.getColor(dark), context.getColor(light)) }
 
+    /** Shows the [condition], at night with the [moon] of then. By day that is null. */
     fun setIcon(
         context: Context,
         views: RemoteViews,
         id: Int,
         condition: Condition,
-        isDay: Boolean,
+        moon: Moon?,
     ) {
-        val dark = Icon.createWithResource(context, condition.icon(isDay, isOnLight = false))
-        val light = Icon.createWithResource(context, condition.icon(isDay, isOnLight = true))
+        val dark = condition.icon(context, moon, isOnLight = false)
+        val light = condition.icon(context, moon, isOnLight = true)
         views.setIcon(id, "setImageIcon", byDay(dark, light), byNight(dark, light))
         views.setContentDescription(id, context.getText(condition.label))
     }
