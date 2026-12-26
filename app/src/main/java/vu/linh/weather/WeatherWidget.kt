@@ -7,6 +7,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.text.SpannableStringBuilder
@@ -14,6 +17,7 @@ import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
 import java.time.Duration
@@ -23,6 +27,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** The first day and the first [Moment] that a widget shows, counted from today and from the next hour. */
@@ -94,8 +99,14 @@ class WeatherWidget : AppWidgetProvider() {
         /** More get too small to read. */
         private const val MAX_HIGHLIGHTS = 2
 
-        /** In letters. A longer line, as of some warnings, would get too small to read centered below the temperature. */
-        private const val CENTERED_LENGTH = 22
+        /** What widget.xml shares out to the current weather, and to the picture that gives the temperature its width. */
+        private const val ICON_WEIGHT = 36f
+        private const val HIGHLIGHTS_WEIGHT = 14f
+        private const val TEMPERATURE_WEIGHT = 48f
+        private const val TEMPERATURE_WIDTH_WEIGHT = 21f
+
+        /** Text sizes are rounded, which must not make the text too wide for its place. */
+        private const val WIDTH_MARGIN = 1.03f
 
         /** The weight of a column in widget_column.xml and widget_hour.xml, where that of a gap in widget_gap.xml is 1. */
         private const val COLUMN_WEIGHT = 4
@@ -263,12 +274,10 @@ class WeatherWidget : AppWidgetProvider() {
             val unit = store.temperatureUnit
             val weather = forecast.weatherAt(now)
             look.setIcon(context, views, R.id.icon, weather.condition, weather.currentMoon(now))
-            look.setText(
-                context,
-                views,
-                R.id.temperature,
-                context.getString(R.string.degrees, unit.degrees(weather.temperature)),
-            )
+            val temperature = context.getString(R.string.degrees, unit.degrees(weather.temperature))
+            look.setText(context, views, R.id.temperature, temperature)
+            val temperatureWidth = widthOf(temperature, TEMPERATURE_WEIGHT, "sans-serif-light") * WIDTH_MARGIN
+            views.setImageViewBitmap(R.id.temperature_width, emptyPicture(temperatureWidth, TEMPERATURE_WIDTH_WEIGHT))
             val warnings = store.warningsFrom(now)
             val highlights =
                 if (warnings.isEmpty()) {
@@ -283,17 +292,20 @@ class WeatherWidget : AppWidgetProvider() {
             }
             look.setText(context, views, R.id.highlights, highlights)
             views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
-            views.setVisible(R.id.highlights_room, highlights.length <= CENTERED_LENGTH)
+            val isShort = widthOf(highlights, HIGHLIGHTS_WEIGHT) <= ICON_WEIGHT + temperatureWidth
+            views.setVisible(R.id.highlights_end, isShort)
+            val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
+            views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
             val onTap = if (warnings.isEmpty()) openApp(context) else DayActivity.openFirst(context)
-            views.setOnClickPendingIntent(R.id.highlights_line, onTap)
+            views.setOnClickPendingIntent(R.id.weather, onTap)
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
             val showsHome = home != null && home.covers(now)
             views.setVisible(R.id.home, showsHome)
             if (home != null && showsHome) {
                 val homeWeather = home.weatherAt(now)
-                val temperature = context.getString(R.string.home_temperature, unit.degrees(homeWeather.temperature))
-                look.setText(context, views, R.id.home_temperature, temperature)
+                val homeText = context.getString(R.string.home_temperature, unit.degrees(homeWeather.temperature))
+                look.setText(context, views, R.id.home_temperature, homeText)
                 look.setIcon(context, views, R.id.home_icon, homeWeather.condition, homeWeather.currentMoon(now))
             }
 
@@ -397,6 +409,27 @@ class WeatherWidget : AppWidgetProvider() {
                 R.color.widget_curve,
                 R.color.widget_curve_light,
             )
+        }
+
+        /** How wide [text] is in a line [height] high, both in the weights that widget.xml shares its height out by. */
+        private fun widthOf(
+            text: String,
+            height: Float,
+            fontFamily: String = "sans-serif",
+        ): Float {
+            val paint = Paint().apply { typeface = Typeface.create(fontFamily, Typeface.NORMAL) }
+            // Large, to measure finely.
+            paint.textSize = 100f
+            return paint.measureText(text) / paint.fontMetrics.run { descent - ascent } * height
+        }
+
+        /** An empty picture of these proportions. */
+        private fun emptyPicture(
+            width: Float,
+            height: Float,
+        ): Bitmap {
+            val scale = 4
+            return Bitmap.createBitmap(ceil(width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ALPHA_8)
         }
 
         /** The worst one, and how many others there are. */

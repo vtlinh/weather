@@ -129,47 +129,112 @@
             android:layout_height="0dp"
             android:layout_weight="90">
 
-            <!-- Below the current weather, which stays in the middle, and centered with its temperature. -->
             <LinearLayout
-                android:id="@+id/highlights_line"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingHorizontal="18dp"
-                android:visibility="gone"
-                android:weightSum="90">
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingHorizontal="18dp">
 
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="70" />
+                <RelativeLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="42">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="14"
-                    android:orientation="horizontal"
-                    android:weightSum="100">
-
-                    <!-- Up to where the days begin. -->
+                    <!-- Side by side, each only as wide as its height makes it. Where both don't fit, the weights share out what is
+                         missing, because nothing is left to share out otherwise. -->
                     <LinearLayout
-                        android:layout_width="0dp"
+                        android:id="@+id/current"
+                        android:layout_width="wrap_content"
                         android:layout_height="match_parent"
-                        android:layout_weight="42"
+                        android:baselineAligned="false"
                         android:orientation="horizontal">
 
-                        <!-- As wide as the icon's side, so that the line is below the temperature. A long one takes its place. -->
-                        <FrameLayout
-                            android:id="@+id/highlights_room"
-                            android:layout_width="0dp"
+                        <LinearLayout
+                            android:layout_width="wrap_content"
                             android:layout_height="match_parent"
-                            android:layout_weight="15" />
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:weightSum="90">
+
+                            <ImageView
+                                android:id="@+id/icon"
+                                android:layout_width="wrap_content"
+                                android:layout_height="0dp"
+                                android:layout_weight="36"
+                                android:adjustViewBounds="true"
+                                tools:ignore="ContentDescription" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <!-- An empty picture as wide as the temperature below it, which can't be as wide as its text itself, because
+                                 its text gets as large as it has room. -->
+                            <ImageView
+                                android:id="@+id/temperature_width"
+                                android:layout_width="wrap_content"
+                                android:layout_height="0dp"
+                                android:layout_weight="21"
+                                android:adjustViewBounds="true"
+                                android:importantForAccessibility="no" />
+
+                            <TextView
+                                android:id="@+id/temperature"
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_weight="48"
+                                android:autoSizeMaxTextSize="200dp"
+                                android:autoSizeMinTextSize="5dp"
+                                android:autoSizeTextType="uniform"
+                                android:fontFamily="sans-serif-light"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:textColor="@color/widget_text"
+                                tools:text="25°" />
+
+                            <FrameLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_weight="21" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Ends the line below where the current weather ends. Gone for a longer line, which goes on toward the days. -->
+                    <FrameLayout
+                        android:id="@+id/highlights_end"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_toEndOf="@id/current" />
+
+                    <!-- Below the current weather, which stays in the middle, and centered with it. A longer line begins with it. -->
+                    <LinearLayout
+                        android:id="@+id/highlights_line"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:layout_alignParentStart="true"
+                        android:layout_alignWithParentIfMissing="true"
+                        android:layout_toStartOf="@id/highlights_end"
+                        android:orientation="vertical"
+                        android:visibility="gone"
+                        android:weightSum="90">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="70" />
 
                         <TextView
                             android:id="@+id/highlights"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="27"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="14"
                             android:autoSizeMaxTextSize="200dp"
                             android:autoSizeMinTextSize="5dp"
                             android:autoSizeTextType="uniform"
@@ -181,56 +246,7 @@
                             android:textColor="@color/widget_day"
                             tools:text="Feels like 31° · UV 9" />
                     </LinearLayout>
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:baselineAligned="false"
-                android:orientation="horizontal"
-                android:paddingHorizontal="18dp">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="15"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:weightSum="90">
-
-                    <ImageView
-                        android:id="@+id/icon"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="36"
-                        android:scaleType="fitStart"
-                        tools:ignore="ContentDescription" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="27"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:weightSum="90">
-
-                    <TextView
-                        android:id="@+id/temperature"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="48"
-                        android:autoSizeMaxTextSize="200dp"
-                        android:autoSizeMinTextSize="5dp"
-                        android:autoSizeTextType="uniform"
-                        android:fontFamily="sans-serif-light"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textColor="@color/widget_text"
-                        tools:text="25°" />
-                </LinearLayout>
+                </RelativeLayout>
 
                 <FrameLayout
                     android:layout_width="0dp"
