@@ -20,12 +20,14 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,6 +95,15 @@ class MainActivityTest {
         assertEquals(WidgetLook(WidgetTheme.LIGHT, BackgroundColor.BLUE, isFrosted = true), store.look)
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-look")
+
+        assertNull("nothing to see behind a solid widget", activity.findViewById<View>(R.id.preview).background)
+        activity.findViewById<SeekBar>(R.id.transparency).progress = 14
+        assertEquals(70, store.look.transparency)
+        assertNotNull(activity.findViewById<View>(R.id.preview).background)
+        val label = activity.findViewById<TextView>(R.id.transparency_label)
+        assertEquals("Transparency: 70%", label.text.toString())
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("app-transparent")
         assertEquals(WidgetTheme.entries.size, activity.resources.getStringArray(R.array.theme_choices).size)
 
         activity.findViewById<Spinner>(R.id.sky_background).setSelection(2)

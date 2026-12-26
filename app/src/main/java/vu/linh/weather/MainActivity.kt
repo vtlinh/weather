@@ -28,6 +28,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -171,6 +172,22 @@ class MainActivity : Activity() {
             colors.addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         }
 
+        val transparency = findViewById<SeekBar>(R.id.transparency)
+        transparency.progress = store.look.transparency / TRANSPARENCY_STEP
+        transparency.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    bar: SeekBar,
+                    progress: Int,
+                    isByPerson: Boolean,
+                ) = changeLook { copy(transparency = progress * TRANSPARENCY_STEP) }
+
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            },
+        )
+
         val frosted = findViewById<Switch>(R.id.is_frosted)
         frosted.isChecked = store.look.isFrosted
         frosted.setOnCheckedChangeListener { _, isChecked -> changeLook { copy(isFrosted = isChecked) } }
@@ -187,6 +204,7 @@ class MainActivity : Activity() {
     private fun showLook() {
         val look = store.look
         val isLight = look.isLight(this)
+        findViewById<TextView>(R.id.transparency_label).text = getString(R.string.transparency, look.transparency)
         val circles = findViewById<LinearLayout>(R.id.background_colors)
         // The weather takes the place of the color.
         findViewById<View>(R.id.background_color_group).visibility =
@@ -450,6 +468,7 @@ class MainActivity : Activity() {
     private fun showWeather() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
+        preview.setBackgroundResource(if (store.look.transparency > 0) R.drawable.example_wallpaper else 0)
         val height = WeatherWidget.designHeight(this) * resources.displayMetrics.density
         preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
         val arrows = mutableMapOf<Int, Start>()
@@ -580,6 +599,9 @@ class MainActivity : Activity() {
         const val MAX_DAYS_PER_LINE = 7
         const val MAX_HOURS_PER_LINE = 12
         const val MAX_HOUR_STEP = 24
+
+        /** In percent. */
+        const val TRANSPARENCY_STEP = 5
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3

@@ -54,6 +54,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - The widget's theme and color are set in code (`WidgetLook.kt`), each with a dark and a light value, so that
   the launcher switches by itself when the widget follows the phone's theme. Android can't blur the wallpaper behind a
   widget and doesn't let an app read it, so frosted glass is only a sheen, grain and an edge (`widget_frosting.xml`).
+- Everything behind the weather belongs in `background_layers` of `widget.xml`, because the transparency fades that as a whole
+  and at 100% nothing of it may be left. On a wallpaper, texts and pictures need a shadow (`Shadow.kt`), so set them through
+  `WidgetLook`. A text's shadow doesn't switch with the phone's theme until the widget is drawn again.
 - An app can't move anything in a widget, but the launcher runs a progress bar without end. So each moving part of the
   weather in the background (`Sky.kt`, `SkyLayer` in `styles.xml`) is one, whose drawable moves by exactly one tile of its
   picture, or twinkles or flashes in steps. An animation in a layout (`layoutAnimation`) works too, but is over for good once the launcher takes the
