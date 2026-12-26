@@ -354,6 +354,31 @@ class WeatherWidgetTest {
         assertTrue("$lit", litAfter(24) > lit.last())
     }
 
+    @Test
+    fun `shows possible rain and snow in front of the sun or moon`() {
+        store.hoursShown = 6
+        store.showsChanceOfRain = true
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+        for (hour in 0 until hourly.getJSONArray("time").length()) {
+            hourly.getJSONArray("weather_code").put(hour, if (hour % 6 == 5) 61 else 0)
+            hourly.getJSONArray("precipitation").put(hour, if (hour % 6 == 5) 1.0 else 0.0)
+            hourly.getJSONArray("precipitation_probability").put(hour, if (hour % 6 == 0) 20 else 60)
+            hourly.getJSONArray("temperature_2m").put(hour, if (hour % 6 == 3) 0.0 else 9.0)
+        }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        val expected =
+            listOf("Rain possible", "Rain possible", "Snow possible", "Rain possible", "Light rain", "Clear")
+        for ((name, now) in mapOf("day" to SAMPLE_TIME, "night" to SAMPLE_TIME.plus(Duration.ofHours(12)))) {
+            for (theme in listOf(WidgetTheme.LIGHT, WidgetTheme.DARK)) {
+                store.look = WidgetLook(theme)
+                val widget = draw(384f, 220f, "widget-possible-rain-$name-${theme.name.lowercase()}", now)
+                val hours = widget.findViewById<ViewGroup>(R.id.hours).icons()
+                assertEquals(name, expected, hours.filter { it != "Sunset" })
+            }
+        }
+    }
+
     private fun litPixels(icon: ImageView): Int {
         val moon = (icon.drawable as BitmapDrawable).bitmap
         return (0 until moon.width).sumOf { x ->

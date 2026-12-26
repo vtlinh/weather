@@ -133,7 +133,8 @@ private fun skyOf(
             }
         }
 
-        Condition.PARTLY_CLOUDY -> {
+        // Possible rain and snow are only ever a day's, and its window shows the color alone.
+        Condition.PARTLY_CLOUDY, Condition.POSSIBLE_RAIN, Condition.POSSIBLE_SNOW -> {
             if (isDay) {
                 sky(0xFF14416D, 0xFFACD0EE, SkyLayer.SUN, SkyLayer.SUN_RAYS, SkyLayer.CLOUD_PATCHES)
             } else {

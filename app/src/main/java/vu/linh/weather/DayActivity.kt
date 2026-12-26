@@ -134,7 +134,7 @@ class DayActivity : Activity() {
                     gusts = hour.gusts?.let { unit.speedText(this, it) },
                     uv = hour.uvIndex?.roundToInt()?.toString(),
                 )
-            row.findViewById<ImageView>(R.id.icon).showCondition(hour.condition, weather.moonDuring(hour))
+            row.findViewById<ImageView>(R.id.icon).showCondition(weather.shownDuring(hour), weather.moonDuring(hour))
         }
     }
 

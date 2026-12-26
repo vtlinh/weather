@@ -380,7 +380,7 @@ class WeatherWidget : AppWidgetProvider() {
                     }
 
                     is Hour -> {
-                        column.showHour(context, look, moment, weather.moonDuring(moment), unit)
+                        column.showHour(context, look, moment, weather, unit)
                         if (hasLine) {
                             column.setVisible(R.id.dot, true)
                             column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
@@ -542,11 +542,11 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             look: WidgetLook,
             hour: Hour,
-            moon: Moon?,
+            weather: Weather,
             unit: TemperatureUnit,
         ) {
             look.setText(context, this, R.id.time, hour.time.hourText(context))
-            look.setIcon(context, this, R.id.icon, hour.condition, moon)
+            look.setIcon(context, this, R.id.icon, weather.shownDuring(hour), weather.moonDuring(hour))
             look.setText(
                 context,
                 this,
