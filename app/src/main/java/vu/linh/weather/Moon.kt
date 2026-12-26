@@ -175,7 +175,7 @@ fun Moon.picture(
     val bitmap = Bitmap.createBitmap(drawnSize, drawnSize, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(drawnSize / ICON_SIZE.toFloat(), drawnSize / ICON_SIZE.toFloat())
-    val full = pack.picture(context, IconPart.MOON, isOnLight)?.loadDrawable(context)
+    val full = pack.pictures(context, IconPart.MOON, isOnLight).firstOrNull()?.loadDrawable(context)
     val line = pack.moonLine
     if (full != null) draw(canvas, spot, full)
     if (line != null) draw(canvas, spot, line, if (isOnLight) line.light else line.dark)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The whole sun just above the horizon, at the bottom of the picture. Its color shows on a dark and on a light background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="34dp"
+    android:viewportWidth="48"
+    android:viewportHeight="34">
+    <path
+        android:fillColor="#F5B940"
+        android:pathData="M9,19 A15,15 0 1,1 39,19 A15,15 0 1,1 9,19 Z" />
+</vector>

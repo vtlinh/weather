@@ -1,6 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Written by art/icons.mjs. The parts of each pack's icons, in the order of IconPart. -->
+<!-- Written by art/icons.mjs. The parts of each pack's icons, in the order of IconPart. One that falls or
+     strikes has an array of its own, in the order in which its pictures move. -->
 <resources>
+    <array name="icons_classic_light_rain">
+        <item>@drawable/icon_classic_light_rain_1</item>
+        <item>@drawable/icon_classic_light_rain_2</item>
+        <item>@drawable/icon_classic_light_rain_3</item>
+    </array>
+
+    <array name="icons_classic_rain">
+        <item>@drawable/icon_classic_rain_1</item>
+        <item>@drawable/icon_classic_rain_2</item>
+        <item>@drawable/icon_classic_rain_3</item>
+        <item>@drawable/icon_classic_rain_4</item>
+    </array>
+
+    <array name="icons_classic_snow">
+        <item>@drawable/icon_classic_snow_1</item>
+        <item>@drawable/icon_classic_snow_2</item>
+        <item>@drawable/icon_classic_snow_3</item>
+        <item>@drawable/icon_classic_snow_4</item>
+        <item>@drawable/icon_classic_snow_5</item>
+    </array>
+
+    <array name="icons_classic_storm_rain">
+        <item>@drawable/icon_classic_storm_rain_1</item>
+        <item>@drawable/icon_classic_storm_rain_2</item>
+    </array>
+
+    <array name="icons_classic_bolt">
+        <item>@drawable/icon_classic_bolt_1</item>
+        <item>@drawable/icon_classic_bolt_2</item>
+        <item>@drawable/icon_classic_bolt_3</item>
+        <item>@drawable/icon_classic_bolt_4</item>
+    </array>
+
+    <array name="icons_classic_possible_rain">
+        <item>@drawable/icon_classic_possible_rain_1</item>
+        <item>@drawable/icon_classic_possible_rain_2</item>
+        <item>@drawable/icon_classic_possible_rain_3</item>
+    </array>
+
+    <array name="icons_classic_possible_snow">
+        <item>@drawable/icon_classic_possible_snow_1</item>
+        <item>@drawable/icon_classic_possible_snow_2</item>
+        <item>@drawable/icon_classic_possible_snow_3</item>
+        <item>@drawable/icon_classic_possible_snow_4</item>
+        <item>@drawable/icon_classic_possible_snow_5</item>
+    </array>
+
+    <array name="icons_classic_snow_on_light">
+        <item>@drawable/icon_classic_snow_1_on_light</item>
+        <item>@drawable/icon_classic_snow_2_on_light</item>
+        <item>@drawable/icon_classic_snow_3_on_light</item>
+        <item>@drawable/icon_classic_snow_4_on_light</item>
+        <item>@drawable/icon_classic_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_classic_possible_snow_on_light">
+        <item>@drawable/icon_classic_possible_snow_1_on_light</item>
+        <item>@drawable/icon_classic_possible_snow_2_on_light</item>
+        <item>@drawable/icon_classic_possible_snow_3_on_light</item>
+        <item>@drawable/icon_classic_possible_snow_4_on_light</item>
+        <item>@drawable/icon_classic_possible_snow_5_on_light</item>
+    </array>
+
     <array name="icons_classic">
         <item>@drawable/icon_classic_sun_rays</item>
         <item>@drawable/icon_classic_sun</item>
@@ -12,19 +76,16 @@
         <item>@drawable/icon_classic_high_cloud</item>
         <item>@drawable/icon_classic_fog</item>
         <item>@drawable/icon_classic_more_fog</item>
-        <item>@drawable/icon_classic_light_rain</item>
-        <item>@drawable/icon_classic_rain</item>
-        <item>@drawable/icon_classic_more_rain</item>
-        <item>@drawable/icon_classic_snow</item>
-        <item>@drawable/icon_classic_more_snow</item>
-        <item>@drawable/icon_classic_storm_rain</item>
-        <item>@drawable/icon_classic_bolt</item>
+        <item>@array/icons_classic_light_rain</item>
+        <item>@array/icons_classic_rain</item>
+        <item>@array/icons_classic_snow</item>
+        <item>@array/icons_classic_storm_rain</item>
+        <item>@array/icons_classic_bolt</item>
         <item>@drawable/icon_classic_small_rays</item>
         <item>@drawable/icon_classic_small_sun</item>
         <item>@drawable/icon_classic_possible_cloud</item>
-        <item>@drawable/icon_classic_possible_rain</item>
-        <item>@drawable/icon_classic_possible_snow</item>
-        <item>@drawable/icon_classic_possible_more_snow</item>
+        <item>@array/icons_classic_possible_rain</item>
+        <item>@array/icons_classic_possible_snow</item>
         <item>@drawable/icon_classic_moon</item>
     </array>
 
@@ -39,20 +100,83 @@
         <item>@drawable/icon_classic_high_cloud_on_light</item>
         <item>@drawable/icon_classic_fog_on_light</item>
         <item>@drawable/icon_classic_more_fog_on_light</item>
-        <item>@drawable/icon_classic_light_rain</item>
-        <item>@drawable/icon_classic_rain</item>
-        <item>@drawable/icon_classic_more_rain</item>
-        <item>@drawable/icon_classic_snow_on_light</item>
-        <item>@drawable/icon_classic_more_snow_on_light</item>
-        <item>@drawable/icon_classic_storm_rain</item>
-        <item>@drawable/icon_classic_bolt</item>
+        <item>@array/icons_classic_light_rain</item>
+        <item>@array/icons_classic_rain</item>
+        <item>@array/icons_classic_snow_on_light</item>
+        <item>@array/icons_classic_storm_rain</item>
+        <item>@array/icons_classic_bolt</item>
         <item>@drawable/icon_classic_small_rays</item>
         <item>@drawable/icon_classic_small_sun</item>
         <item>@drawable/icon_classic_possible_cloud_on_light</item>
-        <item>@drawable/icon_classic_possible_rain</item>
-        <item>@drawable/icon_classic_possible_snow_on_light</item>
-        <item>@drawable/icon_classic_possible_more_snow_on_light</item>
+        <item>@array/icons_classic_possible_rain</item>
+        <item>@array/icons_classic_possible_snow_on_light</item>
         <item>@drawable/icon_classic_moon_on_light</item>
+    </array>
+
+    <array name="icons_simple_light_rain">
+        <item>@drawable/icon_simple_light_rain_1</item>
+        <item>@drawable/icon_simple_light_rain_2</item>
+    </array>
+
+    <array name="icons_simple_rain">
+        <item>@drawable/icon_simple_rain_1</item>
+        <item>@drawable/icon_simple_light_rain_2</item>
+        <item>@drawable/icon_simple_light_rain_1</item>
+        <item>@drawable/icon_simple_rain_4</item>
+        <item>@drawable/icon_simple_rain_5</item>
+    </array>
+
+    <array name="icons_simple_snow">
+        <item>@drawable/icon_simple_snow_1</item>
+        <item>@drawable/icon_simple_snow_2</item>
+        <item>@drawable/icon_simple_snow_3</item>
+        <item>@drawable/icon_simple_snow_4</item>
+        <item>@drawable/icon_simple_snow_5</item>
+    </array>
+
+    <array name="icons_simple_storm_rain">
+        <item>@drawable/icon_simple_storm_rain_1</item>
+        <item>@drawable/icon_simple_storm_rain_2</item>
+    </array>
+
+    <array name="icons_simple_bolt">
+        <item>@drawable/icon_simple_bolt_1</item>
+        <item>@drawable/icon_simple_bolt_2</item>
+        <item>@drawable/icon_simple_bolt_3</item>
+        <item>@drawable/icon_simple_bolt_4</item>
+    </array>
+
+    <array name="icons_simple_light_rain_on_light">
+        <item>@drawable/icon_simple_light_rain_1_on_light</item>
+        <item>@drawable/icon_simple_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_simple_rain_on_light">
+        <item>@drawable/icon_simple_rain_1_on_light</item>
+        <item>@drawable/icon_simple_light_rain_2_on_light</item>
+        <item>@drawable/icon_simple_light_rain_1_on_light</item>
+        <item>@drawable/icon_simple_rain_4_on_light</item>
+        <item>@drawable/icon_simple_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_simple_snow_on_light">
+        <item>@drawable/icon_simple_snow_1_on_light</item>
+        <item>@drawable/icon_simple_snow_2_on_light</item>
+        <item>@drawable/icon_simple_snow_3_on_light</item>
+        <item>@drawable/icon_simple_snow_4_on_light</item>
+        <item>@drawable/icon_simple_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_simple_storm_rain_on_light">
+        <item>@drawable/icon_simple_storm_rain_1_on_light</item>
+        <item>@drawable/icon_simple_storm_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_simple_bolt_on_light">
+        <item>@drawable/icon_simple_bolt_1_on_light</item>
+        <item>@drawable/icon_simple_bolt_2_on_light</item>
+        <item>@drawable/icon_simple_bolt_3_on_light</item>
+        <item>@drawable/icon_simple_bolt_4_on_light</item>
     </array>
 
     <array name="icons_simple">
@@ -66,19 +190,16 @@
         <item>@drawable/icon_simple_high_cloud</item>
         <item>@drawable/icon_simple_fog</item>
         <item>@drawable/icon_simple_more_fog</item>
-        <item>@drawable/icon_simple_light_rain</item>
-        <item>@drawable/icon_simple_light_rain</item>
-        <item>@drawable/icon_simple_more_rain</item>
-        <item>@drawable/icon_simple_snow</item>
-        <item>@drawable/icon_simple_more_snow</item>
-        <item>@drawable/icon_simple_storm_rain</item>
-        <item>@drawable/icon_simple_bolt</item>
+        <item>@array/icons_simple_light_rain</item>
+        <item>@array/icons_simple_rain</item>
+        <item>@array/icons_simple_snow</item>
+        <item>@array/icons_simple_storm_rain</item>
+        <item>@array/icons_simple_bolt</item>
         <item>@drawable/icon_simple_small_rays</item>
         <item>@drawable/icon_simple_small_sun</item>
         <item>@drawable/icon_simple_high_cloud</item>
-        <item>@drawable/icon_simple_light_rain</item>
-        <item>@drawable/icon_simple_snow</item>
-        <item>@drawable/icon_simple_more_snow</item>
+        <item>@array/icons_simple_light_rain</item>
+        <item>@array/icons_simple_snow</item>
         <item>@drawable/icon_simple_moon</item>
     </array>
 
@@ -93,20 +214,83 @@
         <item>@drawable/icon_simple_high_cloud_on_light</item>
         <item>@drawable/icon_simple_fog_on_light</item>
         <item>@drawable/icon_simple_more_fog_on_light</item>
-        <item>@drawable/icon_simple_light_rain_on_light</item>
-        <item>@drawable/icon_simple_light_rain_on_light</item>
-        <item>@drawable/icon_simple_more_rain_on_light</item>
-        <item>@drawable/icon_simple_snow_on_light</item>
-        <item>@drawable/icon_simple_more_snow_on_light</item>
-        <item>@drawable/icon_simple_storm_rain_on_light</item>
-        <item>@drawable/icon_simple_bolt_on_light</item>
+        <item>@array/icons_simple_light_rain_on_light</item>
+        <item>@array/icons_simple_rain_on_light</item>
+        <item>@array/icons_simple_snow_on_light</item>
+        <item>@array/icons_simple_storm_rain_on_light</item>
+        <item>@array/icons_simple_bolt_on_light</item>
         <item>@drawable/icon_simple_small_rays</item>
         <item>@drawable/icon_simple_small_sun</item>
         <item>@drawable/icon_simple_high_cloud_on_light</item>
-        <item>@drawable/icon_simple_light_rain_on_light</item>
-        <item>@drawable/icon_simple_snow_on_light</item>
-        <item>@drawable/icon_simple_more_snow_on_light</item>
+        <item>@array/icons_simple_light_rain_on_light</item>
+        <item>@array/icons_simple_snow_on_light</item>
         <item>@drawable/icon_simple_moon_on_light</item>
+    </array>
+
+    <array name="icons_lines_light_rain">
+        <item>@drawable/icon_lines_light_rain_1</item>
+        <item>@drawable/icon_lines_light_rain_2</item>
+    </array>
+
+    <array name="icons_lines_rain">
+        <item>@drawable/icon_lines_rain_1</item>
+        <item>@drawable/icon_lines_light_rain_2</item>
+        <item>@drawable/icon_lines_light_rain_1</item>
+        <item>@drawable/icon_lines_rain_4</item>
+        <item>@drawable/icon_lines_rain_5</item>
+    </array>
+
+    <array name="icons_lines_snow">
+        <item>@drawable/icon_lines_snow_1</item>
+        <item>@drawable/icon_lines_snow_2</item>
+        <item>@drawable/icon_lines_snow_3</item>
+        <item>@drawable/icon_lines_snow_4</item>
+        <item>@drawable/icon_lines_snow_5</item>
+    </array>
+
+    <array name="icons_lines_storm_rain">
+        <item>@drawable/icon_lines_storm_rain_1</item>
+        <item>@drawable/icon_lines_storm_rain_2</item>
+    </array>
+
+    <array name="icons_lines_bolt">
+        <item>@drawable/icon_lines_bolt_1</item>
+        <item>@drawable/icon_lines_bolt_2</item>
+        <item>@drawable/icon_lines_bolt_3</item>
+        <item>@drawable/icon_lines_bolt_4</item>
+    </array>
+
+    <array name="icons_lines_light_rain_on_light">
+        <item>@drawable/icon_lines_light_rain_1_on_light</item>
+        <item>@drawable/icon_lines_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_lines_rain_on_light">
+        <item>@drawable/icon_lines_rain_1_on_light</item>
+        <item>@drawable/icon_lines_light_rain_2_on_light</item>
+        <item>@drawable/icon_lines_light_rain_1_on_light</item>
+        <item>@drawable/icon_lines_rain_4_on_light</item>
+        <item>@drawable/icon_lines_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_lines_snow_on_light">
+        <item>@drawable/icon_lines_snow_1_on_light</item>
+        <item>@drawable/icon_lines_snow_2_on_light</item>
+        <item>@drawable/icon_lines_snow_3_on_light</item>
+        <item>@drawable/icon_lines_snow_4_on_light</item>
+        <item>@drawable/icon_lines_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_lines_storm_rain_on_light">
+        <item>@drawable/icon_lines_storm_rain_1_on_light</item>
+        <item>@drawable/icon_lines_storm_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_lines_bolt_on_light">
+        <item>@drawable/icon_lines_bolt_1_on_light</item>
+        <item>@drawable/icon_lines_bolt_2_on_light</item>
+        <item>@drawable/icon_lines_bolt_3_on_light</item>
+        <item>@drawable/icon_lines_bolt_4_on_light</item>
     </array>
 
     <array name="icons_lines">
@@ -120,19 +304,16 @@
         <item>@drawable/icon_lines_high_cloud</item>
         <item>@drawable/icon_lines_fog</item>
         <item>@drawable/icon_lines_more_fog</item>
-        <item>@drawable/icon_lines_light_rain</item>
-        <item>@drawable/icon_lines_light_rain</item>
-        <item>@drawable/icon_lines_more_rain</item>
-        <item>@drawable/icon_lines_snow</item>
-        <item>@drawable/icon_lines_more_snow</item>
-        <item>@drawable/icon_lines_storm_rain</item>
-        <item>@drawable/icon_lines_bolt</item>
+        <item>@array/icons_lines_light_rain</item>
+        <item>@array/icons_lines_rain</item>
+        <item>@array/icons_lines_snow</item>
+        <item>@array/icons_lines_storm_rain</item>
+        <item>@array/icons_lines_bolt</item>
         <item>@drawable/icon_lines_small_rays</item>
         <item>@drawable/icon_lines_possible_sun</item>
         <item>@drawable/icon_lines_high_cloud</item>
-        <item>@drawable/icon_lines_light_rain</item>
-        <item>@drawable/icon_lines_snow</item>
-        <item>@drawable/icon_lines_more_snow</item>
+        <item>@array/icons_lines_light_rain</item>
+        <item>@array/icons_lines_snow</item>
         <item>@null</item>
     </array>
 
@@ -147,20 +328,50 @@
         <item>@drawable/icon_lines_high_cloud_on_light</item>
         <item>@drawable/icon_lines_fog_on_light</item>
         <item>@drawable/icon_lines_more_fog_on_light</item>
-        <item>@drawable/icon_lines_light_rain_on_light</item>
-        <item>@drawable/icon_lines_light_rain_on_light</item>
-        <item>@drawable/icon_lines_more_rain_on_light</item>
-        <item>@drawable/icon_lines_snow_on_light</item>
-        <item>@drawable/icon_lines_more_snow_on_light</item>
-        <item>@drawable/icon_lines_storm_rain_on_light</item>
-        <item>@drawable/icon_lines_bolt_on_light</item>
+        <item>@array/icons_lines_light_rain_on_light</item>
+        <item>@array/icons_lines_rain_on_light</item>
+        <item>@array/icons_lines_snow_on_light</item>
+        <item>@array/icons_lines_storm_rain_on_light</item>
+        <item>@array/icons_lines_bolt_on_light</item>
         <item>@drawable/icon_lines_small_rays_on_light</item>
         <item>@drawable/icon_lines_possible_sun_on_light</item>
         <item>@drawable/icon_lines_high_cloud_on_light</item>
-        <item>@drawable/icon_lines_light_rain_on_light</item>
-        <item>@drawable/icon_lines_snow_on_light</item>
-        <item>@drawable/icon_lines_more_snow_on_light</item>
+        <item>@array/icons_lines_light_rain_on_light</item>
+        <item>@array/icons_lines_snow_on_light</item>
         <item>@null</item>
+    </array>
+
+    <array name="icons_fine_light_rain">
+        <item>@drawable/icon_fine_light_rain_1</item>
+        <item>@drawable/icon_fine_light_rain_2</item>
+    </array>
+
+    <array name="icons_fine_rain">
+        <item>@drawable/icon_fine_rain_1</item>
+        <item>@drawable/icon_fine_light_rain_2</item>
+        <item>@drawable/icon_fine_light_rain_1</item>
+        <item>@drawable/icon_fine_rain_4</item>
+        <item>@drawable/icon_fine_rain_5</item>
+    </array>
+
+    <array name="icons_fine_snow">
+        <item>@drawable/icon_fine_snow_1</item>
+        <item>@drawable/icon_fine_snow_2</item>
+        <item>@drawable/icon_fine_snow_3</item>
+        <item>@drawable/icon_fine_snow_4</item>
+        <item>@drawable/icon_fine_snow_5</item>
+    </array>
+
+    <array name="icons_fine_storm_rain">
+        <item>@drawable/icon_fine_storm_rain_1</item>
+        <item>@drawable/icon_fine_storm_rain_2</item>
+    </array>
+
+    <array name="icons_fine_bolt">
+        <item>@drawable/icon_fine_bolt_1</item>
+        <item>@drawable/icon_fine_bolt_2</item>
+        <item>@drawable/icon_fine_bolt_3</item>
+        <item>@drawable/icon_fine_bolt_4</item>
     </array>
 
     <array name="icons_fine">
@@ -174,20 +385,50 @@
         <item>@drawable/icon_fine_high_cloud</item>
         <item>@drawable/icon_fine_fog</item>
         <item>@drawable/icon_fine_more_fog</item>
-        <item>@drawable/icon_fine_light_rain</item>
-        <item>@drawable/icon_fine_light_rain</item>
-        <item>@drawable/icon_fine_more_rain</item>
-        <item>@drawable/icon_fine_snow</item>
-        <item>@drawable/icon_fine_more_snow</item>
-        <item>@drawable/icon_fine_storm_rain</item>
-        <item>@drawable/icon_fine_bolt</item>
+        <item>@array/icons_fine_light_rain</item>
+        <item>@array/icons_fine_rain</item>
+        <item>@array/icons_fine_snow</item>
+        <item>@array/icons_fine_storm_rain</item>
+        <item>@array/icons_fine_bolt</item>
         <item>@drawable/icon_fine_small_rays</item>
         <item>@drawable/icon_fine_possible_sun</item>
         <item>@drawable/icon_fine_high_cloud</item>
-        <item>@drawable/icon_fine_light_rain</item>
-        <item>@drawable/icon_fine_snow</item>
-        <item>@drawable/icon_fine_more_snow</item>
+        <item>@array/icons_fine_light_rain</item>
+        <item>@array/icons_fine_snow</item>
         <item>@null</item>
+    </array>
+
+    <array name="icons_solid_light_rain">
+        <item>@drawable/icon_solid_light_rain_1</item>
+        <item>@drawable/icon_solid_light_rain_2</item>
+    </array>
+
+    <array name="icons_solid_rain">
+        <item>@drawable/icon_solid_rain_1</item>
+        <item>@drawable/icon_solid_light_rain_2</item>
+        <item>@drawable/icon_solid_light_rain_1</item>
+        <item>@drawable/icon_solid_rain_4</item>
+        <item>@drawable/icon_solid_rain_5</item>
+    </array>
+
+    <array name="icons_solid_snow">
+        <item>@drawable/icon_solid_snow_1</item>
+        <item>@drawable/icon_solid_snow_2</item>
+        <item>@drawable/icon_solid_snow_3</item>
+        <item>@drawable/icon_solid_snow_4</item>
+        <item>@drawable/icon_solid_snow_5</item>
+    </array>
+
+    <array name="icons_solid_storm_rain">
+        <item>@drawable/icon_solid_storm_rain_1</item>
+        <item>@drawable/icon_solid_storm_rain_2</item>
+    </array>
+
+    <array name="icons_solid_bolt">
+        <item>@drawable/icon_solid_bolt_1</item>
+        <item>@drawable/icon_solid_bolt_2</item>
+        <item>@drawable/icon_solid_bolt_3</item>
+        <item>@drawable/icon_solid_bolt_4</item>
     </array>
 
     <array name="icons_solid">
@@ -201,20 +442,76 @@
         <item>@drawable/icon_solid_high_cloud</item>
         <item>@drawable/icon_solid_fog</item>
         <item>@drawable/icon_solid_more_fog</item>
-        <item>@drawable/icon_solid_light_rain</item>
-        <item>@drawable/icon_solid_light_rain</item>
-        <item>@drawable/icon_solid_more_rain</item>
-        <item>@drawable/icon_solid_snow</item>
-        <item>@drawable/icon_solid_more_snow</item>
-        <item>@drawable/icon_solid_storm_rain</item>
-        <item>@drawable/icon_solid_bolt</item>
+        <item>@array/icons_solid_light_rain</item>
+        <item>@array/icons_solid_rain</item>
+        <item>@array/icons_solid_snow</item>
+        <item>@array/icons_solid_storm_rain</item>
+        <item>@array/icons_solid_bolt</item>
         <item>@drawable/icon_solid_small_rays</item>
         <item>@drawable/icon_solid_possible_sun</item>
         <item>@drawable/icon_solid_high_cloud</item>
-        <item>@drawable/icon_solid_light_rain</item>
-        <item>@drawable/icon_solid_snow</item>
-        <item>@drawable/icon_solid_more_snow</item>
+        <item>@array/icons_solid_light_rain</item>
+        <item>@array/icons_solid_snow</item>
         <item>@drawable/icon_solid_moon</item>
+    </array>
+
+    <array name="icons_paper_light_rain">
+        <item>@drawable/icon_paper_light_rain_1</item>
+        <item>@drawable/icon_paper_light_rain_2</item>
+    </array>
+
+    <array name="icons_paper_rain">
+        <item>@drawable/icon_paper_rain_1</item>
+        <item>@drawable/icon_paper_light_rain_2</item>
+        <item>@drawable/icon_paper_light_rain_1</item>
+        <item>@drawable/icon_paper_rain_4</item>
+        <item>@drawable/icon_paper_rain_5</item>
+    </array>
+
+    <array name="icons_paper_snow">
+        <item>@drawable/icon_paper_snow_1</item>
+        <item>@drawable/icon_paper_snow_2</item>
+        <item>@drawable/icon_paper_snow_3</item>
+        <item>@drawable/icon_paper_snow_4</item>
+        <item>@drawable/icon_paper_snow_5</item>
+    </array>
+
+    <array name="icons_paper_storm_rain">
+        <item>@drawable/icon_paper_storm_rain_1</item>
+        <item>@drawable/icon_paper_storm_rain_2</item>
+    </array>
+
+    <array name="icons_paper_bolt">
+        <item>@drawable/icon_paper_bolt_1</item>
+        <item>@drawable/icon_paper_bolt_2</item>
+        <item>@drawable/icon_paper_bolt_3</item>
+        <item>@drawable/icon_paper_bolt_4</item>
+    </array>
+
+    <array name="icons_paper_light_rain_on_light">
+        <item>@drawable/icon_paper_light_rain_1_on_light</item>
+        <item>@drawable/icon_paper_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_paper_rain_on_light">
+        <item>@drawable/icon_paper_rain_1_on_light</item>
+        <item>@drawable/icon_paper_light_rain_2_on_light</item>
+        <item>@drawable/icon_paper_light_rain_1_on_light</item>
+        <item>@drawable/icon_paper_rain_4_on_light</item>
+        <item>@drawable/icon_paper_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_paper_snow_on_light">
+        <item>@drawable/icon_paper_snow_1_on_light</item>
+        <item>@drawable/icon_paper_snow_2_on_light</item>
+        <item>@drawable/icon_paper_snow_3_on_light</item>
+        <item>@drawable/icon_paper_snow_4_on_light</item>
+        <item>@drawable/icon_paper_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_paper_storm_rain_on_light">
+        <item>@drawable/icon_paper_storm_rain_1_on_light</item>
+        <item>@drawable/icon_paper_storm_rain_2_on_light</item>
     </array>
 
     <array name="icons_paper">
@@ -228,19 +525,16 @@
         <item>@drawable/icon_paper_high_cloud</item>
         <item>@drawable/icon_paper_fog</item>
         <item>@drawable/icon_paper_more_fog</item>
-        <item>@drawable/icon_paper_light_rain</item>
-        <item>@drawable/icon_paper_light_rain</item>
-        <item>@drawable/icon_paper_more_rain</item>
-        <item>@drawable/icon_paper_snow</item>
-        <item>@drawable/icon_paper_more_snow</item>
-        <item>@drawable/icon_paper_storm_rain</item>
-        <item>@drawable/icon_paper_bolt</item>
+        <item>@array/icons_paper_light_rain</item>
+        <item>@array/icons_paper_rain</item>
+        <item>@array/icons_paper_snow</item>
+        <item>@array/icons_paper_storm_rain</item>
+        <item>@array/icons_paper_bolt</item>
         <item>@drawable/icon_paper_small_rays</item>
         <item>@drawable/icon_paper_small_sun</item>
         <item>@drawable/icon_paper_high_cloud</item>
-        <item>@drawable/icon_paper_light_rain</item>
-        <item>@drawable/icon_paper_snow</item>
-        <item>@drawable/icon_paper_more_snow</item>
+        <item>@array/icons_paper_light_rain</item>
+        <item>@array/icons_paper_snow</item>
         <item>@drawable/icon_paper_moon</item>
     </array>
 
@@ -255,20 +549,76 @@
         <item>@drawable/icon_paper_high_cloud_on_light</item>
         <item>@drawable/icon_paper_fog_on_light</item>
         <item>@drawable/icon_paper_more_fog_on_light</item>
-        <item>@drawable/icon_paper_light_rain_on_light</item>
-        <item>@drawable/icon_paper_light_rain_on_light</item>
-        <item>@drawable/icon_paper_more_rain_on_light</item>
-        <item>@drawable/icon_paper_snow_on_light</item>
-        <item>@drawable/icon_paper_more_snow_on_light</item>
-        <item>@drawable/icon_paper_storm_rain_on_light</item>
-        <item>@drawable/icon_paper_bolt</item>
+        <item>@array/icons_paper_light_rain_on_light</item>
+        <item>@array/icons_paper_rain_on_light</item>
+        <item>@array/icons_paper_snow_on_light</item>
+        <item>@array/icons_paper_storm_rain_on_light</item>
+        <item>@array/icons_paper_bolt</item>
         <item>@drawable/icon_paper_small_rays</item>
         <item>@drawable/icon_paper_small_sun</item>
         <item>@drawable/icon_paper_high_cloud_on_light</item>
-        <item>@drawable/icon_paper_light_rain_on_light</item>
-        <item>@drawable/icon_paper_snow_on_light</item>
-        <item>@drawable/icon_paper_more_snow_on_light</item>
+        <item>@array/icons_paper_light_rain_on_light</item>
+        <item>@array/icons_paper_snow_on_light</item>
         <item>@drawable/icon_paper_moon</item>
+    </array>
+
+    <array name="icons_watercolor_light_rain">
+        <item>@drawable/icon_watercolor_light_rain_1</item>
+        <item>@drawable/icon_watercolor_light_rain_2</item>
+    </array>
+
+    <array name="icons_watercolor_rain">
+        <item>@drawable/icon_watercolor_rain_1</item>
+        <item>@drawable/icon_watercolor_light_rain_2</item>
+        <item>@drawable/icon_watercolor_light_rain_1</item>
+        <item>@drawable/icon_watercolor_rain_4</item>
+        <item>@drawable/icon_watercolor_rain_5</item>
+    </array>
+
+    <array name="icons_watercolor_snow">
+        <item>@drawable/icon_watercolor_snow_1</item>
+        <item>@drawable/icon_watercolor_snow_2</item>
+        <item>@drawable/icon_watercolor_snow_3</item>
+        <item>@drawable/icon_watercolor_snow_4</item>
+        <item>@drawable/icon_watercolor_snow_5</item>
+    </array>
+
+    <array name="icons_watercolor_storm_rain">
+        <item>@drawable/icon_watercolor_storm_rain_1</item>
+        <item>@drawable/icon_watercolor_storm_rain_2</item>
+    </array>
+
+    <array name="icons_watercolor_bolt">
+        <item>@drawable/icon_watercolor_bolt_1</item>
+        <item>@drawable/icon_watercolor_bolt_2</item>
+        <item>@drawable/icon_watercolor_bolt_3</item>
+        <item>@drawable/icon_watercolor_bolt_4</item>
+    </array>
+
+    <array name="icons_watercolor_light_rain_on_light">
+        <item>@drawable/icon_watercolor_light_rain_1_on_light</item>
+        <item>@drawable/icon_watercolor_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_watercolor_rain_on_light">
+        <item>@drawable/icon_watercolor_rain_1_on_light</item>
+        <item>@drawable/icon_watercolor_light_rain_2_on_light</item>
+        <item>@drawable/icon_watercolor_light_rain_1_on_light</item>
+        <item>@drawable/icon_watercolor_rain_4_on_light</item>
+        <item>@drawable/icon_watercolor_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_watercolor_snow_on_light">
+        <item>@drawable/icon_watercolor_snow_1_on_light</item>
+        <item>@drawable/icon_watercolor_snow_2_on_light</item>
+        <item>@drawable/icon_watercolor_snow_3_on_light</item>
+        <item>@drawable/icon_watercolor_snow_4_on_light</item>
+        <item>@drawable/icon_watercolor_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_watercolor_storm_rain_on_light">
+        <item>@drawable/icon_watercolor_storm_rain_1_on_light</item>
+        <item>@drawable/icon_watercolor_storm_rain_2_on_light</item>
     </array>
 
     <array name="icons_watercolor">
@@ -282,19 +632,16 @@
         <item>@drawable/icon_watercolor_high_cloud</item>
         <item>@drawable/icon_watercolor_fog</item>
         <item>@drawable/icon_watercolor_more_fog</item>
-        <item>@drawable/icon_watercolor_light_rain</item>
-        <item>@drawable/icon_watercolor_light_rain</item>
-        <item>@drawable/icon_watercolor_more_rain</item>
-        <item>@drawable/icon_watercolor_snow</item>
-        <item>@drawable/icon_watercolor_more_snow</item>
-        <item>@drawable/icon_watercolor_storm_rain</item>
-        <item>@drawable/icon_watercolor_bolt</item>
+        <item>@array/icons_watercolor_light_rain</item>
+        <item>@array/icons_watercolor_rain</item>
+        <item>@array/icons_watercolor_snow</item>
+        <item>@array/icons_watercolor_storm_rain</item>
+        <item>@array/icons_watercolor_bolt</item>
         <item>@drawable/icon_watercolor_small_rays</item>
         <item>@drawable/icon_watercolor_small_sun</item>
         <item>@drawable/icon_watercolor_high_cloud</item>
-        <item>@drawable/icon_watercolor_light_rain</item>
-        <item>@drawable/icon_watercolor_snow</item>
-        <item>@drawable/icon_watercolor_more_snow</item>
+        <item>@array/icons_watercolor_light_rain</item>
+        <item>@array/icons_watercolor_snow</item>
         <item>@drawable/icon_watercolor_moon</item>
     </array>
 
@@ -309,20 +656,76 @@
         <item>@drawable/icon_watercolor_high_cloud_on_light</item>
         <item>@drawable/icon_watercolor_fog_on_light</item>
         <item>@drawable/icon_watercolor_more_fog_on_light</item>
-        <item>@drawable/icon_watercolor_light_rain_on_light</item>
-        <item>@drawable/icon_watercolor_light_rain_on_light</item>
-        <item>@drawable/icon_watercolor_more_rain_on_light</item>
-        <item>@drawable/icon_watercolor_snow_on_light</item>
-        <item>@drawable/icon_watercolor_more_snow_on_light</item>
-        <item>@drawable/icon_watercolor_storm_rain_on_light</item>
-        <item>@drawable/icon_watercolor_bolt</item>
+        <item>@array/icons_watercolor_light_rain_on_light</item>
+        <item>@array/icons_watercolor_rain_on_light</item>
+        <item>@array/icons_watercolor_snow_on_light</item>
+        <item>@array/icons_watercolor_storm_rain_on_light</item>
+        <item>@array/icons_watercolor_bolt</item>
         <item>@drawable/icon_watercolor_small_rays</item>
         <item>@drawable/icon_watercolor_small_sun</item>
         <item>@drawable/icon_watercolor_high_cloud_on_light</item>
-        <item>@drawable/icon_watercolor_light_rain_on_light</item>
-        <item>@drawable/icon_watercolor_snow_on_light</item>
-        <item>@drawable/icon_watercolor_more_snow_on_light</item>
+        <item>@array/icons_watercolor_light_rain_on_light</item>
+        <item>@array/icons_watercolor_snow_on_light</item>
         <item>@drawable/icon_watercolor_moon</item>
+    </array>
+
+    <array name="icons_pixels_light_rain">
+        <item>@drawable/icon_pixels_light_rain_1</item>
+        <item>@drawable/icon_pixels_light_rain_2</item>
+    </array>
+
+    <array name="icons_pixels_rain">
+        <item>@drawable/icon_pixels_rain_1</item>
+        <item>@drawable/icon_pixels_light_rain_2</item>
+        <item>@drawable/icon_pixels_light_rain_1</item>
+        <item>@drawable/icon_pixels_rain_4</item>
+        <item>@drawable/icon_pixels_rain_5</item>
+    </array>
+
+    <array name="icons_pixels_snow">
+        <item>@drawable/icon_pixels_snow_1</item>
+        <item>@drawable/icon_pixels_snow_2</item>
+        <item>@drawable/icon_pixels_snow_3</item>
+        <item>@drawable/icon_pixels_snow_4</item>
+        <item>@drawable/icon_pixels_snow_5</item>
+    </array>
+
+    <array name="icons_pixels_storm_rain">
+        <item>@drawable/icon_pixels_storm_rain_1</item>
+        <item>@drawable/icon_pixels_storm_rain_2</item>
+    </array>
+
+    <array name="icons_pixels_bolt">
+        <item>@drawable/icon_pixels_bolt_1</item>
+        <item>@drawable/icon_pixels_bolt_2</item>
+        <item>@drawable/icon_pixels_bolt_3</item>
+        <item>@drawable/icon_pixels_bolt_4</item>
+    </array>
+
+    <array name="icons_pixels_light_rain_on_light">
+        <item>@drawable/icon_pixels_light_rain_1_on_light</item>
+        <item>@drawable/icon_pixels_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_pixels_rain_on_light">
+        <item>@drawable/icon_pixels_rain_1_on_light</item>
+        <item>@drawable/icon_pixels_light_rain_2_on_light</item>
+        <item>@drawable/icon_pixels_light_rain_1_on_light</item>
+        <item>@drawable/icon_pixels_rain_4_on_light</item>
+        <item>@drawable/icon_pixels_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_pixels_snow_on_light">
+        <item>@drawable/icon_pixels_snow_1_on_light</item>
+        <item>@drawable/icon_pixels_snow_2_on_light</item>
+        <item>@drawable/icon_pixels_snow_3_on_light</item>
+        <item>@drawable/icon_pixels_snow_4_on_light</item>
+        <item>@drawable/icon_pixels_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_pixels_storm_rain_on_light">
+        <item>@drawable/icon_pixels_storm_rain_1_on_light</item>
+        <item>@drawable/icon_pixels_storm_rain_2_on_light</item>
     </array>
 
     <array name="icons_pixels">
@@ -336,19 +739,16 @@
         <item>@drawable/icon_pixels_high_cloud</item>
         <item>@drawable/icon_pixels_fog</item>
         <item>@drawable/icon_pixels_more_fog</item>
-        <item>@drawable/icon_pixels_light_rain</item>
-        <item>@drawable/icon_pixels_light_rain</item>
-        <item>@drawable/icon_pixels_more_rain</item>
-        <item>@drawable/icon_pixels_snow</item>
-        <item>@drawable/icon_pixels_more_snow</item>
-        <item>@drawable/icon_pixels_storm_rain</item>
-        <item>@drawable/icon_pixels_bolt</item>
+        <item>@array/icons_pixels_light_rain</item>
+        <item>@array/icons_pixels_rain</item>
+        <item>@array/icons_pixels_snow</item>
+        <item>@array/icons_pixels_storm_rain</item>
+        <item>@array/icons_pixels_bolt</item>
         <item>@drawable/icon_pixels_small_rays</item>
         <item>@drawable/icon_pixels_small_sun</item>
         <item>@drawable/icon_pixels_high_cloud</item>
-        <item>@drawable/icon_pixels_light_rain</item>
-        <item>@drawable/icon_pixels_snow</item>
-        <item>@drawable/icon_pixels_more_snow</item>
+        <item>@array/icons_pixels_light_rain</item>
+        <item>@array/icons_pixels_snow</item>
         <item>@drawable/icon_pixels_moon</item>
     </array>
 
@@ -363,20 +763,83 @@
         <item>@drawable/icon_pixels_high_cloud_on_light</item>
         <item>@drawable/icon_pixels_fog_on_light</item>
         <item>@drawable/icon_pixels_more_fog_on_light</item>
-        <item>@drawable/icon_pixels_light_rain_on_light</item>
-        <item>@drawable/icon_pixels_light_rain_on_light</item>
-        <item>@drawable/icon_pixels_more_rain_on_light</item>
-        <item>@drawable/icon_pixels_snow_on_light</item>
-        <item>@drawable/icon_pixels_more_snow_on_light</item>
-        <item>@drawable/icon_pixels_storm_rain_on_light</item>
-        <item>@drawable/icon_pixels_bolt</item>
+        <item>@array/icons_pixels_light_rain_on_light</item>
+        <item>@array/icons_pixels_rain_on_light</item>
+        <item>@array/icons_pixels_snow_on_light</item>
+        <item>@array/icons_pixels_storm_rain_on_light</item>
+        <item>@array/icons_pixels_bolt</item>
         <item>@drawable/icon_pixels_small_rays</item>
         <item>@drawable/icon_pixels_small_sun</item>
         <item>@drawable/icon_pixels_high_cloud_on_light</item>
-        <item>@drawable/icon_pixels_light_rain_on_light</item>
-        <item>@drawable/icon_pixels_snow_on_light</item>
-        <item>@drawable/icon_pixels_more_snow_on_light</item>
+        <item>@array/icons_pixels_light_rain_on_light</item>
+        <item>@array/icons_pixels_snow_on_light</item>
         <item>@drawable/icon_pixels_moon_on_light</item>
+    </array>
+
+    <array name="icons_neon_light_rain">
+        <item>@drawable/icon_neon_light_rain_1</item>
+        <item>@drawable/icon_neon_light_rain_2</item>
+    </array>
+
+    <array name="icons_neon_rain">
+        <item>@drawable/icon_neon_rain_1</item>
+        <item>@drawable/icon_neon_light_rain_2</item>
+        <item>@drawable/icon_neon_light_rain_1</item>
+        <item>@drawable/icon_neon_rain_4</item>
+        <item>@drawable/icon_neon_rain_5</item>
+    </array>
+
+    <array name="icons_neon_snow">
+        <item>@drawable/icon_neon_snow_1</item>
+        <item>@drawable/icon_neon_snow_2</item>
+        <item>@drawable/icon_neon_snow_3</item>
+        <item>@drawable/icon_neon_snow_4</item>
+        <item>@drawable/icon_neon_snow_5</item>
+    </array>
+
+    <array name="icons_neon_storm_rain">
+        <item>@drawable/icon_neon_storm_rain_1</item>
+        <item>@drawable/icon_neon_storm_rain_2</item>
+    </array>
+
+    <array name="icons_neon_bolt">
+        <item>@drawable/icon_neon_bolt_1</item>
+        <item>@drawable/icon_neon_bolt_2</item>
+        <item>@drawable/icon_neon_bolt_3</item>
+        <item>@drawable/icon_neon_bolt_4</item>
+    </array>
+
+    <array name="icons_neon_light_rain_on_light">
+        <item>@drawable/icon_neon_light_rain_1_on_light</item>
+        <item>@drawable/icon_neon_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_neon_rain_on_light">
+        <item>@drawable/icon_neon_rain_1_on_light</item>
+        <item>@drawable/icon_neon_light_rain_2_on_light</item>
+        <item>@drawable/icon_neon_light_rain_1_on_light</item>
+        <item>@drawable/icon_neon_rain_4_on_light</item>
+        <item>@drawable/icon_neon_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_neon_snow_on_light">
+        <item>@drawable/icon_neon_snow_1_on_light</item>
+        <item>@drawable/icon_neon_snow_2_on_light</item>
+        <item>@drawable/icon_neon_snow_3_on_light</item>
+        <item>@drawable/icon_neon_snow_4_on_light</item>
+        <item>@drawable/icon_neon_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_neon_storm_rain_on_light">
+        <item>@drawable/icon_neon_storm_rain_1_on_light</item>
+        <item>@drawable/icon_neon_storm_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_neon_bolt_on_light">
+        <item>@drawable/icon_neon_bolt_1_on_light</item>
+        <item>@drawable/icon_neon_bolt_2_on_light</item>
+        <item>@drawable/icon_neon_bolt_3_on_light</item>
+        <item>@drawable/icon_neon_bolt_4_on_light</item>
     </array>
 
     <array name="icons_neon">
@@ -390,19 +853,16 @@
         <item>@drawable/icon_neon_high_cloud</item>
         <item>@drawable/icon_neon_fog</item>
         <item>@drawable/icon_neon_more_fog</item>
-        <item>@drawable/icon_neon_light_rain</item>
-        <item>@drawable/icon_neon_light_rain</item>
-        <item>@drawable/icon_neon_more_rain</item>
-        <item>@drawable/icon_neon_snow</item>
-        <item>@drawable/icon_neon_more_snow</item>
-        <item>@drawable/icon_neon_storm_rain</item>
-        <item>@drawable/icon_neon_bolt</item>
+        <item>@array/icons_neon_light_rain</item>
+        <item>@array/icons_neon_rain</item>
+        <item>@array/icons_neon_snow</item>
+        <item>@array/icons_neon_storm_rain</item>
+        <item>@array/icons_neon_bolt</item>
         <item>@drawable/icon_neon_small_rays</item>
         <item>@drawable/icon_neon_possible_sun</item>
         <item>@drawable/icon_neon_high_cloud</item>
-        <item>@drawable/icon_neon_light_rain</item>
-        <item>@drawable/icon_neon_snow</item>
-        <item>@drawable/icon_neon_more_snow</item>
+        <item>@array/icons_neon_light_rain</item>
+        <item>@array/icons_neon_snow</item>
         <item>@null</item>
     </array>
 
@@ -417,20 +877,76 @@
         <item>@drawable/icon_neon_high_cloud_on_light</item>
         <item>@drawable/icon_neon_fog_on_light</item>
         <item>@drawable/icon_neon_more_fog_on_light</item>
-        <item>@drawable/icon_neon_light_rain_on_light</item>
-        <item>@drawable/icon_neon_light_rain_on_light</item>
-        <item>@drawable/icon_neon_more_rain_on_light</item>
-        <item>@drawable/icon_neon_snow_on_light</item>
-        <item>@drawable/icon_neon_more_snow_on_light</item>
-        <item>@drawable/icon_neon_storm_rain_on_light</item>
-        <item>@drawable/icon_neon_bolt_on_light</item>
+        <item>@array/icons_neon_light_rain_on_light</item>
+        <item>@array/icons_neon_rain_on_light</item>
+        <item>@array/icons_neon_snow_on_light</item>
+        <item>@array/icons_neon_storm_rain_on_light</item>
+        <item>@array/icons_neon_bolt_on_light</item>
         <item>@drawable/icon_neon_small_rays_on_light</item>
         <item>@drawable/icon_neon_possible_sun_on_light</item>
         <item>@drawable/icon_neon_high_cloud_on_light</item>
-        <item>@drawable/icon_neon_light_rain_on_light</item>
-        <item>@drawable/icon_neon_snow_on_light</item>
-        <item>@drawable/icon_neon_more_snow_on_light</item>
+        <item>@array/icons_neon_light_rain_on_light</item>
+        <item>@array/icons_neon_snow_on_light</item>
         <item>@null</item>
+    </array>
+
+    <array name="icons_glass_light_rain">
+        <item>@drawable/icon_glass_light_rain_1</item>
+        <item>@drawable/icon_glass_light_rain_2</item>
+    </array>
+
+    <array name="icons_glass_rain">
+        <item>@drawable/icon_glass_rain_1</item>
+        <item>@drawable/icon_glass_light_rain_2</item>
+        <item>@drawable/icon_glass_light_rain_1</item>
+        <item>@drawable/icon_glass_rain_4</item>
+        <item>@drawable/icon_glass_rain_5</item>
+    </array>
+
+    <array name="icons_glass_snow">
+        <item>@drawable/icon_glass_snow_1</item>
+        <item>@drawable/icon_glass_snow_2</item>
+        <item>@drawable/icon_glass_snow_3</item>
+        <item>@drawable/icon_glass_snow_4</item>
+        <item>@drawable/icon_glass_snow_5</item>
+    </array>
+
+    <array name="icons_glass_storm_rain">
+        <item>@drawable/icon_glass_storm_rain_1</item>
+        <item>@drawable/icon_glass_storm_rain_2</item>
+    </array>
+
+    <array name="icons_glass_bolt">
+        <item>@drawable/icon_glass_bolt_1</item>
+        <item>@drawable/icon_glass_bolt_2</item>
+        <item>@drawable/icon_glass_bolt_3</item>
+        <item>@drawable/icon_glass_bolt_4</item>
+    </array>
+
+    <array name="icons_glass_light_rain_on_light">
+        <item>@drawable/icon_glass_light_rain_1_on_light</item>
+        <item>@drawable/icon_glass_light_rain_2_on_light</item>
+    </array>
+
+    <array name="icons_glass_rain_on_light">
+        <item>@drawable/icon_glass_rain_1_on_light</item>
+        <item>@drawable/icon_glass_light_rain_2_on_light</item>
+        <item>@drawable/icon_glass_light_rain_1_on_light</item>
+        <item>@drawable/icon_glass_rain_4_on_light</item>
+        <item>@drawable/icon_glass_rain_5_on_light</item>
+    </array>
+
+    <array name="icons_glass_snow_on_light">
+        <item>@drawable/icon_glass_snow_1_on_light</item>
+        <item>@drawable/icon_glass_snow_2_on_light</item>
+        <item>@drawable/icon_glass_snow_3_on_light</item>
+        <item>@drawable/icon_glass_snow_4_on_light</item>
+        <item>@drawable/icon_glass_snow_5_on_light</item>
+    </array>
+
+    <array name="icons_glass_storm_rain_on_light">
+        <item>@drawable/icon_glass_storm_rain_1_on_light</item>
+        <item>@drawable/icon_glass_storm_rain_2_on_light</item>
     </array>
 
     <array name="icons_glass">
@@ -444,19 +960,16 @@
         <item>@drawable/icon_glass_high_cloud</item>
         <item>@drawable/icon_glass_fog</item>
         <item>@drawable/icon_glass_more_fog</item>
-        <item>@drawable/icon_glass_light_rain</item>
-        <item>@drawable/icon_glass_light_rain</item>
-        <item>@drawable/icon_glass_more_rain</item>
-        <item>@drawable/icon_glass_snow</item>
-        <item>@drawable/icon_glass_more_snow</item>
-        <item>@drawable/icon_glass_storm_rain</item>
-        <item>@drawable/icon_glass_bolt</item>
+        <item>@array/icons_glass_light_rain</item>
+        <item>@array/icons_glass_rain</item>
+        <item>@array/icons_glass_snow</item>
+        <item>@array/icons_glass_storm_rain</item>
+        <item>@array/icons_glass_bolt</item>
         <item>@drawable/icon_glass_small_rays</item>
         <item>@drawable/icon_glass_small_sun</item>
         <item>@drawable/icon_glass_high_cloud</item>
-        <item>@drawable/icon_glass_light_rain</item>
-        <item>@drawable/icon_glass_snow</item>
-        <item>@drawable/icon_glass_more_snow</item>
+        <item>@array/icons_glass_light_rain</item>
+        <item>@array/icons_glass_snow</item>
         <item>@drawable/icon_glass_moon</item>
     </array>
 
@@ -471,20 +984,58 @@
         <item>@drawable/icon_glass_high_cloud_on_light</item>
         <item>@drawable/icon_glass_fog_on_light</item>
         <item>@drawable/icon_glass_more_fog_on_light</item>
-        <item>@drawable/icon_glass_light_rain_on_light</item>
-        <item>@drawable/icon_glass_light_rain_on_light</item>
-        <item>@drawable/icon_glass_more_rain_on_light</item>
-        <item>@drawable/icon_glass_snow_on_light</item>
-        <item>@drawable/icon_glass_more_snow_on_light</item>
-        <item>@drawable/icon_glass_storm_rain_on_light</item>
-        <item>@drawable/icon_glass_bolt</item>
+        <item>@array/icons_glass_light_rain_on_light</item>
+        <item>@array/icons_glass_rain_on_light</item>
+        <item>@array/icons_glass_snow_on_light</item>
+        <item>@array/icons_glass_storm_rain_on_light</item>
+        <item>@array/icons_glass_bolt</item>
         <item>@drawable/icon_glass_small_rays</item>
         <item>@drawable/icon_glass_small_sun</item>
         <item>@drawable/icon_glass_high_cloud_on_light</item>
-        <item>@drawable/icon_glass_light_rain_on_light</item>
-        <item>@drawable/icon_glass_snow_on_light</item>
-        <item>@drawable/icon_glass_more_snow_on_light</item>
+        <item>@array/icons_glass_light_rain_on_light</item>
+        <item>@array/icons_glass_snow_on_light</item>
         <item>@drawable/icon_glass_moon</item>
+    </array>
+
+    <array name="icons_round_light_rain">
+        <item>@drawable/icon_round_light_rain_1</item>
+        <item>@drawable/icon_round_light_rain_2</item>
+    </array>
+
+    <array name="icons_round_rain">
+        <item>@drawable/icon_round_rain_1</item>
+        <item>@drawable/icon_round_light_rain_2</item>
+        <item>@drawable/icon_round_light_rain_1</item>
+        <item>@drawable/icon_round_rain_4</item>
+        <item>@drawable/icon_round_rain_5</item>
+    </array>
+
+    <array name="icons_round_snow">
+        <item>@drawable/icon_round_snow_1</item>
+        <item>@drawable/icon_round_snow_2</item>
+        <item>@drawable/icon_round_snow_3</item>
+        <item>@drawable/icon_round_snow_4</item>
+        <item>@drawable/icon_round_snow_5</item>
+    </array>
+
+    <array name="icons_round_storm_rain">
+        <item>@drawable/icon_round_storm_rain_1</item>
+        <item>@drawable/icon_round_storm_rain_2</item>
+    </array>
+
+    <array name="icons_round_bolt">
+        <item>@drawable/icon_round_bolt_1</item>
+        <item>@drawable/icon_round_bolt_2</item>
+        <item>@drawable/icon_round_bolt_3</item>
+        <item>@drawable/icon_round_bolt_4</item>
+    </array>
+
+    <array name="icons_round_snow_on_light">
+        <item>@drawable/icon_round_snow_1_on_light</item>
+        <item>@drawable/icon_round_snow_2_on_light</item>
+        <item>@drawable/icon_round_snow_3_on_light</item>
+        <item>@drawable/icon_round_snow_4_on_light</item>
+        <item>@drawable/icon_round_snow_5_on_light</item>
     </array>
 
     <array name="icons_round">
@@ -498,19 +1049,16 @@
         <item>@drawable/icon_round_high_cloud</item>
         <item>@drawable/icon_round_fog</item>
         <item>@drawable/icon_round_more_fog</item>
-        <item>@drawable/icon_round_light_rain</item>
-        <item>@drawable/icon_round_light_rain</item>
-        <item>@drawable/icon_round_more_rain</item>
-        <item>@drawable/icon_round_snow</item>
-        <item>@drawable/icon_round_more_snow</item>
-        <item>@drawable/icon_round_storm_rain</item>
-        <item>@drawable/icon_round_bolt</item>
+        <item>@array/icons_round_light_rain</item>
+        <item>@array/icons_round_rain</item>
+        <item>@array/icons_round_snow</item>
+        <item>@array/icons_round_storm_rain</item>
+        <item>@array/icons_round_bolt</item>
         <item>@drawable/icon_round_small_rays</item>
         <item>@drawable/icon_round_small_sun</item>
         <item>@drawable/icon_round_high_cloud</item>
-        <item>@drawable/icon_round_light_rain</item>
-        <item>@drawable/icon_round_snow</item>
-        <item>@drawable/icon_round_more_snow</item>
+        <item>@array/icons_round_light_rain</item>
+        <item>@array/icons_round_snow</item>
         <item>@drawable/icon_round_moon</item>
     </array>
 
@@ -525,19 +1073,16 @@
         <item>@drawable/icon_round_high_cloud_on_light</item>
         <item>@drawable/icon_round_fog_on_light</item>
         <item>@drawable/icon_round_more_fog_on_light</item>
-        <item>@drawable/icon_round_light_rain</item>
-        <item>@drawable/icon_round_light_rain</item>
-        <item>@drawable/icon_round_more_rain</item>
-        <item>@drawable/icon_round_snow_on_light</item>
-        <item>@drawable/icon_round_more_snow_on_light</item>
-        <item>@drawable/icon_round_storm_rain</item>
-        <item>@drawable/icon_round_bolt</item>
+        <item>@array/icons_round_light_rain</item>
+        <item>@array/icons_round_rain</item>
+        <item>@array/icons_round_snow_on_light</item>
+        <item>@array/icons_round_storm_rain</item>
+        <item>@array/icons_round_bolt</item>
         <item>@drawable/icon_round_small_rays</item>
         <item>@drawable/icon_round_small_sun</item>
         <item>@drawable/icon_round_high_cloud_on_light</item>
-        <item>@drawable/icon_round_light_rain</item>
-        <item>@drawable/icon_round_snow_on_light</item>
-        <item>@drawable/icon_round_more_snow_on_light</item>
+        <item>@array/icons_round_light_rain</item>
+        <item>@array/icons_round_snow_on_light</item>
         <item>@drawable/icon_round_moon</item>
     </array>
 </resources>

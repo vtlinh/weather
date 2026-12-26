@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by art/movements.mjs. It stays unseen at the end, until the next fall. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fillAfter="true"
+    android:interpolator="@android:anim/linear_interpolator">
+
+    <translate
+        android:duration="2400"
+        android:fromYDelta="-12%"
+        android:toYDelta="10%" />
+
+    <alpha
+        android:duration="360"
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+
+    <alpha
+        android:duration="360"
+        android:fromAlpha="1"
+        android:startOffset="2040"
+        android:toAlpha="0" />
+</set>

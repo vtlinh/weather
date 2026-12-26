@@ -1,14 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The sun at sunrise. -->
-<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The sun at sunrise. Its picture ends at the horizon, at 34 of the 48 parts of the icon's height, and so does
+     the room it moves in, which cuts off what is below. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/icon_movement"
-    style="@style/IconMovement"
-    android:flipInterval="4000"
-    android:inAnimation="@anim/icon_rising">
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:layout_gravity="center"
+    android:importantForAccessibility="no"
+    android:orientation="vertical"
+    android:weightSum="48">
 
-    <ImageView
-        android:id="@+id/icon_part"
-        style="@style/IconPart"
-        tools:ignore="ContentDescription" />
-</ViewFlipper>
+    <ViewFlipper
+        android:id="@+id/icon_movement"
+        style="@style/IconMovement"
+        android:layout_height="0dp"
+        android:layout_weight="34"
+        android:flipInterval="4000"
+        android:inAnimation="@anim/icon_rising">
+
+        <ImageView
+            android:id="@+id/icon_part"
+            style="@style/IconPart"
+            tools:ignore="ContentDescription" />
+    </ViewFlipper>
+</LinearLayout>

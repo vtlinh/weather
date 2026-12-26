@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PACKS, PARTS, partsOf } from "./packs.mjs";
+import { writeMovements } from "./movements.mjs";
 import { cloudPath, CLOUD, HIGH_CLOUD } from "./shapes.mjs";
 import { svgOf, vectorOf } from "./write.mjs";
 
@@ -23,36 +24,51 @@ const vector = (name, shapes) => writeFileSync(join(drawables, `${name}.xml`), v
 vector("icon_cut_cloud", [{ d: cloudPath(CLOUD, 2.4), fill: "#FFFFFF" }]);
 vector("icon_cut_high_cloud", [{ d: cloudPath(HIGH_CLOUD, 2.4), fill: "#FFFFFF" }]);
 
+writeMovements(res);
+
 const paint = [];
 const arrays = [];
 for (const [pack, draw] of Object.entries(PACKS)) {
   const written = new Map();
-  for (const theme of ["dark", "light"]) {
+  // What looks the same in both themes, or in two parts, is written once.
+  const once = (content, write) => {
+    const key = JSON.stringify(content);
+    if (!written.has(key)) written.set(key, write());
+    return written.get(key);
+  };
+  const packArrays = ["dark", "light"].map((theme) => {
+    const suffix = theme === "light" ? "_on_light" : "";
+    const picture = (name, content) =>
+      once(content, () => {
+        const file = `icon_${pack}_${name}${suffix}`;
+        if (typeof content === "string") paint.push({ name: file, svg: svgOf(content) });
+        else vector(file, content);
+        return `@drawable/${file}`;
+      });
     const parts = partsOf(draw, theme === "light");
     const items = PARTS.map((part) => {
       const content = parts[part];
       if (content === undefined) throw new Error(`${pack} lacks ${part}`);
       if (!content) return "@null";
-      const key = JSON.stringify(content);
-      // What looks the same in both, or in two parts, is written once.
-      if (!written.has(key)) {
-        const name = `icon_${pack}_${part}${theme === "light" ? "_on_light" : ""}`;
-        written.set(key, `@drawable/${name}`);
-        if (typeof content === "string") paint.push({ name, svg: svgOf(content) });
-        else vector(name, content);
-      }
-      return written.get(key);
+      if (!content.each) return picture(part, content);
+      return once(content, () => {
+        const name = `icons_${pack}_${part}${suffix}`;
+        arrays.push({ name, items: content.each.map((one, index) => picture(`${part}_${index + 1}`, one)) });
+        return `@array/${name}`;
+      });
     });
-    // A pack of one color, which the app gives it, has the same pictures for both.
-    const isSame = theme === "light" && items.join() === arrays.at(-1).items.join();
-    if (!isSame) arrays.push({ name: `icons_${pack}${theme === "light" ? "_on_light" : ""}`, items });
-  }
+    return { name: `icons_${pack}${suffix}`, items };
+  });
+  // A pack of one color, which the app gives it, has the same pictures for both.
+  const [dark, light] = packArrays;
+  arrays.push(...(light.items.join() === dark.items.join() ? [dark] : packArrays));
 }
 
 writeFileSync(
   join(res, "values/icon_packs.xml"),
   `<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by art/icons.mjs. The parts of each pack's icons, in the order of IconPart. -->
+<!-- Written by art/icons.mjs. The parts of each pack's icons, in the order of IconPart. One that falls or
+     strikes has an array of its own, in the order in which its pictures move. -->
 <resources>
 ${arrays
   .map(

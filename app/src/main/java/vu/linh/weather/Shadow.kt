@@ -23,14 +23,16 @@ fun CharSequence.withShadow(
         setSpan(TextAppearanceSpan(context, style), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-/** This icon on a shadow of the color [color]. */
+/** This icon on a shadow of the color [color], with one of [every] pixels in each direction. */
 fun Icon.withShadow(
     context: Context,
     color: Int,
+    every: Int = 1,
 ): Icon {
-    val picture = checkNotNull(loadDrawable(context)).toBitmap()
+    val picture = checkNotNull(loadDrawable(context)).toBitmap(every)
     val blur = Paint()
-    blur.maskFilter = BlurMaskFilter(ICON_BLUR * context.resources.displayMetrics.density, BlurMaskFilter.Blur.NORMAL)
+    val density = context.resources.displayMetrics.density / every
+    blur.maskFilter = BlurMaskFilter(ICON_BLUR * density, BlurMaskFilter.Blur.NORMAL)
     val corner = IntArray(2)
     val shadow = picture.extractAlpha(blur, corner)
     val shaded = Bitmap.createBitmap(picture.width, picture.height, Bitmap.Config.ARGB_8888)
@@ -39,13 +41,16 @@ fun Icon.withShadow(
     paint.color = context.getColor(color)
     canvas.drawBitmap(shadow, corner[0].toFloat(), corner[1].toFloat(), paint)
     canvas.drawBitmap(picture, 0f, 0f, null)
+    // Says how large it is meant to be.
+    shaded.density = picture.density
     return Icon.createWithBitmap(shaded)
 }
 
 fun Drawable.toIcon(): Icon = Icon.createWithBitmap(toBitmap())
 
-private fun Drawable.toBitmap(): Bitmap {
-    val bitmap = Bitmap.createBitmap(intrinsicWidth, intrinsicHeight, Bitmap.Config.ARGB_8888)
+private fun Drawable.toBitmap(every: Int = 1): Bitmap {
+    val bitmap = Bitmap.createBitmap(intrinsicWidth / every, intrinsicHeight / every, Bitmap.Config.ARGB_8888)
+    bitmap.density /= every
     setBounds(0, 0, bitmap.width, bitmap.height)
     draw(Canvas(bitmap))
     return bitmap

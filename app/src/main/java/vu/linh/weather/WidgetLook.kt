@@ -167,7 +167,7 @@ data class WidgetLook(
         moon: Moon?,
     ) {
         views.setContentDescription(id, context.getText(condition.label))
-        setLayers(context, views, id, icons.layersOf(context, condition, moon))
+        setLayers(context, views, id, icons.layersOf(context, condition, moon, movesIconsNow(context)))
     }
 
     /** Shows a sunrise or a sunset in the empty view [id]. */
@@ -176,7 +176,7 @@ data class WidgetLook(
         views: RemoteViews,
         id: Int,
         isRising: Boolean,
-    ) = setLayers(context, views, id, icons.layersOfSun(context, isRising))
+    ) = setLayers(context, views, id, icons.layersOfSun(context, isRising, movesIconsNow(context)))
 
     private fun setLayers(
         context: Context,
@@ -185,20 +185,18 @@ data class WidgetLook(
         layers: List<IconLayer>,
     ) {
         views.removeAllViews(id)
-        val isMoving = movesIconsNow(context)
         // One shadow around the whole icon, and one picture to send to the launcher instead of one for each part.
         val shown =
-            if (isSeeThrough && !isMoving) {
+            if (isSeeThrough && layers.all { it.movement == null }) {
                 listOf(IconLayer(movement = null) { iconOf(context, layers, isOnLight = it).toIcon() })
             } else {
                 layers
             }
         for ((index, layer) in shown.withIndex()) {
-            val movement = layer.movement.takeIf { isMoving }
-            val view = RemoteViews(context.packageName, movement ?: R.layout.icon_still)
-            setPicture(context, view, R.id.icon_part, layer.picture)
+            val view = RemoteViews(context.packageName, layer.movement ?: R.layout.icon_still)
+            setPicture(context, view, R.id.icon_part, layer.isSmall, layer.picture)
             // Begins at once, and not only after the first pause between two rounds.
-            if (movement != null) view.setDisplayedChild(R.id.icon_movement, 0)
+            if (layer.movement != null) view.setDisplayedChild(R.id.icon_movement, 0)
             views.addStableView(id, view, index)
         }
     }
@@ -211,11 +209,9 @@ data class WidgetLook(
         isOnLight: Boolean,
     ) {
         val context = frame.context
-        val isMoving = movesIconsNow(context)
         frame.contentDescription = context.getText(condition.label)
-        for (layer in icons.layersOf(context, condition, moon)) {
-            val movement = layer.movement.takeIf { isMoving }
-            val view = LayoutInflater.from(context).inflate(movement ?: R.layout.icon_still, frame, false)
+        for (layer in icons.layersOf(context, condition, moon, movesIconsNow(context))) {
+            val view = LayoutInflater.from(context).inflate(layer.movement ?: R.layout.icon_still, frame, false)
             view.findViewById<ImageView>(R.id.icon_part).setImageIcon(layer.picture(isOnLight))
             (view as? ViewFlipper)?.displayedChild = 0
             frame.addView(view)
@@ -224,18 +220,18 @@ data class WidgetLook(
 
     private fun movesIconsNow(context: Context) = movesIcons && mayMove(context)
 
-    /** Shows what [picture] is on a dark or on a light widget. */
+    /** Shows what [picture] is on a dark or on a light widget. One that [isSmall] needs fewer pixels. */
     private fun setPicture(
         context: Context,
         views: RemoteViews,
         id: Int,
+        isSmall: Boolean = false,
         picture: (isOnLight: Boolean) -> Icon,
     ) {
         fun icon(isOnLight: Boolean): Icon {
             if (!isSeeThrough) return picture(isOnLight)
-            return picture(
-                isOnLight,
-            ).withShadow(context, if (isOnLight) R.color.shadow_on_light else R.color.shadow_on_dark)
+            val color = if (isOnLight) R.color.shadow_on_light else R.color.shadow_on_dark
+            return picture(isOnLight).withShadow(context, color, every = if (isSmall) 2 else 1)
         }
         // Both only when needed, because pictures with a shadow are large.
         when (theme) {
