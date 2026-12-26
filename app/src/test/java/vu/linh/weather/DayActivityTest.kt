@@ -1,5 +1,7 @@
 package vu.linh.weather
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -47,7 +49,7 @@ class DayActivityTest {
 
     private fun DayActivity.firstAndLastHour() = listOf(rows()[1], rows().last()).map { it.first() }
 
-    private fun DayActivity.checkAndSave(name: String) {
+    private fun DayActivity.checkAndSave(name: String): Bitmap {
         val window = window.decorView
         assertTrue("${window.width}", window.width > 0)
         for (text in window.descendants().filterIsInstance<TextView>().filter { it.text.isNotEmpty() }) {
@@ -64,7 +66,7 @@ class DayActivityTest {
                 text.layout.getLineWidth(0) <= text.width - text.paddingLeft - text.paddingRight,
             )
         }
-        window.saveScreenshot(name)
+        return window.saveScreenshot(name)
     }
 
     @Test
@@ -87,6 +89,7 @@ class DayActivityTest {
     @Config(qualifiers = "w320dp-h780dp-notnight-xhdpi")
     fun `shows another day from 7 AM to 9 PM`() {
         store.temperatureUnit = TemperatureUnit.FAHRENHEIT
+        store.look = WidgetLook(WidgetTheme.PHONE)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val tomorrow = open(1)
         assertEquals("Thursday, December 24", tomorrow.text(R.id.title))
@@ -98,7 +101,41 @@ class DayActivityTest {
     @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi", fontScale = 1.5f)
     fun `fits with large texts`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        open(1).checkAndSave("day-large")
+        val day = open(1)
+        assertEquals(1.5f, day.resources.configuration.fontScale)
+        day.checkAndSave("day-large")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi")
+    fun `looks like the widget, whatever the phone's theme`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+
+        /** Of the background, left of the texts, and of the title. */
+        fun colorsOf(
+            name: String,
+            look: WidgetLook,
+        ): Pair<Int, Int> {
+            store.look = look
+            val day = open(1)
+            val picture = day.checkAndSave(name)
+            val background = picture.getPixel(picture.width / 15, picture.height / 2)
+            return background to day.findViewById<TextView>(R.id.title).currentTextColor
+        }
+        val onDark = 0xFFE8EDF3.toInt()
+        val onLight = 0xFF1B2430.toInt()
+        assertEquals(Color.BLACK to onDark, colorsOf("day-plain", WidgetLook()))
+        val blue = WidgetLook(background = BackgroundColor.BLUE)
+        assertEquals(BackgroundColor.BLUE.dark to onDark, colorsOf("day-blue", blue))
+        val glass = colorsOf("day-glass-blue", blue.copy(isFrosted = true)).first
+        assertTrue("a sheen over the blue", Color.luminance(glass) > Color.luminance(BackgroundColor.BLUE.dark))
+        colorsOf("day-glass", WidgetLook(isFrosted = true))
+        colorsOf("day-glass-light", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE, isFrosted = true))
+        assertEquals("as the phone", Color.WHITE to onLight, colorsOf("day-phone", WidgetLook(WidgetTheme.PHONE)))
+        RuntimeEnvironment.setQualifiers("+night")
+        val orange = WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE)
+        assertEquals(BackgroundColor.ORANGE.light to onLight, colorsOf("day-orange", orange))
+        assertEquals("as the phone", Color.BLACK to onDark, colorsOf("day-phone-dark", WidgetLook(WidgetTheme.PHONE)))
     }
 
     @Test
@@ -117,7 +154,7 @@ class DayActivityTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi")
     fun `shows the warnings of the day, and all of their text after a tap`() {
         checkWarnings("light")
     }
@@ -129,6 +166,7 @@ class DayActivityTest {
     }
 
     private fun checkWarnings(theme: String) {
+        store.look = WidgetLook(WidgetTheme.PHONE)
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.saveWarnings(NEW_YORK, WeatherGov.parseWarnings(sample("us_warnings.json")))
