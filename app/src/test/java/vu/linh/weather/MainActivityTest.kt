@@ -234,6 +234,102 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `looks for the phone after the weather is there, and only once at a time`() {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - Duration.ofHours(1)))
+        val screen = offlineActivity().create()
+        val activity = screen.get()
+        val answers = LinkedBlockingQueue<Boolean>()
+        val searches = AtomicInteger()
+        activity.getWeather = {
+            store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+            true
+        }
+        activity.findPhone = {
+            searches.incrementAndGet()
+            answers.take()
+        }
+        screen.start().resume().visible()
+        val status = activity.findViewById<TextView>(R.id.status)
+        val circle = activity.findViewById<View>(R.id.refreshing)
+        waitUntil { status.text == "Checking where the phone is…" }
+        assertFalse("the weather is there", circle.isShown)
+        activity.window.decorView.saveScreenshot("app-finding-phone")
+        activity.findViewById<View>(R.id.refresh_now).performClick()
+        waitUntil { !circle.isShown }
+        assertEquals("This is the latest weather.", activity.findViewById<TextView>(R.id.refresh_status).text)
+        answers.add(true)
+        waitUntil { status.text.isEmpty() }
+        assertEquals(1, searches.get())
+    }
+
+    @Test
+    fun `looks for the phone when opened even though the background got new weather, but only after the interval`() {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.askedPhoneAt = Instant.now() - Duration.ofHours(2)
+        val screen = offlineActivity().create()
+        val searches = AtomicInteger()
+        val answers = LinkedBlockingQueue<Boolean>()
+        screen.get().getWeather = { throw AssertionError("the weather is new") }
+        screen.get().findPhone = {
+            searches.incrementAndGet()
+            answers.take()
+        }
+        screen.start().resume().visible()
+        val status = screen.get().findViewById<TextView>(R.id.status)
+        assertEquals("Checking where the phone is…", status.text)
+        answers.add(true)
+        waitUntil { status.text.isEmpty() }
+        screen.pause().resume()
+        assertEquals("", status.text)
+        assertEquals(1, searches.get())
+    }
+
+    @Test
+    fun `drops an old problem once new weather came in the background`() {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.pickCity(NEW_YORK)
+        val screen = offlineActivity().create()
+        screen.get().getWeather = { false }
+        screen.start().resume().visible()
+        val status = screen.get().findViewById<TextView>(R.id.status)
+        waitUntil { status.text == "Could not get the weather. Check your connection." }
+        screen.pause()
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        screen.resume()
+        assertEquals("", status.text)
+    }
+
+    @Test
+    fun `refreshes when opened only after the chosen interval`() {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.pickCity(NEW_YORK)
+
+        fun isRefreshingAfter(age: Duration): Boolean {
+            store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - age))
+            val screen = offlineActivity().create()
+            val answers = LinkedBlockingQueue<Boolean>()
+            screen.get().getWeather = answers::take
+            screen.start().resume().visible()
+            val isRefreshing = screen.get().findViewById<View>(R.id.refreshing).isShown
+            answers.add(true)
+            return isRefreshing
+        }
+        assertFalse(isRefreshingAfter(Duration.ofMinutes(50)))
+        assertTrue(isRefreshingAfter(Duration.ofMinutes(61)))
+        store.refreshEvery = Duration.ofHours(4)
+        assertFalse(isRefreshingAfter(Duration.ofMinutes(61)))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the arrows turn the widget on the screen too`() {
         val activity = offlineActivity().setup().get()
         WeatherStore(activity).daysShown = 7
@@ -325,6 +421,18 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertNull(WeatherStore(activity).home)
         assertEquals("Set home address", activity.findViewById<TextView>(R.id.home_button).text)
+    }
+
+    @Test
+    fun `remembers what the timeline shows, which is everything at first`() {
+        val activity = offlineActivity().setup().get()
+        for (id in listOf(R.id.temperature_line, R.id.sun_times)) {
+            val switch = activity.findViewById<Switch>(id)
+            assertTrue(switch.isChecked)
+            switch.performClick()
+        }
+        assertFalse(WeatherStore(activity).showsTemperatureLine)
+        assertFalse(WeatherStore(activity).showsSunTimes)
     }
 
     @Test

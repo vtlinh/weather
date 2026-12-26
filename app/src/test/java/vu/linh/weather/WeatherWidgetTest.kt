@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.graphics.Rect
@@ -327,6 +328,50 @@ class WeatherWidgetTest {
         val moon = (icon.drawable as BitmapDrawable).bitmap
         return (0 until moon.width).sumOf { x ->
             (0 until moon.height).count { Color.alpha(moon.getPixel(x, it)) > 200 }
+        }
+    }
+
+    @Test
+    fun `shows the line and the sun only when chosen`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 24
+        for (showsChance in listOf(true, false)) {
+            store.showsChanceOfRain = showsChance
+
+            fun drawn(name: String) =
+                draw(384f, 220f, "widget-$name-${if (showsChance) "chance" else "no-chance"}", start = Start(hour = 4))
+                    .also { it.assertNothingClipped(name) }
+
+            /** How many different ones there are. */
+            fun View.temperatureHeights() =
+                findViewById<ViewGroup>(R.id.hours)
+                    .columns()
+                    .filter { it.textsIn(R.id.temperatures) != listOf("") }
+                    .map { it.middleOf(R.id.temperatures) }
+                    .distinct()
+                    .size
+            store.showsTemperatureLine = false
+            store.showsSunTimes = true
+            val withoutLine = drawn("no-line")
+            assertFalse(withoutLine.findViewById<View>(R.id.curve).isShownIn(withoutLine))
+            assertFalse(withoutLine.descendants().any { it.id == R.id.dot && it.isShownIn(withoutLine) })
+            assertEquals(1, withoutLine.temperatureHeights())
+            assertTrue("4:33 PM" in withoutLine.textsIn(R.id.time))
+
+            store.showsSunTimes = false
+            assertEquals(
+                listOf("2 PM", "3 PM", "4 PM", "5 PM", "6 PM", "7 PM"),
+                drawn("no-line-no-sun").textsIn(R.id.time).takeLast(6),
+            )
+            store.showsTemperatureLine = true
+            val withLine = drawn("no-sun")
+            assertTrue(withLine.findViewById<View>(R.id.curve).isShownIn(withLine))
+            assertTrue(withLine.temperatureHeights() > 1)
+
+            // The launcher keeps the view it has, and only applies what is new.
+            store.showsTemperatureLine = false
+            WeatherWidget.draw(context, SAMPLE_TIME).reapply(context, withLine)
+            assertFalse(withLine.findViewById<View>(R.id.curve).isShownIn(withLine))
         }
     }
 
@@ -711,11 +756,21 @@ class WeatherWidgetTest {
         val alarm = hourly().single()
         assertEquals(0, alarm.triggerAtMs % Duration.ofHours(1).toMillis())
         assertTrue(alarm.triggerAtMs - System.currentTimeMillis() in 0..Duration.ofHours(1).toMillis())
+        // The widget started them when it was added.
+        RefreshJob.stop(context)
         // The alarm goes off, which sets the next one.
         alarms.scheduledAlarms.clear()
         alarm.operation!!.send()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(1, hourly().size)
+
+        fun jobs() = context.getSystemService(JobScheduler::class.java).allPendingJobs.size
+        assertEquals("the weather is new", 0, jobs())
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - Duration.ofHours(2)))
+        hourly().single().operation!!.send()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("the weather is overdue", 1, jobs())
         WeatherWidget().onDisabled(context)
         assertEquals(0, alarms.scheduledAlarms.size)
     }

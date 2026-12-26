@@ -212,6 +212,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/chance_of_rain" />
+
+                <Switch
+                    android:id="@+id/temperature_line"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/temperature_line" />
+
+                <Switch
+                    android:id="@+id/sun_times"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sun_times" />
             </LinearLayout>
 
             <TextView

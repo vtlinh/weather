@@ -53,6 +53,7 @@ class WeatherWidget : AppWidgetProvider() {
         context: Context,
         intent: Intent,
     ) {
+        if (intent.action == NEXT_HOUR) RefreshJob.startIfOverdue(context)
         if (intent.action == NEXT_HOUR || intent.action == RainAlert.DUE) return redrawAll(context)
         if (intent.action != TURN) return super.onReceive(context, intent)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -101,6 +102,10 @@ class WeatherWidget : AppWidgetProvider() {
         /** Those of widget_hour.xml that lower a temperature on the curve, with how far each does. */
         private val LOWERING =
             mapOf(R.id.lower_by_8 to 8, R.id.lower_by_4 to 4, R.id.lower_by_2 to 2, R.id.lower_by_1 to 1)
+
+        /** Without the line, what widget_hour.xml shares out to a temperature, for 16 of them, and what lies above it. */
+        private const val TEMPERATURE_WEIGHTS_WITHOUT_LINE = 24f
+        private const val DEPTH_WITHOUT_LINE = 3
 
         /** How late a refresh can be before the widget says when the weather is from. */
         private val REFRESH_MARGIN = Duration.ofHours(2)
@@ -225,6 +230,7 @@ class WeatherWidget : AppWidgetProvider() {
                         now,
                         store.hoursShown,
                         store.hourStep,
+                        store.showsSunTimes,
                     )
                 } else {
                     emptyList()
@@ -309,7 +315,7 @@ class WeatherWidget : AppWidgetProvider() {
 
             // Where the chance of rain goes, a sunset has its name. Level on every part of the timeline.
             val hasChanceRow = showsChance || timeline.any { it is SunEvent }
-            showTimeline(context, look, views, weather, hourLine.shown, unit, showsChance, hasChanceRow)
+            showTimeline(context, look, views, weather, hourLine.shown, store, hasChanceRow)
             showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
             showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
             return views
@@ -322,12 +328,13 @@ class WeatherWidget : AppWidgetProvider() {
             views: RemoteViews,
             weather: Weather,
             shown: List<Moment>,
-            unit: TemperatureUnit,
-            showsChance: Boolean,
+            store: WeatherStore,
             hasChanceRow: Boolean,
         ) {
             views.removeAllViews(R.id.hours)
             if (shown.isEmpty()) return
+            val unit = store.temperatureUnit
+            val hasLine = store.showsTemperatureLine
             val gaps = if (shown.size == 1) 0 else gapsFor(HOURS_WIDTH, shown.size, shown.size - 1)
             val curve =
                 TemperatureCurve(
@@ -349,16 +356,25 @@ class WeatherWidget : AppWidgetProvider() {
 
                     is Hour -> {
                         column.showHour(context, look, moment, weather.moonDuring(moment), unit)
-                        column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
+                        if (hasLine) {
+                            column.setVisible(R.id.dot, true)
+                            column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
+                        } else {
+                            // Level and larger, in the room that the line leaves.
+                            column.setFloat(R.id.temperature_box, "setWeightSum", TEMPERATURE_WEIGHTS_WITHOUT_LINE)
+                            column.lowerBy(DEPTH_WITHOUT_LINE)
+                        }
                         // Beside an umbrella, the number would get too small in a narrow column.
                         val hasRoom = shown.size * COLUMN_WIDTH <= HOURS_WIDTH
                         val format = if (hasRoom) R.string.umbrella_percent else R.string.percent
-                        if (showsChance) column.showChance(context, format, moment.chanceOfRain)
+                        if (store.showsChanceOfRain) column.showChance(context, format, moment.chanceOfRain)
                     }
                 }
                 views.addView(R.id.hours, column)
             }
             views.setVisible(R.id.curve_chance_room, hasChanceRow)
+            views.setVisible(R.id.curve, hasLine)
+            if (!hasLine) return
             views.setImageViewBitmap(R.id.curve, curve.draw(context, HOURS_WIDTH, COLUMN_WEIGHT, gaps))
             look.paintImages(context, views, R.color.widget_curve, R.color.widget_curve_light, R.id.curve)
         }
@@ -468,7 +484,6 @@ class WeatherWidget : AppWidgetProvider() {
         ) {
             setTextViewText(R.id.time, hour.time.hourText(context))
             look.setIcon(context, this, R.id.icon, hour.condition, moon)
-            setVisible(R.id.dot, true)
             setTextViewText(R.id.temperatures, context.getString(R.string.degrees, unit.degrees(hour.temperature)))
         }
 

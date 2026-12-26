@@ -31,15 +31,18 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The phone guesses its location from the Wi-Fi networks around it, which on a ship or a train were recorded somewhere else.
-  So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the guess
-  counts, unless no plane is that fast. Such a guess is left out until a place is confirmed again, because the same
-  networks go on saying it.
+  So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the phone
+  is near where GPS last said, however long ago. A guess far from there counts only if GPS never said anything.
+- Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
+  the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
+- Opening the app refreshes, or looks for the phone, only when the chosen interval has passed since the last time. The button and a new place refresh at once.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.
 - New weather comes from a repeating job that needs a network (`RefreshJob.kt`), so Android holds it back offline and
-  runs it as soon as there is a network when it is overdue. Without new weather the widget
-  shows the last one it got, and an alarm (`WeatherWidget.kt`) moves it on at every full hour.
+  runs it as soon as there is a network when it is overdue. After each failure Android waits twice as long, up to 5 hours, so the
+  repeating job never asks to be run again: another job does that, which the hourly alarm starts afresh when weather is overdue.
+  Without new weather the widget shows the last one it got, and an alarm (`WeatherWidget.kt`) moves it on at every full hour.
 - Rain is announced (`RainAlert.kt`) from the saved forecast, by an alarm 90 minutes before its hour that also wakes
   the phone. It has to be likely (50%) and start while the person is awake, and rain that a new forecast moves a little isn't
   announced again.
@@ -54,7 +57,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - An app can't move anything in a widget, but the launcher runs a progress bar without end. So each moving part of the
   weather in the background (`Sky.kt`, `SkyLayer` in `styles.xml`) is one, whose drawable moves by exactly one tile of its
   picture. An animation in a layout (`layoutAnimation`) works too, but is over for good once the launcher takes the
-  widget off its page, as while the person drags it. What nobody can see, the launcher doesn't draw.
+  widget off its page, as while the person drags it. The launcher draws nothing while another app is open or the
+  screen is off, but goes on while the person looks at another page of the home screen.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
