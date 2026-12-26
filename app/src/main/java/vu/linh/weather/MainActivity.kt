@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** With a ring around it when it is the chosen one, apart from it, because the ring can have the same color. */
+    /** The chosen one has a ring, with a gap between them, because the two can have the same color. */
     private fun colorCircle(
         color: Int,
         isChosen: Boolean,
@@ -256,7 +256,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         showWeather()
-        // One can take more than a minute while GPS looks for the phone. Another would only wait for it.
+        // One can take more than a minute while GPS looks for the phone. A second one would only wait for the first.
         if (refreshesRunning == 0 && (store.followsPhone || store.place != null)) refresh()
         showUpdate()
         updates.runThenShow({ updater.check(atMostEvery = Duration.ofMinutes(10)) }) { showUpdate() }

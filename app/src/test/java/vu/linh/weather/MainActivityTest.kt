@@ -215,6 +215,7 @@ class MainActivityTest {
         repeat(3) { screen.pause().resume() }
         answers.add(true)
         waitUntil { !status.isShown }
+        assertFalse("none is waiting", screen.get().findViewById<View>(R.id.refreshing).isShown)
         assertEquals(1, asked.get())
         screen.pause().resume()
         assertTrue("again once it is done", status.isShown)
@@ -378,7 +379,7 @@ class MainActivityTest {
             assertTrue("${view.text} is on the screen", view.getGlobalVisibleRect(visible))
             assertEquals("${view.text} is not clipped", view.height, visible.height())
         }
-        // Some phones' own buttons have none.
+        // Some phones' own buttons touch each other.
         val buttons = shown.filter { it.javaClass == Button::class.java }.map { it.placeOn(screen) }.sortedBy(Rect::top)
         for ((upper, lower) in buttons.zipWithNext()) assertTrue("room between buttons", lower.top > upper.bottom)
     }
