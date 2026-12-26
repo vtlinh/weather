@@ -192,7 +192,7 @@
 
             <TextView
                 style="@style/Heading"
-                android:text="@string/temperatures_and_rain" />
+                android:text="@string/units_and_details" />
 
             <LinearLayout style="@style/Card">
 
@@ -200,11 +200,11 @@
 
                     <TextView
                         style="@style/RowLabel"
-                        android:labelFor="@+id/temperature_unit"
-                        android:text="@string/temperature_unit" />
+                        android:labelFor="@+id/units"
+                        android:text="@string/units" />
 
                     <Spinner
-                        android:id="@id/temperature_unit"
+                        android:id="@id/units"
                         style="@style/RowChoice" />
                 </LinearLayout>
 

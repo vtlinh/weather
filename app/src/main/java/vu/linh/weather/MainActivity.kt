@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true) }
 
         val unitLabels = resources.getStringArray(R.array.unit_choices).toList()
-        choose(R.id.temperature_unit, unitLabels, store.temperatureUnit.ordinal) {
+        choose(R.id.units, unitLabels, store.temperatureUnit.ordinal) {
             store.temperatureUnit = TemperatureUnit.entries[it]
             WeatherWidget.redrawAll(this)
             showWeather()

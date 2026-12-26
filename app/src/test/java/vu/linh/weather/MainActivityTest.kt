@@ -320,11 +320,15 @@ class MainActivityTest {
     }
 
     @Test
-    fun `remembers the unit, and offers a refresh only once there is a place`() {
+    fun `remembers the units, and offers a refresh only once there is a place`() {
         val activity = offlineActivity().setup().get()
-        activity.findViewById<Spinner>(R.id.temperature_unit).setSelection(1)
+        val units = activity.findViewById<Spinner>(R.id.units)
+        assertEquals("Metric", units.selectedItem)
+        units.setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Imperial", units.selectedItem)
         assertEquals(TemperatureUnit.FAHRENHEIT, WeatherStore(activity).temperatureUnit)
+        assertEquals("31 mph", WeatherStore(activity).temperatureUnit.speedText(activity, 50.0))
         assertEquals(
             TemperatureUnit.entries.size,
             activity.resources.getStringArray(R.array.unit_choices).size,
