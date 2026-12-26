@@ -43,7 +43,8 @@ fun Icon.withShadow(
     canvas.drawBitmap(picture, 0f, 0f, null)
     // Says how large it is meant to be.
     shaded.density = picture.density
-    return Icon.createWithBitmap(shaded)
+    // Otherwise Android copies small ones into the message to the launcher, which has room for only 1 MB.
+    return Icon.createWithBitmap(shaded.asShared())
 }
 
 fun Drawable.toIcon(): Icon = Icon.createWithBitmap(toBitmap())
