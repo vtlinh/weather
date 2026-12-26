@@ -104,7 +104,8 @@
                     android:id="@+id/home_icon"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="24" />
+                    android:layout_weight="24"
+                    android:clipChildren="false" />
             </LinearLayout>
         </LinearLayout>
 
@@ -132,13 +133,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:baselineAligned="false"
+                android:clipChildren="false"
                 android:orientation="horizontal"
                 android:paddingHorizontal="18dp">
 
                 <RelativeLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="42">
+                    android:layout_weight="42"
+                    android:clipChildren="false">
 
                     <!-- Side by side, each only as wide as its height makes it. Where both don't fit, the weights share out what is
                          missing, because nothing is left to share out otherwise. -->
@@ -147,6 +150,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="match_parent"
                         android:baselineAligned="false"
+                        android:clipChildren="false"
                         android:orientation="horizontal">
 
                         <LinearLayout
@@ -154,15 +158,18 @@
                             android:layout_height="match_parent"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:clipChildren="false"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:weightSum="90">
 
+                            <!-- What moves in it may leave it a little. -->
                             <FrameLayout
                                 android:id="@+id/icon"
                                 android:layout_width="wrap_content"
                                 android:layout_height="0dp"
-                                android:layout_weight="36" />
+                                android:layout_weight="36"
+                                android:clipChildren="false" />
                         </LinearLayout>
 
                         <LinearLayout

@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The interpolator goes from the middle to bright, to a little dimmer and back. -->
-<alpha xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="5000"
-    android:fromAlpha="0.8"
-    android:interpolator="@android:anim/cycle_interpolator"
-    android:toAlpha="1" />
+<!-- The interpolator goes from the middle to large and bright, to small and dim and back. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/cycle_interpolator">
+
+    <scale
+        android:duration="4000"
+        android:fromXScale="0.98"
+        android:fromYScale="0.98"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="1.05"
+        android:toYScale="1.05" />
+
+    <alpha
+        android:duration="4000"
+        android:fromAlpha="0.72"
+        android:toAlpha="1" />
+</set>

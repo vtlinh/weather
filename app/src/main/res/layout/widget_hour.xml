@@ -42,7 +42,8 @@
         android:id="@+id/icon"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="22" />
+        android:layout_weight="22"
+        android:clipChildren="false" />
 
     <TextView
         android:id="@+id/chance"

@@ -21,11 +21,12 @@
         android:paddingEnd="4dp"
         android:textColor="@color/text_primary" />
 
-    <ImageView
+    <FrameLayout
         android:id="@+id/icon"
         android:layout_width="0dp"
         android:layout_height="24dp"
-        android:layout_weight="12" />
+        android:layout_weight="12"
+        android:clipChildren="false" />
 
     <TextView
         android:id="@+id/temperature"

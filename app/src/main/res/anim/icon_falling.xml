@@ -5,18 +5,18 @@
     android:interpolator="@android:anim/linear_interpolator">
 
     <translate
-        android:duration="1400"
-        android:fromYDelta="-8%"
-        android:toYDelta="8%" />
+        android:duration="1000"
+        android:fromYDelta="-14%"
+        android:toYDelta="10%" />
 
     <alpha
-        android:duration="350"
+        android:duration="120"
         android:fromAlpha="0"
         android:toAlpha="1" />
 
     <alpha
-        android:duration="350"
+        android:duration="120"
         android:fromAlpha="1"
-        android:startOffset="1050"
+        android:startOffset="880"
         android:toAlpha="0" />
 </set>

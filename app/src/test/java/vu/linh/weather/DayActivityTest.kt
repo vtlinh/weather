@@ -143,6 +143,26 @@ class DayActivityTest {
     }
 
     @Test
+    fun `its icons move when the widget's do`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        assertEquals(
+            0,
+            open(0)
+                .window.decorView
+                .movements()
+                .size,
+        )
+        store.look = WidgetLook(movesIcons = true)
+        val today = open(0)
+        val rows = today.findViewById<ViewGroup>(R.id.hours)
+        for (row in listOf(today.window.decorView.findViewById<View>(R.id.icon), rows.getChildAt(1))) {
+            val movements = row.movements()
+            assertTrue(movements.isNotEmpty())
+            assertTrue(movements.all { it.isAutoStart && it.inAnimation != null })
+        }
+    }
+
+    @Test
     fun `goes on past midnight, and shows the night with its sunrise`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val evening = open(0, SAMPLE_TIME.plus(Duration.ofHours(11)))

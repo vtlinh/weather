@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/icon_movement"
     style="@style/IconMovement"
-    android:flipInterval="2800"
+    android:flipInterval="2000"
     android:inAnimation="@anim/icon_flashing">
 
     <ImageView

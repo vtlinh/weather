@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -86,7 +85,7 @@ class DayActivity : Activity() {
                 DateTimeFormatter.ofPattern(pattern).format(day.date)
             }
         setText(R.id.title, title)
-        findViewById<ImageView>(R.id.icon).showCondition(day.condition, moon.takeIf { day.isNight })
+        showIcon(findViewById(R.id.icon), day.condition, moon.takeIf { day.isNight })
         val condition = getString(day.condition.label)
         setText(R.id.summary, getString(R.string.day_summary, condition, unit.degrees(day.high), unit.degrees(day.low)))
         val sun =
@@ -136,7 +135,7 @@ class DayActivity : Activity() {
                     gusts = hour.gusts?.let { unit.speedText(this, it) },
                     uv = hour.uvIndex?.roundToInt()?.toString(),
                 )
-            row.findViewById<ImageView>(R.id.icon).showCondition(weather.shownDuring(hour), weather.moonDuring(hour))
+            showIcon(row.findViewById(R.id.icon), weather.shownDuring(hour), weather.moonDuring(hour))
         }
     }
 
@@ -162,14 +161,11 @@ class DayActivity : Activity() {
         return row
     }
 
-    private fun ImageView.showCondition(
+    private fun showIcon(
+        frame: ViewGroup,
         condition: Condition,
         moon: Moon?,
-    ) {
-        val isOnLight = !resources.configuration.isNightModeActive
-        setImageDrawable(look.icons.icon(context, condition, moon, isOnLight))
-        contentDescription = context.getText(condition.label)
-    }
+    ) = look.showIcon(frame, condition, moon, isOnLight = !resources.configuration.isNightModeActive)
 
     private fun setText(
         id: Int,
