@@ -93,13 +93,20 @@ class WeatherUpdaterTest {
 
     @Test
     fun `also fetches home while the phone is in another country`() {
-        store.home = Place("Paris, France", 48.85, 2.35)
+        store.home = City(Place("Paris, France", 48.85, 2.35), "Home")
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        assertTrue(WeatherUpdater.refresh(context) { sample("forecast.json") })
+        val asked = mutableListOf<String>()
+        val refreshed =
+            WeatherUpdater.refresh(context) { url ->
+                asked += url
+                sample("forecast.json")
+            }
+        assertTrue(refreshed)
+        assertTrue("at the address itself", asked.any { "latitude=48.850&longitude=2.350" in it })
         assertEquals("New York, NY", store.forecast?.placeName)
         assertEquals("Paris, France", store.homeForecast?.placeName)
-        store.home = Place("Albany, NY", 42.65, -73.75)
+        store.home = City(Place("Albany, NY", 42.65, -73.75), "Home")
         WeatherUpdater.refresh(context) { sample("forecast.json") }
         assertNull(store.homeForecast)
     }
@@ -129,7 +136,7 @@ class WeatherUpdaterTest {
 
     @Test
     fun `tries again when only home's weather is missing`() {
-        store.home = Place("Paris, France", 48.85, 2.35)
+        store.home = City(Place("Paris, France", 48.85, 2.35), "Home")
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
         val refreshed =

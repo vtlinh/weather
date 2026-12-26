@@ -56,8 +56,15 @@ private fun addressesFromPhone(
 
 private fun Place.isNear(other: Place): Boolean = metersTo(other) < SAME_ADDRESS
 
-/** Blocking. */
-fun findCities(
-    name: String,
-    get: (String) -> String = ::httpGet,
-): List<City> = OpenMeteo.parseCities(get(OpenMeteo.citySearchUrl(name, Locale.getDefault().language)))
+/**
+ * The cities that [text] names. When there are none, it is an address for [addressSearch], because Open-Meteo knows no
+ * streets. Blocking.
+ */
+fun findCitiesOrAddresses(
+    text: String,
+    get: (String) -> String,
+    addressSearch: (String) -> List<City>,
+): List<City> =
+    OpenMeteo
+        .parseCities(get(OpenMeteo.citySearchUrl(text, Locale.getDefault().language)))
+        .ifEmpty { addressSearch(text) }

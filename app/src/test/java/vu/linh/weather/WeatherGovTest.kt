@@ -82,6 +82,20 @@ class WeatherGovTest {
     }
 
     @Test
+    fun `never keeps the hours of another address in the same city`() {
+        fun save(usHours: String?) =
+            store.saveForecast(
+                FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, usHours = usHours),
+            )
+        store.pickCity(NEW_YORK)
+        save(sample("us_hours.json"))
+        val old = hours(3)
+        store.pickCity(NEW_YORK.copy(latitude = 40.7484))
+        save(null)
+        assertNotEquals(old, hours(3))
+    }
+
+    @Test
     fun `leaves other countries and a missing answer to Open-Meteo`() {
         refresh(Place("Paris, France", 40.714, -74.006))
         val expected = OpenMeteo.parseForecast(sample("forecast.json")).hoursFrom(SAMPLE_TIME, 48)

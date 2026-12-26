@@ -73,6 +73,8 @@ class WeatherStore(
         preferences
             .edit()
             .remove("forecast")
+            // Two addresses in one city have the same name.
+            .remove("forecast_place")
             .remove("told_of_rain_until")
             .remove("told_of_warnings")
             .apply()
@@ -198,14 +200,16 @@ class WeatherStore(
     val isPhoneDue: Boolean
         get() = followsPhone && askedPhoneAt + refreshEvery <= Instant.now()
 
-    /** Where the person lives, if they said so. */
-    var home: Place?
-        get() = readPlace("home")
+    /** Where the person lives, if they said so. Its full name is only the city's when a version up to 1.94 saved it. */
+    var home: City?
+        get() = readPlace("home")?.let { City(it, preferences.getString("home_address", null) ?: it.name) }
         set(value) =
             preferences
                 .edit()
-                .putString("home", value?.toJson())
+                .putString("home", value?.place?.toJson())
+                .putString("home_address", value?.fullName)
                 .remove("home_forecast")
+                .remove("home_forecast_place")
                 .apply()
 
     /** Whether the widget also shows the weather at home while the person is away. */
@@ -215,7 +219,7 @@ class WeatherStore(
 
     /** The home to show the weather of: null unless the phone is in another state or country. */
     val homeWhenAway: Place?
-        get() = home?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
+        get() = home?.place?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
 
     /** Whether the last weather at [place] or at home is older than the person wants, by [late], or still missing. */
     fun isRefreshDue(

@@ -38,7 +38,7 @@ object WeatherUpdater {
         if (refreshed) store.saveForecast(fetched)
         val home = store.homeWhenAway
         val fetchedHome = home?.let { fetch(it, get) }
-        if (fetchedHome != null && store.home == home) store.saveHomeForecast(fetchedHome)
+        if (fetchedHome != null && store.home?.place == home) store.saveHomeForecast(fetchedHome)
         // Also without a new forecast: the day or the age of the old one may have changed.
         WeatherWidget.redrawAll(context)
         return place == null || (refreshed && (home == null || fetchedHome != null))

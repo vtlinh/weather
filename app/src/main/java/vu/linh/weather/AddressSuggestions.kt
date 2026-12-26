@@ -39,7 +39,7 @@ class AddressSuggestions(
 
     override fun afterTextChanged(text: Editable) = Unit
 
-    fun placeAt(position: Int): Place = cities[position].place
+    fun cityAt(position: Int): City = cities[position]
 
     override fun getFilter(): Filter = search
 
