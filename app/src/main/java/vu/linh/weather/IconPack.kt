@@ -46,7 +46,7 @@ enum class Rays {
     /** Behind a cloud they fade instead, because they end where the cloud begins. */
     TURN_ALONE,
 
-    /** These are no rays but a halo, which grows and shrinks. */
+    /** They grow and shrink, like the halo that some packs have instead of rays. */
     BEAM,
 }
 

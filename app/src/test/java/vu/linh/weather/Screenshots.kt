@@ -16,7 +16,7 @@ fun View.saveScreenshot(name: String): Bitmap {
     return bitmap
 }
 
-/** What the launcher moves in it. */
+/** What moves in it by itself. */
 fun View.movements(): List<ViewFlipper> =
     when (this) {
         is ViewFlipper -> listOf(this)

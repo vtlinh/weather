@@ -6,6 +6,8 @@
     android:layout_width="0dp"
     android:layout_height="match_parent"
     android:layout_weight="4"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:orientation="vertical"
     android:paddingHorizontal="1.5dp">
 

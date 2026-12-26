@@ -174,6 +174,22 @@ class IconPackTest {
             listOf(R.string.sunrise_label, R.string.sunset_label).map(context::getString)
 
     @Test
+    fun `the sun grows at sunrise and shrinks at sunset`() {
+        val (setting, rising) =
+            sunMovements().map { sun ->
+                sun.inAnimation.initialize(100, 100, 100, 100)
+                sun.inAnimation.startTime = 0
+                listOf(500L, 3400L).map { time ->
+                    val state = Transformation()
+                    sun.inAnimation.getTransformation(time, state)
+                    state.matrix.mapRadius(1f)
+                }
+            }
+        assertTrue("$rising", rising[0] < 0.8f && rising[1] == 1f)
+        assertTrue("$setting", setting[0] == 1f && setting[1] < 0.8f)
+    }
+
+    @Test
     fun `every movement begins again where it ended`() {
         val icons = Condition.entries.map { show(it, WidgetLook(movesIcons = true)) }
         val night = show(Condition.CLEAR, WidgetLook(movesIcons = true), isDay = false)
