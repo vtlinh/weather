@@ -93,7 +93,7 @@ class WeatherWidget : AppWidgetProvider() {
         private const val MAX_HIGHLIGHTS = 2
 
         /** In letters. A longer line, as of some warnings, would get too small to read centered below the temperature. */
-        private const val CENTERED_LENGTH = 24
+        private const val CENTERED_LENGTH = 22
 
         /** The weight of a column in widget_column.xml, where that of a gap in widget_gap.xml is 1. */
         private const val COLUMN_WEIGHT = 4

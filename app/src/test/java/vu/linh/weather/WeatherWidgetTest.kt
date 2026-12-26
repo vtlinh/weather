@@ -288,7 +288,7 @@ class WeatherWidgetTest {
             val line = widget.textsIn(R.id.highlights).singleOrNull() ?: return null
             val centers = listOf(R.id.temperature, R.id.highlights).map { widget.centerOf(it) }
             // "Gusts 40 mph · Feels like 101°" takes all the room there is.
-            if (line.length < 25) assertEquals("$line is centered below the temperature", centers[0], centers[1], 1f)
+            if (line.length <= 22) assertEquals("$line is centered below the temperature", centers[0], centers[1], 1f)
             return line
         }
         assertEquals(null, highlightsWith(felt = 26.0, gusts = 30.0, uv = 5.4))

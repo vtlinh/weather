@@ -142,18 +142,18 @@
                         android:layout_weight="42"
                         android:orientation="horizontal">
 
-                        <!-- It puts the middle of the line at 25 of 100, as the temperature's. A long line takes its place. -->
+                        <!-- As wide as the icon's side, so that the line is below the temperature. A long one takes its place. -->
                         <FrameLayout
                             android:id="@+id/highlights_room"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
-                            android:layout_weight="8" />
+                            android:layout_weight="15" />
 
                         <TextView
                             android:id="@+id/highlights"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
-                            android:layout_weight="34"
+                            android:layout_weight="27"
                             android:autoSizeMaxTextSize="200dp"
                             android:autoSizeMinTextSize="5dp"
                             android:autoSizeTextType="uniform"
@@ -178,7 +178,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="12"
+                    android:layout_weight="15"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
@@ -195,7 +195,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="26"
+                    android:layout_weight="27"
                     android:gravity="center"
                     android:orientation="vertical"
                     android:weightSum="90">
@@ -215,11 +215,6 @@
                         android:textColor="@color/widget_text"
                         tools:text="25°" />
                 </LinearLayout>
-
-                <FrameLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="4" />
 
                 <FrameLayout
                     android:layout_width="0dp"
