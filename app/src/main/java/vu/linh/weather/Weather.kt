@@ -218,7 +218,7 @@ data class Weather(
     }
 }
 
-/** Speeds go with it: miles per hour with Fahrenheit. */
+/** The person chooses between metric and imperial units, so speeds go with it: miles per hour with Fahrenheit. */
 enum class TemperatureUnit(
     val speedLabel: Int,
 ) {

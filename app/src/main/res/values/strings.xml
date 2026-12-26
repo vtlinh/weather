@@ -11,7 +11,7 @@
     <!-- The groups of settings. -->
     <string name="place">Place</string>
     <string name="days_and_hours">Days and hours</string>
-    <string name="temperatures_and_rain">Temperatures and rain</string>
+    <string name="units_and_details">Units and details</string>
     <string name="look">Look</string>
 
     <string name="use_my_location">Use my location</string>
@@ -48,11 +48,11 @@
     </string-array>
     <string name="refresh_now">Refresh now</string>
     <string name="weather_refreshed">This is the latest weather.</string>
-    <string name="temperature_unit">Temperatures in</string>
+    <string name="units">Units</string>
     <!-- In the order of TemperatureUnit. -->
     <string-array name="unit_choices">
-        <item>°C</item>
-        <item>°F</item>
+        <item>Metric</item>
+        <item>Imperial</item>
     </string-array>
     <string name="set_home">Set home address</string>
     <string name="home_is">Home: %1$s</string>
