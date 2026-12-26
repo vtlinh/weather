@@ -84,6 +84,58 @@ class OpenMeteoTest {
         assertEquals(26.4, hours.first().temperature, 0.0)
     }
 
+    /** Every hour the same, and nothing falls in any. */
+    private fun dryHours(
+        code: Int,
+        chance: Int,
+        celsius: Double = 25.0,
+        felt: Double = celsius,
+        feelsLike: Boolean = false,
+    ): Weather {
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+        val values =
+            mapOf(
+                "weather_code" to code,
+                "precipitation" to 0.0,
+                "precipitation_probability" to chance,
+                "temperature_2m" to celsius,
+                "apparent_temperature" to felt,
+            )
+        for ((name, value) in values) {
+            for (hour in 0 until hourly.getJSONArray("time").length()) hourly.getJSONArray(name).put(hour, value)
+        }
+        return OpenMeteo.parseForecast(json.toString(), feelsLike)
+    }
+
+    @Test
+    fun `a dry hour or day shows rain or snow when that is likely`() {
+        fun check(
+            expected: Condition,
+            weather: Weather,
+        ) {
+            assertEquals(expected, weather.shownDuring(weather.hoursFrom(SAMPLE_TIME, 1).single()))
+            assertEquals(expected, weather.daysFrom(SAMPLE_TIME, 1).single().condition)
+        }
+        check(Condition.CLEAR, dryHours(code = 0, chance = 49))
+        check(Condition.POSSIBLE_RAIN, dryHours(code = 0, chance = 50))
+        check(Condition.POSSIBLE_RAIN, dryHours(code = 2, chance = 50))
+        check(Condition.LIGHT_RAIN, dryHours(code = 3, chance = 50))
+        check(Condition.FOG, dryHours(code = 45, chance = 50))
+        check(Condition.POSSIBLE_SNOW, dryHours(code = 0, chance = 50, celsius = 0.0))
+        check(Condition.SNOW, dryHours(code = 3, chance = 50, celsius = 0.0))
+        for (feelsLike in listOf(false, true)) {
+            val chilly = dryHours(code = 0, chance = 50, celsius = 4.0, felt = -2.0, feelsLike = feelsLike)
+            check(Condition.POSSIBLE_RAIN, chilly)
+        }
+    }
+
+    @Test
+    fun `tells of no rain that is only possible`() {
+        assertEquals(emptyList<WetSpell>(), dryHours(code = 0, chance = 90).wetSpellsAfter(SAMPLE_TIME))
+        assertEquals(emptyList<WetSpell>(), dryHours(code = 3, chance = 90).wetSpellsAfter(SAMPLE_TIME))
+    }
+
     @Test
     fun `leaves out hours the model has no weather for`() {
         val json = JSONObject(sample("forecast.json"))

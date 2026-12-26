@@ -145,6 +145,8 @@
     <string name="partly_cloudy">Partly cloudy</string>
     <string name="cloudy">Cloudy</string>
     <string name="fog">Fog</string>
+    <string name="possible_rain">Rain possible</string>
+    <string name="possible_snow">Snow possible</string>
     <string name="light_rain">Light rain</string>
     <string name="rain">Rain</string>
     <string name="snow">Snow</string>

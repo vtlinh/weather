@@ -149,6 +149,12 @@ private fun skyOf(
             sky(if (isDay) 0xFF444D55 else 0xFF1B2026, 0xFFCDD4DA, SkyLayer.FOG)
         }
 
+        Condition.POSSIBLE_RAIN, Condition.POSSIBLE_SNOW -> {
+            val falling = if (condition == Condition.POSSIBLE_SNOW) SkyLayer.SNOW_FAR else SkyLayer.RAIN_FAR
+            val behind = skyOf(Condition.PARTLY_CLOUDY, isDay, isWindy)
+            behind.copy(layers = behind.layers + falling)
+        }
+
         Condition.LIGHT_RAIN -> {
             sky(if (isDay) 0xFF263645 else 0xFF0D141C, 0xFFC8D4E0, SkyLayer.CLOUD_COVER, SkyLayer.RAIN_FAR)
         }

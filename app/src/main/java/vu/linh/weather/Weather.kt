@@ -65,6 +65,7 @@ data class SunEvent(
 
 data class Hour(
     override val time: LocalDateTime,
+    /** What is forecast. [Weather.shownDuring] is what to show. */
     val condition: Condition,
     val isDay: Boolean,
     val temperature: Double,
@@ -78,8 +79,14 @@ data class Hour(
 ) : Moment {
     /** Wet, and more likely than not. A chance that isn't known counts as one. */
     val isLikelyWet: Boolean
-        get() = condition.isWet && (chanceOfRain ?: 100) >= 50
+        get() = condition.isWet && (chanceOfRain ?: 100) >= LIKELY
 }
+
+/** In percent, the lowest chance of rain or snow that counts as likely. */
+private const val LIKELY = 50
+
+/** In °C. Up to here, what falls is mostly snow. */
+private const val SNOW_TEMPERATURE = 1.0
 
 /** Hours in a row of likely rain, snow or storm. A single dry one between them doesn't end it. */
 data class WetSpell(
@@ -208,20 +215,27 @@ data class Weather(
         val within = hours.filter { it.time >= start && it.time < end }
         if (within.firstOrNull()?.time != start || within.last().time != end.minusHours(1)) return null
         val hoursOf = within.groupingBy(Hour::condition).eachCount()
+        // Of two that are as common, the worse one, which comes later in the list of them.
+        val mostCommon = hoursOf.entries.maxWith(compareBy({ it.value }, { it.key })).key
+        val chance =
+            within
+                .mapNotNull(Hour::chanceOfRain)
+                .takeIf { it.isNotEmpty() }
+                ?.average()
+                ?.roundToInt()
         return Day(
             date = start.toLocalDate(),
-            // Of two that are as common, the worse one, which comes later in the list of them.
-            condition = hoursOf.entries.maxWith(compareBy({ it.value }, { it.key })).key,
+            condition = mostCommon.withChance(chance, within.map(::measured).average()),
             high = within.maxOf(Hour::temperature),
             low = within.minOf(Hour::temperature),
-            chanceOfRain =
-                within
-                    .mapNotNull(Hour::chanceOfRain)
-                    .takeIf { it.isNotEmpty() }
-                    ?.average()
-                    ?.roundToInt(),
+            chanceOfRain = chance,
         )
     }
+
+    /** The weather to show for [hour]: a dry one doesn't look dry when rain or snow is likely. */
+    fun shownDuring(hour: Hour): Condition = hour.condition.withChance(hour.chanceOfRain, measured(hour))
+
+    private fun measured(hour: Hour): Double = hour.temperature - if (isFelt) hour.feltDifference else 0.0
 
     /** Up to [count] full hours, each [step] after the one before it, and the first [step] from the hour of [now]. */
     fun hoursFrom(
@@ -289,6 +303,11 @@ enum class TemperatureUnit(
     fun speed(kmPerHour: Double): Int = (if (this == CELSIUS) kmPerHour else kmPerHour / 1.609344).roundToInt()
 }
 
+private fun moonBehind(
+    clouds: Int,
+    lightClouds: Int,
+) = MoonSpot(33.5f, 13.5f, radius = 10f, clouds, lightClouds)
+
 /** The icons for a light background are the same with darker clouds. Those with a [moonSpot] show the moon at night, the others look the same as by day. */
 enum class Condition(
     val label: Int,
@@ -307,16 +326,24 @@ enum class Condition(
         R.string.partly_cloudy,
         R.drawable.weather_partly_cloudy_day,
         R.drawable.weather_on_light_partly_cloudy_day,
-        MoonSpot(
-            33.5f,
-            13.5f,
-            radius = 10f,
-            R.drawable.weather_night_clouds,
-            R.drawable.weather_on_light_night_clouds,
-        ),
+        moonBehind(R.drawable.weather_night_clouds, R.drawable.weather_on_light_night_clouds),
     ),
     CLOUDY(R.string.cloudy, R.drawable.weather_cloudy, R.drawable.weather_on_light_cloudy),
     FOG(R.string.fog, R.drawable.weather_fog, R.drawable.weather_on_light_fog),
+
+    /** Only [withChance] makes this and [POSSIBLE_SNOW]. Neither is wet, because nothing is forecast to fall. */
+    POSSIBLE_RAIN(
+        R.string.possible_rain,
+        R.drawable.weather_possible_rain_day,
+        R.drawable.weather_on_light_possible_rain_day,
+        moonBehind(R.drawable.weather_night_possible_rain, R.drawable.weather_on_light_night_possible_rain),
+    ),
+    POSSIBLE_SNOW(
+        R.string.possible_snow,
+        R.drawable.weather_possible_snow_day,
+        R.drawable.weather_on_light_possible_snow_day,
+        moonBehind(R.drawable.weather_night_possible_snow, R.drawable.weather_on_light_night_possible_snow),
+    ),
     LIGHT_RAIN(
         R.string.light_rain,
         R.drawable.weather_light_rain,
@@ -332,6 +359,23 @@ enum class Condition(
         isWet = true,
     ),
     ;
+
+    /**
+     * This weather, or what to show in its place when it is dry but the [chance] of rain or snow is high. The sun or moon
+     * still shows then, except behind an overcast sky. Fog stays, because it matters more to someone on the way.
+     */
+    fun withChance(
+        chance: Int?,
+        celsius: Double,
+    ): Condition {
+        val isSnow = celsius <= SNOW_TEMPERATURE
+        return when {
+            chance == null || chance < LIKELY -> this
+            this == CLEAR || this == PARTLY_CLOUDY -> if (isSnow) POSSIBLE_SNOW else POSSIBLE_RAIN
+            this == CLOUDY -> if (isSnow) SNOW else LIGHT_RAIN
+            else -> this
+        }
+    }
 
     companion object {
         /** From a WMO weather code, as listed at https://open-meteo.com/en/docs. */
