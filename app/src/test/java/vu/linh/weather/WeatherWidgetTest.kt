@@ -4,15 +4,20 @@ import android.app.Activity
 import android.app.AlarmManager
 import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Looper
+import android.os.Parcel
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.RemoteViews
 import android.widget.TextView
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -30,6 +35,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.abs
+
+/** Of a text's shadow to the text on a wallpaper of the same color, the worst there is. The smallest texts have the lowest. */
+private const val MIN_SHADOW_CONTRAST = 2.5f
 
 @RunWith(RobolectricTestRunner::class)
 // The oldest Android too: a widget may only call the view methods that version allows.
@@ -688,6 +696,52 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `lets the wallpaper through, and at the most shows nothing of its background`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 12
+
+        // Between the top edge and the texts, where there is only background.
+        fun View.background() = saveScreenshot("widget-background").let { it.getPixel(it.width / 2, it.height / 40) }
+        val looks =
+            mapOf(
+                "dark" to WidgetLook(),
+                "glass" to WidgetLook(isFrosted = true),
+                "light-sky" to WidgetLook(WidgetTheme.LIGHT, isFrosted = true, sky = SkyBackground.MOVING),
+            )
+        for ((name, look) in looks) {
+            assertEquals(name, 255, Color.alpha(drawLook("widget-solid-$name", look).background()))
+            val half = drawLook("widget-half-$name", look.copy(transparency = 50))
+            assertEquals(name, 127.5f, Color.alpha(half.background()).toFloat(), 1f)
+            val clear = drawLook("widget-clear-$name", look.copy(transparency = 100))
+            assertEquals(name, 0, clear.findViewById<ViewGroup>(R.id.sky).childCount)
+            assertEquals(name, Color.TRANSPARENT, clear.background())
+        }
+    }
+
+    @Test
+    fun `keeps its texts and icons readable on any wallpaper`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 12
+        store.showsChanceOfRain = true
+        for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
+            for (transparency in listOf(50, 100)) {
+                val name = "widget-wallpaper-${theme.name.lowercase()}-$transparency"
+                val widget = drawLook(name, WidgetLook(theme, transparency = transparency))
+                if (transparency == 100) {
+                    for (text in widget.shownTextViews().filter { it.text.isNotEmpty() }) {
+                        widget.setBackgroundColor(text.currentTextColor)
+                        val contrast = text.contrastTo(text.currentTextColor, widget)
+                        assertTrue("$name ${text.text} $contrast on its own color", contrast > MIN_SHADOW_CONTRAST)
+                    }
+                }
+                val fromBlackToWhite = intArrayOf(Color.BLACK, Color.RED, Color.YELLOW, Color.WHITE)
+                widget.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, fromBlackToWhite)
+                widget.saveScreenshot(name)
+            }
+        }
+    }
+
+    @Test
     @Config(qualifiers = "notnight")
     fun `is light on a phone with a light theme, when it follows the phone`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
@@ -823,13 +877,37 @@ class WeatherWidgetTest {
         start: Start = Start(),
     ): View {
         val parent = FrameLayout(context)
-        val widget = WeatherWidget.draw(context, now, start).apply(context, parent)
+        val widget = WeatherWidget.draw(context, now, start).asSentToLauncher().apply(context, parent)
         parent.addView(widget)
         val density = context.resources.displayMetrics.density
         parent.measure(exactly(width * density), exactly(height * density))
         parent.layout(0, 0, parent.measuredWidth, parent.measuredHeight)
         parent.saveScreenshot(screenshot)
         return widget
+    }
+
+    private fun RemoteViews.asSentToLauncher(): RemoteViews {
+        val parcel = Parcel.obtain()
+        writeToParcel(parcel, 0)
+        parcel.setDataPosition(0)
+        return RemoteViews(parcel).also { parcel.recycle() }
+    }
+
+    /** The highest contrast of anything drawn where this view is in [widget] to [color]. */
+    private fun View.contrastTo(
+        color: Int,
+        widget: View,
+    ): Float {
+        val place = Rect(0, 0, width, height)
+        (widget as ViewGroup).offsetDescendantRectToMyCoords(this, place)
+        val pixels = IntArray(width * height)
+        val picture = Bitmap.createBitmap(widget.width, widget.height, Bitmap.Config.ARGB_8888)
+        widget.draw(Canvas(picture))
+        picture.getPixels(pixels, 0, width, place.left, place.top, width, height)
+        return pixels.maxOf { pixel ->
+            val (dark, light) = listOf(Color.luminance(color), Color.luminance(pixel)).sorted()
+            (light + 0.05f) / (dark + 0.05f)
+        }
     }
 
     private fun View.assertNothingClipped(case: String) {

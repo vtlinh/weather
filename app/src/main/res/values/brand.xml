@@ -19,6 +19,8 @@
     <!-- The line through the temperatures of the hours. -->
     <color name="widget_curve">#F2CF63</color>
     <color name="widget_curve_light">#C98A0A</color>
+    <color name="shadow_on_dark">#000000</color>
+    <color name="shadow_on_light">#FFFFFF</color>
     <color name="widget_warning">#FFC44D</color>
     <color name="widget_warning_light">#8F4A00</color>
     <!-- On a dark background, and on a light one. -->

@@ -153,6 +153,7 @@ class WeatherStore(
                 background = BackgroundColor.valueOf(preferences.getString("background_color", null) ?: "PLAIN"),
                 isFrosted = preferences.getBoolean("is_frosted", false),
                 sky = SkyBackground.valueOf(preferences.getString("sky_background", null) ?: "OFF"),
+                transparency = preferences.getInt("background_transparency", 0),
             )
         set(value) =
             preferences
@@ -161,6 +162,7 @@ class WeatherStore(
                 .putString("background_color", value.background.name)
                 .putBoolean("is_frosted", value.isFrosted)
                 .putString("sky_background", value.sky.name)
+                .putInt("background_transparency", value.transparency)
                 .apply()
 
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */

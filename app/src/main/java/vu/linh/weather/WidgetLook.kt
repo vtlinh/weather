@@ -3,6 +3,7 @@ package vu.linh.weather
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
@@ -40,14 +41,20 @@ data class WidgetLook(
     val background: BackgroundColor = BackgroundColor.PLAIN,
     val isFrosted: Boolean = false,
     val sky: SkyBackground = SkyBackground.OFF,
+    /** In percent. At 100, nothing of the background is left. */
+    val transparency: Int = 0,
 ) {
+    /** Texts and icons then have a shadow, because the wallpaper behind them can have any color. */
+    private val isSeeThrough = transparency > 0
+
     fun isLight(context: Context): Boolean =
         theme == WidgetTheme.LIGHT ||
             (theme == WidgetTheme.PHONE && !context.resources.configuration.isNightModeActive)
 
     /**
      * The widget's background, for a window over the home screen, with room to the edges of the screen. When the weather
-     * is the background, it has the color of the sky of that [day].
+     * is the background, it has the color of the sky of that [day]. It is solid also when the widget is see-through, because
+     * the window's small texts would mix with the icons behind them.
      */
     fun windowBackground(
         context: Context,
@@ -70,12 +77,26 @@ data class WidgetLook(
         weather: Weather?,
         now: Instant,
     ) {
-        val shownSky = if (sky == SkyBackground.OFF) null else weather?.sky(now)
+        // Without it when nobody would see it, because the launcher uses the battery for a sky that moves.
+        val shownSky = if (sky == SkyBackground.OFF || transparency == 100) null else weather?.sky(now)
         tint(views, R.id.background_color, shownSky?.dark ?: background.dark, shownSky?.light ?: background.light)
         views.setViewVisibility(R.id.sky, if (shownSky == null) View.GONE else View.VISIBLE)
         views.removeAllViews(R.id.sky)
         shownSky?.paint(context, views, R.id.sky, this)
         views.setViewVisibility(R.id.frosting, if (isFrosted) View.VISIBLE else View.GONE)
+        views.setFloat(R.id.background_layers, "setAlpha", 1 - transparency / 100f)
+    }
+
+    /** Every text of the widget is set with this, which gives it a shadow when it needs one. */
+    fun setText(
+        context: Context,
+        views: RemoteViews,
+        id: Int,
+        text: CharSequence,
+    ) {
+        // Unlike a color, the shadow can't switch with the phone's theme until the widget is drawn again.
+        val style = if (isLight(context)) R.style.ShadowOnLight else R.style.ShadowOnDark
+        views.setTextViewText(id, if (isSeeThrough) text.withShadow(context, style) else text)
     }
 
     /** Gives the picture [id] the color [dark] on a dark widget and [light] on a light one. */
@@ -109,19 +130,24 @@ data class WidgetLook(
         views.setThemedColor(it, "setTextColor", context.getColor(darkTextColor(dark)), context.getColor(light))
     }
 
-    /** As [paintTexts], for images of one color. */
-    fun paintImages(
+    /** As [paintTexts], for a [picture] of one color in the view [id]. */
+    fun paintImage(
         context: Context,
         views: RemoteViews,
+        id: Int,
+        picture: () -> Icon,
         dark: Int,
         light: Int,
-        vararg ids: Int,
-    ) = ids.forEach { tint(views, it, context.getColor(darkTextColor(dark)), context.getColor(light)) }
+    ) {
+        val onDark = picture().setTint(context.getColor(darkTextColor(dark)))
+        val onLight = picture().setTint(context.getColor(light))
+        setIcon(context, views, id, onDark, onLight)
+    }
 
-    /** A sky by day is brighter than any color for a dark widget, so what is grayish on those is nearly white on it. */
+    /** A sky by day or a wallpaper is brighter than any color for a dark widget, so what is grayish on those is nearly white. */
     private fun darkTextColor(color: Int): Int =
         when {
-            sky == SkyBackground.OFF -> color
+            sky == SkyBackground.OFF && !isSeeThrough -> color
             color == R.color.widget_day -> R.color.widget_day_on_sky
             color == R.color.widget_chance -> R.color.widget_chance_on_sky
             color == R.color.widget_warning -> R.color.widget_warning_on_sky
@@ -138,8 +164,21 @@ data class WidgetLook(
     ) {
         val dark = condition.icon(context, moon, isOnLight = false)
         val light = condition.icon(context, moon, isOnLight = true)
-        views.setIcon(id, "setImageIcon", byDay(dark, light), byNight(dark, light))
+        setIcon(context, views, id, dark, light)
         views.setContentDescription(id, context.getText(condition.label))
+    }
+
+    /** Shows the icon [dark] on a dark widget and [light] on a light one. */
+    fun setIcon(
+        context: Context,
+        views: RemoteViews,
+        id: Int,
+        dark: Icon,
+        light: Icon,
+    ) {
+        val onDark = if (isSeeThrough) dark.withShadow(context, R.color.shadow_on_dark) else dark
+        val onLight = if (isSeeThrough) light.withShadow(context, R.color.shadow_on_light) else light
+        views.setIcon(id, "setImageIcon", byDay(onDark, onLight), byNight(onDark, onLight))
     }
 
     private fun RemoteViews.setThemedColor(

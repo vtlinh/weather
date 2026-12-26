@@ -35,6 +35,16 @@
         <item name="android:textSize">16sp</item>
     </style>
 
+    <!-- Of the widget's texts on a wallpaper. In pixels, because Android takes no other unit here. -->
+    <style name="ShadowOnDark">
+        <item name="android:shadowColor">@color/shadow_on_dark</item>
+        <item name="android:shadowRadius">4</item>
+    </style>
+
+    <style name="ShadowOnLight" parent="ShadowOnDark">
+        <item name="android:shadowColor">@color/shadow_on_light</item>
+    </style>
+
     <!-- Settings that belong together, below their Heading. -->
     <style name="Card">
         <item name="android:layout_width">match_parent</item>
