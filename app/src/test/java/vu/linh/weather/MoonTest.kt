@@ -45,8 +45,9 @@ class MoonTest {
             half
                 .flatMap { x ->
                     (0 until 200).map { y -> Color.alpha(bitmap.getPixel(x, y)) }
-                }.filter { it > 0 }
-        return inside.count { it > 200 } / inside.size.toDouble()
+                }.filter { it > Moon.SHADE / 2 }
+        // The pixels along an edge are in between, and belong to the side they are closer to.
+        return inside.count { it > (Moon.SHADE + 255) / 2 } / inside.size.toDouble()
     }
 
     @Test
@@ -54,17 +55,14 @@ class MoonTest {
         val left = 0 until 100
         val right = 100 until 200
 
-        // The pixels along an edge are only partly there.
-        val tolerance = 0.03
-
         fun check(
             angle: Double,
             litLeft: Double,
             litRight: Double,
         ) {
-            assertEquals("left at $angle", litLeft, litShare(Moon(angle, isSouthern = false), left), tolerance)
-            assertEquals("right at $angle", litRight, litShare(Moon(angle, isSouthern = false), right), tolerance)
-            assertEquals("left at $angle, south", litRight, litShare(Moon(angle, isSouthern = true), left), tolerance)
+            assertEquals("left at $angle", litLeft, litShare(Moon(angle, isSouthern = false), left), 0.02)
+            assertEquals("right at $angle", litRight, litShare(Moon(angle, isSouthern = false), right), 0.02)
+            assertEquals("left at $angle, south", litRight, litShare(Moon(angle, isSouthern = true), left), 0.02)
         }
         check(0.0, 0.0, 0.0)
         check(60.0, 0.0, 0.5)
