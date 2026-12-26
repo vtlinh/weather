@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.RectF
 import android.os.PowerManager
 import android.view.View
 import android.view.ViewGroup
@@ -214,6 +215,41 @@ class IconPackTest {
             assertEquals("$condition", 5, lowest.map { it / (round / 5) }.distinct().size)
             for ((drop, time) in drops.zip(lowest)) assertEquals("$condition", 0f, drop.at(time).third, 0.1f)
         }
+    }
+
+    @Test
+    fun `each moving picture is as large and in the same place on a see-through widget`() {
+        /** The part of the icon that each of its moving pictures fills, in 48ths. */
+        fun placesIn(
+            condition: Condition,
+            transparency: Int,
+        ): List<RectF> {
+            val look = WidgetLook(icons = IconPack.SIMPLE, movesIcons = true, transparency = transparency)
+            return show(condition, look).findViewById<View>(R.id.icon).movements().map { movement ->
+                val picture = (movement.currentView as ImageView).drawable
+                val bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888)
+                picture.setBounds(0, 0, 192, 192)
+                picture.draw(Canvas(bitmap))
+                // Without the shadow, which is fainter.
+                val seen = (0 until 192 * 192).filter { Color.alpha(bitmap.getPixel(it % 192, it / 192)) > 200 }
+                assertTrue("$condition is not empty", seen.isNotEmpty())
+                val (columns, rows) = seen.map { it % 192 / 4f } to seen.map { it / 192 / 4f }
+                RectF(columns.min(), rows.min(), columns.max(), rows.max())
+            }
+        }
+        for (condition in listOf(Condition.RAIN, Condition.SNOW, Condition.THUNDERSTORM)) {
+            val places = placesIn(condition, transparency = 0).zip(placesIn(condition, transparency = 100))
+            assertTrue(places.size > 5)
+            for ((solid, seeThrough) in places) {
+                assertEquals("$condition", solid.centerX(), seeThrough.centerX(), 1f)
+                assertEquals("$condition", solid.centerY(), seeThrough.centerY(), 1f)
+                assertEquals("$condition", solid.height(), seeThrough.height(), 2f)
+            }
+        }
+        show(
+            Condition.RAIN,
+            WidgetLook(movesIcons = true, transparency = 100),
+        ).saveScreenshot("widget-icons-moving-see-through")
     }
 
     @Test

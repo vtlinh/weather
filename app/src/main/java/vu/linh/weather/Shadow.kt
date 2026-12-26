@@ -36,13 +36,13 @@ fun Icon.withShadow(
     val corner = IntArray(2)
     val shadow = picture.extractAlpha(blur, corner)
     val shaded = Bitmap.createBitmap(picture.width, picture.height, Bitmap.Config.ARGB_8888)
+    // Says how large it is meant to be. With another one than the picture's, the canvas would scale that.
+    shaded.density = picture.density
     val canvas = Canvas(shaded)
     val paint = Paint()
     paint.color = context.getColor(color)
     canvas.drawBitmap(shadow, corner[0].toFloat(), corner[1].toFloat(), paint)
     canvas.drawBitmap(picture, 0f, 0f, null)
-    // Says how large it is meant to be.
-    shaded.density = picture.density
     // Otherwise Android copies small ones into the message to the launcher, which has room for only 1 MB.
     return Icon.createWithBitmap(shaded.asShared())
 }
