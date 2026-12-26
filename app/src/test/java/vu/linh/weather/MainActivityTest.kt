@@ -432,6 +432,7 @@ class MainActivityTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `finds a street address in the search box, and shows the weather right there`() {
         val activity = offlineActivity().setup().get()
         activity.getWeather = { true }
@@ -443,7 +444,9 @@ class MainActivityTest {
         search.setText("20 W 34th St, New York")
         search.onEditorAction(EditorInfo.IME_ACTION_SEARCH)
         waitUntil { ShadowDialog.getLatestDialog() != null }
-        val found = (ShadowDialog.getLatestDialog() as AlertDialog).listView
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        dialog.window!!.decorView.saveScreenshot("search-results")
+        val found = dialog.listView
         assertEquals("20 W 34th St, New York, NY 10001, USA", found.adapter.getItem(0))
         shadowOf(found).performItemClick(0)
         shadowOf(Looper.getMainLooper()).idle()
