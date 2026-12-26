@@ -2,6 +2,7 @@
 <!-- As sky_rain_far.xml, but sideways. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/sky_layer"
     android:layout_width="960dp"
     android:layout_height="960dp"
@@ -28,5 +29,6 @@
         android:layout_marginLeft="-480dp"
         android:layout_marginTop="-240dp"
         android:importantForAccessibility="no"
-        android:scaleType="fitXY" />
+        android:scaleType="fitXY"
+        tools:ignore="RtlHardcoded" />
 </FrameLayout>

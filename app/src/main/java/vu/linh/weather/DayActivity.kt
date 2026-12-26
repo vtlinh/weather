@@ -37,8 +37,8 @@ class DayActivity : Activity() {
         setContentView(R.layout.activity_day)
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setText(R.id.place, forecast.placeName)
-        showDay(day, store.temperatureUnit)
         val weather = forecast.weather
+        showDay(day, weather.moonAt(now), store.temperatureUnit)
         val zone = weather.zone
         // Today, or the night when that comes first.
         val isNow = day == days.first()
@@ -58,11 +58,12 @@ class DayActivity : Activity() {
             } else {
                 weather.wakingHoursOf(day.date)
             }
-        showHours(hours, store.temperatureUnit)
+        showHours(hours, weather, store.temperatureUnit)
     }
 
     private fun showDay(
         day: Day,
+        moon: Moon,
         unit: TemperatureUnit,
     ) {
         title =
@@ -73,7 +74,7 @@ class DayActivity : Activity() {
                 DateTimeFormatter.ofPattern(pattern).format(day.date)
             }
         setText(R.id.title, title)
-        findViewById<ImageView>(R.id.icon).showCondition(day.condition, !day.isNight)
+        findViewById<ImageView>(R.id.icon).showCondition(day.condition, moon.takeIf { day.isNight })
         val condition = getString(day.condition.label)
         setText(R.id.summary, getString(R.string.day_summary, condition, unit.degrees(day.high), unit.degrees(day.low)))
         val sun =
@@ -105,6 +106,7 @@ class DayActivity : Activity() {
 
     private fun showHours(
         hours: List<Hour>,
+        weather: Weather,
         unit: TemperatureUnit,
     ) {
         if (hours.isEmpty()) return
@@ -122,7 +124,7 @@ class DayActivity : Activity() {
                     gusts = hour.gusts?.let { unit.speedText(this, it) },
                     uv = hour.uvIndex?.roundToInt()?.toString(),
                 )
-            row.findViewById<ImageView>(R.id.icon).showCondition(hour.condition, hour.isDay)
+            row.findViewById<ImageView>(R.id.icon).showCondition(hour.condition, weather.moonDuring(hour))
         }
     }
 
@@ -150,9 +152,9 @@ class DayActivity : Activity() {
 
     private fun ImageView.showCondition(
         condition: Condition,
-        isDay: Boolean,
+        moon: Moon?,
     ) {
-        setImageResource(condition.icon(isDay, isOnLight = !resources.configuration.isNightModeActive))
+        setImageIcon(condition.icon(context, moon, isOnLight = !resources.configuration.isNightModeActive))
         contentDescription = context.getText(condition.label)
     }
 

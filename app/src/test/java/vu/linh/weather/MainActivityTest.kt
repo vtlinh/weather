@@ -16,6 +16,7 @@ import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -40,6 +41,7 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -56,6 +58,10 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `dark screen fits`() = checkScreen("app-dark")
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-notnight-xhdpi", fontScale = 1.5f)
+    fun `fits with large texts`() = checkScreen("app-large")
 
     @Test
     fun `remembers the chosen days and refresh interval`() {
@@ -92,11 +98,8 @@ class MainActivityTest {
         activity.findViewById<Spinner>(R.id.sky_background).setSelection(2)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(SkyBackground.MOVING, store.look.sky)
-        assertEquals(
-            "the weather replaces the color",
-            View.GONE,
-            activity.findViewById<View>(R.id.background_colors).visibility,
-        )
+        val colors = activity.findViewById<View>(R.id.background_color_group)
+        assertEquals("the weather replaces the color", View.GONE, colors.visibility)
         activity.window.decorView.saveScreenshot("app-sky")
         assertEquals(SkyBackground.entries.size, activity.resources.getStringArray(R.array.sky_choices).size)
     }
@@ -205,6 +208,31 @@ class MainActivityTest {
     }
 
     @Test
+    fun `doesn't get the weather again while it still does`() {
+        WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
+        val screen = offlineActivity().create()
+        val asked = AtomicInteger()
+        val answers = LinkedBlockingQueue<Boolean>()
+        screen.get().getWeather = {
+            asked.incrementAndGet()
+            answers.take()
+        }
+        val status = screen.get().findViewById<TextView>(R.id.status)
+        screen.start().resume().visible()
+        assertEquals("Getting the weather…", status.text)
+        repeat(3) { screen.pause().resume() }
+        answers.add(true)
+        waitUntil { !status.isShown }
+        assertFalse("none is waiting", screen.get().findViewById<View>(R.id.refreshing).isShown)
+        assertEquals(1, asked.get())
+        screen.pause().resume()
+        assertTrue("again once it is done", status.isShown)
+        answers.add(true)
+        waitUntil { !status.isShown }
+        assertEquals(2, asked.get())
+    }
+
+    @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the arrows turn the widget on the screen too`() {
         val activity = offlineActivity().setup().get()
@@ -300,11 +328,15 @@ class MainActivityTest {
     }
 
     @Test
-    fun `remembers the unit, and offers a refresh only once there is a place`() {
+    fun `remembers the units, and offers a refresh only once there is a place`() {
         val activity = offlineActivity().setup().get()
-        activity.findViewById<Spinner>(R.id.temperature_unit).setSelection(1)
+        val units = activity.findViewById<Spinner>(R.id.units)
+        assertEquals("Metric", units.selectedItem)
+        units.setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Imperial", units.selectedItem)
         assertEquals(TemperatureUnit.FAHRENHEIT, WeatherStore(activity).temperatureUnit)
+        assertEquals("31 mph", WeatherStore(activity).temperatureUnit.speedText(activity, 50.0))
         assertEquals(
             TemperatureUnit.entries.size,
             activity.resources.getStringArray(R.array.unit_choices).size,
@@ -338,6 +370,9 @@ class MainActivityTest {
         }
     }
 
+    private fun View.placeOn(screen: View) =
+        Rect(0, 0, width, height).also { (screen as ViewGroup).offsetDescendantRectToMyCoords(this, it) }
+
     private fun checkScreen(screenshot: String) {
         val application = RuntimeEnvironment.getApplication()
         // A forecast without a chosen place: the screen shows it and doesn't go online for a new one.
@@ -356,5 +391,8 @@ class MainActivityTest {
             assertTrue("${view.text} is on the screen", view.getGlobalVisibleRect(visible))
             assertEquals("${view.text} is not clipped", view.height, visible.height())
         }
+        // Some phones' own buttons touch each other.
+        val buttons = shown.filter { it.javaClass == Button::class.java }.map { it.placeOn(screen) }.sortedBy(Rect::top)
+        for ((upper, lower) in buttons.zipWithNext()) assertTrue("room between buttons", lower.top > upper.bottom)
     }
 }

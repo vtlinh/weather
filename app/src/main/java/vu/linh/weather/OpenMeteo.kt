@@ -83,6 +83,7 @@ object OpenMeteo {
                 },
             hours = readHours(root, feelsLike),
             isFelt = feelsLike,
+            isSouthern = root.optDouble("latitude") < 0,
         )
     }
 

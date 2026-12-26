@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Weather.Plain" parent="@android:style/Theme.Material" />
+
+    <style name="Theme.Weather.PlainDialog" parent="@android:style/Theme.Material.Dialog.Alert" />
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Behind the widget on the screen, as a wallpaper would be. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:endColor="@color/sky_bottom"
+        android:startColor="@color/sky_top" />
+    <corners android:radius="32dp" />
+</shape>

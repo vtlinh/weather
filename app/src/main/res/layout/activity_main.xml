@@ -17,396 +17,325 @@
             android:orientation="vertical"
             android:padding="16dp">
 
+            <!-- The widget as it will look. -->
             <FrameLayout
-                android:id="@+id/preview"
                 android:layout_width="match_parent"
-                android:layout_height="118dp" />
+                android:layout_height="wrap_content"
+                android:background="@drawable/sky"
+                android:padding="12dp">
+
+                <FrameLayout
+                    android:id="@+id/preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="118dp" />
+            </FrameLayout>
 
             <Button
                 android:id="@+id/add_widget"
+                style="@style/Button.Main"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="@string/add_widget" />
 
-            <Button
-                android:id="@+id/use_my_location"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/use_my_location" />
-
-            <LinearLayout
-                android:id="@+id/allow_always_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/allow_always_help"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
-
-                <Button
-                    android:id="@+id/allow_always"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/allow_always" />
-            </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/allow_notifications_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                style="@style/Card"
+                android:layout_marginTop="16dp"
                 android:visibility="gone">
 
                 <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/allow_notifications_help"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
+                    style="@style/Help"
+                    android:text="@string/allow_notifications_help" />
 
                 <Button
                     android:id="@+id/allow_notifications"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginVertical="8dp"
                     android:text="@string/allow_notifications" />
             </LinearLayout>
 
-            <EditText
-                android:id="@+id/search"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:hint="@string/search_city"
-                android:imeOptions="actionSearch"
-                android:importantForAutofill="no"
-                android:inputType="textCapWords"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary" />
-
             <TextView
-                android:id="@+id/status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
+                style="@style/Heading"
+                android:text="@string/place" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/days_shown"
-                    android:text="@string/days_shown"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/days_shown"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/days_per_line"
-                    android:text="@string/days_per_line"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/days_per_line"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/hours_shown"
-                    android:text="@string/hours_shown"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/hours_shown"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/hours_per_line"
-                    android:text="@string/hours_per_line"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/hours_per_line"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/hour_step"
-                    android:text="@string/hour_step"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/hour_step"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/temperature_unit"
-                    android:text="@string/temperature_unit"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/temperature_unit"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <Switch
-                android:id="@+id/feels_like"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/feels_like"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <Switch
-                android:id="@+id/chance_of_rain"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/chance_of_rain"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/widget_theme"
-                    android:text="@string/widget_theme"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/widget_theme"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/sky_background"
-                    android:text="@string/sky_background"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/sky_background"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/background_color_label"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/background_color"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <!-- MainActivity fills it with a circle for each color. -->
-            <LinearLayout
-                android:id="@+id/background_colors"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:orientation="horizontal" />
-
-            <Switch
-                android:id="@+id/is_frosted"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/frosted_glass"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:labelFor="@+id/refresh_every"
-                    android:text="@string/refresh_every"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <Spinner
-                    android:id="@id/refresh_every"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:gravity="end|center_vertical" />
-            </LinearLayout>
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+            <LinearLayout style="@style/Card">
 
                 <Button
-                    android:id="@+id/refresh_now"
+                    android:id="@+id/use_my_location"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/refresh_now" />
+                    android:layout_marginVertical="8dp"
+                    android:text="@string/use_my_location" />
 
-                <!-- Raised above the button, which has a shadow and would cover it. -->
-                <ProgressBar
-                    android:id="@+id/refreshing"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="center_vertical|end"
-                    android:layout_marginEnd="20dp"
-                    android:contentDescription="@string/getting_weather"
-                    android:elevation="8dp"
-                    android:visibility="gone" />
-            </FrameLayout>
+                <LinearLayout
+                    android:id="@+id/allow_always_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/Help"
+                        android:text="@string/allow_always_help" />
+
+                    <Button
+                        android:id="@+id/allow_always"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginVertical="8dp"
+                        android:text="@string/allow_always" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/search"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/field"
+                    android:drawableStart="@drawable/search"
+                    android:drawablePadding="12dp"
+                    android:hint="@string/search_city"
+                    android:imeOptions="actionSearch"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapWords"
+                    android:minHeight="48dp"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="8dp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/status"
+                    style="@style/Status" />
+
+                <Button
+                    android:id="@+id/home_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="8dp" />
+
+                <Switch
+                    android:id="@+id/shows_home"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/shows_home" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/refresh_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
+                style="@style/Heading"
+                android:text="@string/days_and_hours" />
 
-            <Button
-                android:id="@+id/home_button"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
+            <LinearLayout style="@style/Card">
 
-            <Switch
-                android:id="@+id/shows_home"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/shows_home"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
+                <LinearLayout style="@style/Row">
 
-            <Button
-                android:id="@+id/update"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/days_shown"
+                        android:text="@string/days_shown" />
+
+                    <Spinner
+                        android:id="@id/days_shown"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/days_per_line"
+                        android:text="@string/days_per_line" />
+
+                    <Spinner
+                        android:id="@id/days_per_line"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/hours_shown"
+                        android:text="@string/hours_shown" />
+
+                    <Spinner
+                        android:id="@id/hours_shown"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/hours_per_line"
+                        android:text="@string/hours_per_line" />
+
+                    <Spinner
+                        android:id="@id/hours_per_line"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/hour_step"
+                        android:text="@string/hour_step" />
+
+                    <Spinner
+                        android:id="@id/hour_step"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/update_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
+                style="@style/Heading"
+                android:text="@string/units_and_details" />
+
+            <LinearLayout style="@style/Card">
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/units"
+                        android:text="@string/units" />
+
+                    <Spinner
+                        android:id="@id/units"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/feels_like"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feels_like" />
+
+                <Switch
+                    android:id="@+id/chance_of_rain"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/chance_of_rain" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Heading"
+                android:text="@string/look" />
+
+            <LinearLayout style="@style/Card">
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/widget_theme"
+                        android:text="@string/widget_theme" />
+
+                    <Spinner
+                        android:id="@id/widget_theme"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/sky_background"
+                        android:text="@string/sky_background" />
+
+                    <Spinner
+                        android:id="@id/sky_background"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/background_color_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/background_color"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp" />
+
+                    <!-- MainActivity fills it with a circle for each color. It reaches into the card's padding, to
+                         make them easier to hit. -->
+                    <LinearLayout
+                        android:id="@+id/background_colors"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginStart="-8dp"
+                        android:layout_marginEnd="-8dp"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/is_frosted"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/frosted_glass" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Heading"
+                android:text="@string/updates" />
+
+            <LinearLayout style="@style/Card">
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/refresh_every"
+                        android:text="@string/refresh_every" />
+
+                    <Spinner
+                        android:id="@id/refresh_every"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="8dp">
+
+                    <Button
+                        android:id="@+id/refresh_now"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/refresh_now" />
+
+                    <ProgressBar
+                        android:id="@+id/refreshing"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="20dp"
+                        android:contentDescription="@string/getting_weather"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/refresh_status"
+                    style="@style/Status" />
+
+                <Button
+                    android:id="@+id/update"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:id="@+id/update_status"
+                    style="@style/Status" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
