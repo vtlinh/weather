@@ -136,6 +136,16 @@ class WeatherStore(
         get() = preferences.getBoolean("shows_chance_of_rain", false)
         set(value) = preferences.edit().putBoolean("shows_chance_of_rain", value).apply()
 
+    /** Whether the temperatures of the hours stand on a curve. Without it they are level. */
+    var showsTemperatureLine: Boolean
+        get() = preferences.getBoolean("shows_temperature_line", true)
+        set(value) = preferences.edit().putBoolean("shows_temperature_line", value).apply()
+
+    /** Whether sunrises and sunsets stand between the hours. */
+    var showsSunTimes: Boolean
+        get() = preferences.getBoolean("shows_sun_times", true)
+        set(value) = preferences.edit().putBoolean("shows_sun_times", value).apply()
+
     var look: WidgetLook
         get() =
             WidgetLook(

@@ -416,6 +416,18 @@ class MainActivityTest {
     }
 
     @Test
+    fun `remembers what the timeline shows, which is everything at first`() {
+        val activity = offlineActivity().setup().get()
+        for (id in listOf(R.id.temperature_line, R.id.sun_times)) {
+            val switch = activity.findViewById<Switch>(id)
+            assertTrue(switch.isChecked)
+            switch.performClick()
+        }
+        assertFalse(WeatherStore(activity).showsTemperatureLine)
+        assertFalse(WeatherStore(activity).showsSunTimes)
+    }
+
+    @Test
     fun `remembers the units, and offers a refresh only once there is a place`() {
         val activity = offlineActivity().setup().get()
         val units = activity.findViewById<Spinner>(R.id.units)

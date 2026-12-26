@@ -63,6 +63,7 @@
     <!-- A widget can't place a view at a share of the height. So those of these spaces that are shown add up to how far
          below the top of the curve this hour's temperature is. -->
     <LinearLayout
+        android:id="@+id/temperature_box"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="34"
