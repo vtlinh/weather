@@ -114,6 +114,17 @@ class WeatherUpdaterTest {
         RefreshJob.reschedule(context)
         val fetching = jobs().single { it.isPeriodic && it.requiredNetwork != null }
         assertEquals(Duration.ofHours(24).toMillis(), fetching.intervalMillis)
+        RefreshJob.stop(context)
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now() - Duration.ofHours(1)))
+        RefreshJob.start(context)
+        context.getSystemService(JobScheduler::class.java).cancel(jobs().single { !it.isPeriodic }.id)
+        store.refreshEvery = Duration.ofHours(2)
+        RefreshJob.reschedule(context)
+        assertEquals("not due yet", listOf(true), jobs().map { it.isPeriodic })
+        store.refreshEvery = Duration.ofMinutes(15)
+        RefreshJob.reschedule(context)
+        assertEquals("due", 2, jobs().size)
     }
 
     @Test

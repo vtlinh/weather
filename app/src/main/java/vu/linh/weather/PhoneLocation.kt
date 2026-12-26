@@ -40,11 +40,13 @@ class PhoneLocation(
         get() = context.checkSelfPermission(ACCESS_BACKGROUND_LOCATION) == PERMISSION_GRANTED
 
     /**
-     * Where the phone is now, or null when that or its name can't be found. Blocking.
+     * Where the phone is now, or null when that or its name can't be found and the last place is the best there is.
+     * Blocking.
      *
      * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
      * or a bus, that can be another country. So it counts only near where GPS last found the phone. GPS often sees
-     * nothing indoors: then the phone is where GPS last said, and the guess counts only if GPS never said anything.
+     * nothing indoors: then the phone is still near where GPS last said, and a guess far from there counts only if GPS
+     * never said anything.
      */
     fun find(): Place? {
         if (!isAllowed) return null
@@ -55,6 +57,9 @@ class PhoneLocation(
         val sure = askGps(this)?.toSpot()
         // Never a guess, or many small moves would lead anywhere without GPS.
         if (sure != null) store.sureSpot = sure
+        val isLastPlaceNear = lastSure != null && store.place?.let { it.spot.metersTo(lastSure) < NEAR } ?: false
+        // The last place can be a newer guess near where GPS was sure, so it is kept.
+        if (sure == null && isLastPlaceNear) return null
         return (sure ?: lastSure ?: guess)?.named()
     }
 
@@ -115,6 +120,8 @@ class PhoneLocation(
         } catch (_: TimeoutException) {
             null
         }
+
+    private val Place.spot get() = Spot(latitude, longitude)
 
     private fun Location.toSpot() = Spot(latitude, longitude)
 

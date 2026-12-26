@@ -32,7 +32,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The phone guesses its location from the Wi-Fi networks around it, which on a ship or a train were recorded somewhere else.
   So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the phone
-  is where GPS last said, however long ago. The guess counts only if GPS never said anything.
+  is near where GPS last said, however long ago. A guess far from there counts only if GPS never said anything.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
 - Opening the app refreshes only when the chosen interval has passed. The button and a new place refresh at once.

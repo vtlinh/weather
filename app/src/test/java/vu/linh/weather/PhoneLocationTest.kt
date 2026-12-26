@@ -5,6 +5,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,6 +90,21 @@ class PhoneLocationTest {
         assertEquals("nor any network", newYork, find(guess = null, gps = null))
         assertEquals(london, find(guess = london, gps = london))
         assertEquals(london, find(guess = newYork, gps = null))
+    }
+
+    @Test
+    fun `keeps the last place while it is near where GPS was sure, and leaves one that is far`() {
+        val trenton = 40.22 to -74.76
+        val store = WeatherStore(context)
+        store.followPhone()
+        find(guess = newYork, gps = newYork)
+        assertEquals(trenton, find(guess = trenton, gps = null))
+        store.savePhonePlace(Place("Trenton, NJ", trenton.first, trenton.second))
+        assertNull("nothing newer", find(guess = null, gps = null))
+        assertNull("networks that have moved", find(guess = london, gps = null))
+        store.savePhonePlace(Place("London, United Kingdom", london.first, london.second))
+        assertEquals("as an older version saved it", newYork, find(guess = london, gps = null))
+        assertEquals(newYork, find(guess = null, gps = null))
     }
 
     @Test

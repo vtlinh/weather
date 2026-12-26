@@ -54,6 +54,11 @@ class RefreshJob : JobService() {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             scheduler.cancel(OLD_REDRAW)
             startNow(context)
+            startRepeating(context)
+        }
+
+        private fun startRepeating(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
             val repeating = job(context, REFRESH).setPeriodic(WeatherStore(context).refreshEvery.toMillis()).build()
             // Scheduling it again would start its period over.
             if (scheduler.getPendingJob(REFRESH)?.intervalMillis != repeating.intervalMillis) {
@@ -84,7 +89,9 @@ class RefreshJob : JobService() {
         /** Takes on a new [WeatherStore.refreshEvery]. Without a widget nothing is running, and nothing starts. */
         fun reschedule(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            if (scheduler.getPendingJob(REFRESH) != null) start(context)
+            if (scheduler.getPendingJob(REFRESH) == null) return
+            startRepeating(context)
+            startIfOverdue(context)
         }
 
         fun stop(context: Context) = context.getSystemService(JobScheduler::class.java).cancelAll()
