@@ -13,6 +13,7 @@ Below them, if the person wants, are the next hours, or every few hours, with th
 each, as long as the person chooses, with small arrows to the others. While the phone is in another state or
 country, the top right can also show the weather at home. Temperatures are in °C, or °F if the person chooses,
 and can be what they feel like. Days and hours can also show the chance of rain or snow.
+The person chooses the style of the icons, from plain lines to watercolor, and whether they move.
 Below the current weather, a small line says what is unusual about it: strong gusts, high UV, or that it feels much
 warmer or colder. An official warning of severe weather takes the place of that line, and also comes as a notification.
 A tap on a day opens its hours from 7 AM to 9 PM, or on today or tonight the current hour and the next 10, with

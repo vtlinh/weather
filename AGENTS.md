@@ -62,6 +62,10 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   picture, or twinkles or flashes in steps. An animation in a layout (`layoutAnimation`) works too, but is over for good
   once the launcher takes the widget off its page, as while the person drags it. Android draws no frames for it while
   another app, another page of the home screen or no screen at all is showing. It tells a widget nothing about pages.
+- The weather icons are drawn by the scripts in `art/`, never by hand or taken from elsewhere: see
+  [`art/README.md`](art/README.md). Each is a stack of parts, because the launcher moves a whole view only. A part that moves is a
+  `ViewFlipper` with one child, which moves any picture and starts again after the widget was off its page. Android
+  waits an animation's `startOffset` again before every repeat, so don't repeat one: let the flipper do it.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
