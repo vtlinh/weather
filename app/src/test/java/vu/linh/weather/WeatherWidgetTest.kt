@@ -273,7 +273,7 @@ class WeatherWidgetTest {
             val widget = draw(384f, 118f, name)
             val line = widget.textsIn(R.id.highlights).singleOrNull() ?: return null
             val centers = listOf(R.id.temperature, R.id.highlights).map { widget.centerOf(it) }
-            assertEquals("$line is below the temperature", centers[0], centers[1], 1f)
+            assertEquals("$line is centered below the temperature", centers[0], centers[1], 1f)
             return line
         }
         assertEquals(null, highlightsWith(felt = 26.0, gusts = 30.0, uv = 5.4))

@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,21 +111,31 @@ class DayActivityTest {
     fun `looks like the widget, whatever the phone's theme`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
 
-        /** Left of the texts, halfway down. */
-        fun colorOf(
+        /** Of the background, left of the texts, and of the title. */
+        fun colorsOf(
             name: String,
             look: WidgetLook,
-        ): Int {
+        ): Pair<Int, Int> {
             store.look = look
-            val picture = open(1).checkAndSave(name)
-            return picture.getPixel(picture.width / 10, picture.height / 2)
+            val day = open(1)
+            val picture = day.checkAndSave(name)
+            val background = picture.getPixel(picture.width / 15, picture.height / 2)
+            return background to day.findViewById<TextView>(R.id.title).currentTextColor
         }
-        assertEquals(Color.BLACK, colorOf("day-plain", WidgetLook()))
+        val onDark = 0xFFEEEEEE.toInt()
+        val onLight = 0xFF212121.toInt()
+        assertEquals(Color.BLACK to onDark, colorsOf("day-plain", WidgetLook()))
         val blue = WidgetLook(background = BackgroundColor.BLUE)
-        assertEquals(BackgroundColor.BLUE.dark, colorOf("day-blue", blue))
-        assertNotEquals("frosted", BackgroundColor.BLUE.dark, colorOf("day-glass-blue", blue.copy(isFrosted = true)))
-        colorOf("day-glass", WidgetLook(isFrosted = true))
-        colorOf("day-glass-light", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE, isFrosted = true))
+        assertEquals(BackgroundColor.BLUE.dark to onDark, colorsOf("day-blue", blue))
+        val glass = colorsOf("day-glass-blue", blue.copy(isFrosted = true)).first
+        assertTrue("a sheen over the blue", Color.luminance(glass) > Color.luminance(BackgroundColor.BLUE.dark))
+        colorsOf("day-glass", WidgetLook(isFrosted = true))
+        colorsOf("day-glass-light", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE, isFrosted = true))
+        assertEquals("as the phone", Color.WHITE to onLight, colorsOf("day-phone", WidgetLook(WidgetTheme.PHONE)))
+        RuntimeEnvironment.setQualifiers("+night")
+        val orange = WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE)
+        assertEquals(BackgroundColor.ORANGE.light to onLight, colorsOf("day-orange", orange))
+        assertEquals("as the phone", Color.BLACK to onDark, colorsOf("day-phone-dark", WidgetLook(WidgetTheme.PHONE)))
     }
 
     @Test
