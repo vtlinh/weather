@@ -2,7 +2,6 @@
 <!-- As sky_drift.xml, but much faster. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/sky_layer"
     android:layout_width="960dp"
     android:layout_height="960dp"
@@ -22,13 +21,5 @@
         </layoutAnimation>
     </aapt:attr>
 
-    <ImageView
-        android:id="@+id/sky_picture"
-        android:layout_width="1440dp"
-        android:layout_height="1200dp"
-        android:layout_marginLeft="-480dp"
-        android:layout_marginTop="-240dp"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        tools:ignore="RtlHardcoded" />
+    <include layout="@layout/sky_tiles" />
 </FrameLayout>

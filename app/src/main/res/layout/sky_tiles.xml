@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picture of a layer 960dp wide and high, and a tile more on the left and top, from where the others move in. A tile
+     is 480dp or a part of that wide, a third of this, and 240dp high, a fifth. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/sky_picture"
+    android:layout_width="1440dp"
+    android:layout_height="1200dp"
+    android:layout_marginLeft="-480dp"
+    android:layout_marginTop="-240dp"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    tools:ignore="RtlHardcoded" />
