@@ -1,6 +1,5 @@
 package vu.linh.weather
 
-import android.location.Location
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Duration
@@ -45,20 +44,10 @@ object WeatherStations {
         val reports = JSONArray(json)
         return List(reports.length(), reports::getJSONObject)
             .filter { Duration.between(Instant.ofEpochSecond(it.getLong("obsTime")), now) < RECENT }
-            .map { it to metersBetween(place, it.getDouble("lat"), it.getDouble("lon")) }
+            .map { it to metersBetween(place.latitude, place.longitude, it.getDouble("lat"), it.getDouble("lon")) }
             .filter { (_, meters) -> meters <= NEARBY_METERS }
             .sortedBy { (_, meters) -> meters }
             .firstNotNullOfOrNull { (report, _) -> conditionOf(report) }
-    }
-
-    private fun metersBetween(
-        place: Place,
-        latitude: Double,
-        longitude: Double,
-    ): Float {
-        val meters = FloatArray(1)
-        Location.distanceBetween(place.latitude, place.longitude, latitude, longitude, meters)
-        return meters[0]
     }
 
     /** From the codes for weather, such as "-RA" for light rain, and for cloud cover. */

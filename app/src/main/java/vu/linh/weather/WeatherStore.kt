@@ -34,11 +34,9 @@ data class FetchedForecast(
     val usHours: String? = null,
 )
 
-/** Where the phone was at some time. */
 data class Spot(
     val latitude: Double,
     val longitude: Double,
-    val at: Instant,
 )
 
 /** What the app remembers: the place the person wants, and the last forecast fetched. */
@@ -165,13 +163,14 @@ class WeatherStore(
 
     /** Where GPS last said that the phone is, or a guess near there. */
     var sureSpot: Spot?
-        get() = readSpot("sure_spot")
-        set(value) = writeSpot("sure_spot", value)
-
-    /** Where the phone last said that it is, though it can't be. */
-    var wrongSpot: Spot?
-        get() = readSpot("wrong_spot")
-        set(value) = writeSpot("wrong_spot", value)
+        get() {
+            val json = JSONObject(preferences.getString("sure_spot", null) ?: return null)
+            return Spot(json.getDouble("latitude"), json.getDouble("longitude"))
+        }
+        set(value) {
+            val json = value?.let { JSONObject().put("latitude", it.latitude).put("longitude", it.longitude) }
+            preferences.edit().putString("sure_spot", json?.toString()).apply()
+        }
 
     /** Where the person lives, if they said so. */
     var home: Place?
@@ -191,6 +190,20 @@ class WeatherStore(
     /** The home to show the weather of: null unless the phone is in another state or country. */
     val homeWhenAway: Place?
         get() = home?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
+
+    /** Whether the last weather there or at home is older than the person wants, by [late]. */
+    fun isRefreshDue(
+        now: Instant = Instant.now(),
+        late: Duration = Duration.ZERO,
+    ): Boolean {
+        val place = place ?: return followsPhone
+
+        fun isDue(
+            place: Place,
+            forecast: Forecast?,
+        ) = forecast?.placeName != place.name || forecast.fetchedAt + refreshEvery + late <= now
+        return isDue(place, forecast) || homeWhenAway?.let { isDue(it, homeForecast) } ?: false
+    }
 
     /** How many hours the widget shows. */
     var hoursShown: Int
@@ -254,23 +267,6 @@ class WeatherStore(
         val savedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "us_hours_time", 0))
         return preferences.getString(prefix + "forecast_place", null) == forecast.placeName &&
             Duration.between(savedAt, forecast.fetchedAt) < US_HOURS_LAST
-    }
-
-    private fun readSpot(key: String): Spot? {
-        val json = JSONObject(preferences.getString(key, null) ?: return null)
-        val at = Instant.ofEpochMilli(json.getLong("at"))
-        return Spot(json.getDouble("latitude"), json.getDouble("longitude"), at)
-    }
-
-    private fun writeSpot(
-        key: String,
-        spot: Spot?,
-    ) {
-        val json =
-            spot?.let {
-                JSONObject().put("latitude", it.latitude).put("longitude", it.longitude).put("at", it.at.toEpochMilli())
-            }
-        preferences.edit().putString(key, json?.toString()).apply()
     }
 
     private fun readPlace(key: String): Place? {

@@ -53,6 +53,7 @@ class WeatherWidget : AppWidgetProvider() {
         context: Context,
         intent: Intent,
     ) {
+        if (intent.action == NEXT_HOUR) RefreshJob.startIfOverdue(context)
         if (intent.action == NEXT_HOUR || intent.action == RainAlert.DUE) return redrawAll(context)
         if (intent.action != TURN) return super.onReceive(context, intent)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)

@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.Manifest.permission.ACCESS_NETWORK_STATE
 import android.app.job.JobInfo
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
@@ -11,10 +12,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
+import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 class WeatherUpdaterTest {
@@ -134,6 +139,80 @@ class WeatherUpdaterTest {
     @Test
     fun `following the phone without permission reports failure`() {
         store.followPhone()
-        assertFalse(WeatherUpdater.refresh(context) { sample("forecast.json") })
+        assertFalse(WeatherUpdater.followPhone(context, { sample("forecast.json") }))
+    }
+
+    @Test
+    fun `fetches again only when the phone is somewhere else`() {
+        val asked = mutableListOf<String>()
+        val get = { url: String -> sample("forecast.json").also { asked += url } }
+        val paris = Place("Paris, France", 48.85, 2.35)
+
+        fun follow(place: Place?): Boolean {
+            asked.clear()
+            return WeatherUpdater.followPhone(context, get) { place }
+        }
+        assertTrue("a city is chosen", WeatherUpdater.followPhone(context, get) { throw AssertionError("looked") })
+        store.followPhone()
+        assertFalse("not found yet", follow(null))
+        assertTrue(follow(paris))
+        assertEquals(paris.name, store.forecast?.placeName)
+        assertTrue(follow(paris.copy(latitude = 48.851)))
+        assertTrue("not found this time", follow(null))
+        assertEquals(emptyList<String>(), asked)
+        assertTrue(follow(NEW_YORK))
+        assertEquals(NEW_YORK.name, store.forecast?.placeName)
+        assertFalse("offline there", WeatherUpdater.followPhone(context, { throw IOException("offline") }) { paris })
+    }
+
+    @Test
+    fun `drops where the phone is once the person has picked a city`() {
+        store.followPhone()
+        val get = { url: String -> throw AssertionError("asked for $url") }
+        assertTrue(
+            WeatherUpdater.followPhone(context, get) {
+                store.pickCity(NEW_YORK)
+                Place("Paris, France", 48.85, 2.35)
+            },
+        )
+        assertEquals(NEW_YORK, store.place)
+    }
+
+    @Test
+    fun `a repeating job that is stopped keeps its turns, and leaves trying again to another`() {
+        RefreshJob.start(context)
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        val repeating = jobs().single { it.isPeriodic }
+        val once = jobs().single { !it.isPeriodic }
+        scheduler.cancel(once.id)
+        val service = Robolectric.setupService(RefreshJob::class.java)
+
+        fun stop(job: JobInfo): Boolean {
+            val parameters = Shadow.newInstanceOf(JobParameters::class.java)
+            ReflectionHelpers.setField(parameters, "jobId", job.id)
+            return service.onStopJob(parameters)
+        }
+        assertFalse(stop(repeating))
+        assertNotNull(scheduler.getPendingJob(once.id))
+        assertTrue(stop(once))
+    }
+
+    @Test
+    fun `refreshes at the hour when the repeating job is overdue`() {
+        val now = Instant.now()
+
+        fun jobsAt(time: Instant): Int {
+            RefreshJob.stop(context)
+            RefreshJob.startIfOverdue(context, time)
+            return jobs().size
+        }
+        assertEquals("no place", 0, jobsAt(now))
+        store.pickCity(NEW_YORK)
+        assertEquals("no weather", 1, jobsAt(now))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), now))
+        assertEquals(0, jobsAt(now + Duration.ofMinutes(70)))
+        assertEquals(1, jobsAt(now + Duration.ofMinutes(80)))
+        store.refreshEvery = Duration.ofHours(24)
+        assertEquals(0, jobsAt(now + Duration.ofMinutes(80)))
     }
 }

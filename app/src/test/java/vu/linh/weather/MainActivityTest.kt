@@ -226,6 +226,59 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `looks for the phone after the weather is there, and only once at a time`() {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - Duration.ofHours(1)))
+        val screen = offlineActivity().create()
+        val activity = screen.get()
+        val answers = LinkedBlockingQueue<Boolean>()
+        val searches = AtomicInteger()
+        activity.getWeather = { true }
+        activity.findPhone = {
+            searches.incrementAndGet()
+            answers.take()
+        }
+        screen.start().resume().visible()
+        val status = activity.findViewById<TextView>(R.id.status)
+        val circle = activity.findViewById<View>(R.id.refreshing)
+        waitUntil { status.text == "Checking where the phone is…" }
+        assertFalse("the weather is there", circle.isShown)
+        activity.window.decorView.saveScreenshot("app-finding-phone")
+        activity.findViewById<View>(R.id.refresh_now).performClick()
+        waitUntil { !circle.isShown }
+        assertEquals("This is the latest weather.", activity.findViewById<TextView>(R.id.refresh_status).text)
+        answers.add(true)
+        waitUntil { status.text.isEmpty() }
+        assertEquals(1, searches.get())
+    }
+
+    @Test
+    fun `refreshes when opened only after the chosen interval`() {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.pickCity(NEW_YORK)
+
+        fun isRefreshingAfter(age: Duration): Boolean {
+            store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - age))
+            val screen = offlineActivity().create()
+            val answers = LinkedBlockingQueue<Boolean>()
+            screen.get().getWeather = answers::take
+            screen.start().resume().visible()
+            val isRefreshing = screen.get().findViewById<View>(R.id.refreshing).isShown
+            answers.add(true)
+            return isRefreshing
+        }
+        assertFalse(isRefreshingAfter(Duration.ofMinutes(50)))
+        assertTrue(isRefreshingAfter(Duration.ofMinutes(61)))
+        store.refreshEvery = Duration.ofHours(4)
+        assertFalse(isRefreshingAfter(Duration.ofMinutes(61)))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the arrows turn the widget on the screen too`() {
         val activity = offlineActivity().setup().get()
         WeatherStore(activity).daysShown = 7
