@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The empty shapes keep its size while the circle changes. An inset would not: a switch leaves those out. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item>
+                <shape>
+                    <size
+                        android:width="28dp"
+                        android:height="28dp" />
+                </shape>
+            </item>
+            <item
+                android:width="22dp"
+                android:height="22dp"
+                android:gravity="center">
+                <shape android:shape="oval">
+                    <solid android:color="@color/on_accent" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape>
+                    <size
+                        android:width="28dp"
+                        android:height="28dp" />
+                </shape>
+            </item>
+            <item
+                android:width="16dp"
+                android:height="16dp"
+                android:gravity="center">
+                <shape android:shape="oval">
+                    <solid android:color="@color/circle_edge" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

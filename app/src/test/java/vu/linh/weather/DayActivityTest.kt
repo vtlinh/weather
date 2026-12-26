@@ -122,8 +122,8 @@ class DayActivityTest {
             val background = picture.getPixel(picture.width / 15, picture.height / 2)
             return background to day.findViewById<TextView>(R.id.title).currentTextColor
         }
-        val onDark = 0xFFEEEEEE.toInt()
-        val onLight = 0xFF212121.toInt()
+        val onDark = 0xFFE8EDF3.toInt()
+        val onLight = 0xFF1B2430.toInt()
         assertEquals(Color.BLACK to onDark, colorsOf("day-plain", WidgetLook()))
         val blue = WidgetLook(background = BackgroundColor.BLUE)
         assertEquals(BackgroundColor.BLUE.dark to onDark, colorsOf("day-blue", blue))
