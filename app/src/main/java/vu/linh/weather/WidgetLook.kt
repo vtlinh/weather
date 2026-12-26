@@ -1,6 +1,9 @@
 package vu.linh.weather
 
 import android.content.Context
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.RemoteViews
 
@@ -35,6 +38,19 @@ data class WidgetLook(
     val background: BackgroundColor = BackgroundColor.PLAIN,
     val isFrosted: Boolean = false,
 ) {
+    fun isLight(context: Context): Boolean =
+        theme == WidgetTheme.LIGHT ||
+            (theme == WidgetTheme.PHONE && !context.resources.configuration.isNightModeActive)
+
+    /** The widget's background, for a window over the home screen, with room to the edges of the screen. */
+    fun windowBackground(context: Context): Drawable {
+        val color = checkNotNull(context.getDrawable(R.drawable.widget_background)).mutate()
+        color.setTint(if (isLight(context)) background.light else background.dark)
+        val frosting = if (isFrosted) context.getDrawable(R.drawable.widget_frosting) else null
+        val room = (16 * context.resources.displayMetrics.density).toInt()
+        return InsetDrawable(LayerDrawable(listOfNotNull(color, frosting).toTypedArray()), room)
+    }
+
     fun paintBackground(views: RemoteViews) {
         views.setThemedColor(R.id.background_color, "setColorFilter", background.dark, background.light)
         views.setViewVisibility(R.id.frosting, if (isFrosted) View.VISIBLE else View.GONE)
