@@ -88,7 +88,7 @@
                     android:background="@drawable/field"
                     android:drawableStart="@drawable/search"
                     android:drawablePadding="12dp"
-                    android:hint="@string/search_city"
+                    android:hint="@string/search_place"
                     android:imeOptions="actionSearch"
                     android:importantForAutofill="no"
                     android:inputType="textCapWords"

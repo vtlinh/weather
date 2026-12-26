@@ -630,7 +630,7 @@ class WeatherWidgetTest {
     fun `shows home only in another state or country`() {
         val clear = FetchedForecast("Boston, MA", sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.home = Place("Boston, MA", 42.36, -71.06)
+        store.home = City(Place("Boston, MA", 42.36, -71.06), "1 Beacon St, Boston, MA")
         store.saveHomeForecast(clear)
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
@@ -771,7 +771,7 @@ class WeatherWidgetTest {
     @Test
     fun `goes on with the saved forecast while no new one comes, until that ends`() {
         store.hoursShown = 3
-        store.home = Place("Boston, MA", 42.36, -71.06)
+        store.home = City(Place("Boston, MA", 42.36, -71.06), "1 Beacon St, Boston, MA")
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))

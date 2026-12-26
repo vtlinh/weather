@@ -4,6 +4,7 @@ import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlertDialog
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -15,8 +16,10 @@ import android.provider.Settings
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.AutoCompleteTextView
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -408,7 +411,43 @@ class MainActivityTest {
 
         address.onItemClickListener.onItemClick(null, item, 1, 1)
         assertFalse(dialog.isShowing)
-        assertEquals(NEW_YORK, WeatherStore(activity).home)
+        assertEquals(NEW_YORK, WeatherStore(activity).home?.place)
+        val button = activity.findViewById<TextView>(R.id.home_button)
+        assertEquals("Home: 20 W 34th St, New York, NY 10001, USA", button.text)
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("app-home-address")
+    }
+
+    @Test
+    fun `calls a home that an older version saved by its city`() {
+        val application = RuntimeEnvironment.getApplication()
+        WeatherStore(application).home = City(NEW_YORK, "20 W 34th St, New York, NY 10001, USA")
+        application
+            .getSharedPreferences("weather", Context.MODE_PRIVATE)
+            .edit()
+            .remove("home_address")
+            .apply()
+        val activity = offlineActivity().setup().get()
+        assertEquals("Home: New York, NY", activity.findViewById<TextView>(R.id.home_button).text)
+    }
+
+    @Test
+    fun `finds a street address in the search box, and shows the weather right there`() {
+        val activity = offlineActivity().setup().get()
+        activity.getWeather = { true }
+        activity.get = { "{}" }
+        activity.addressSearch = {
+            listOf(City(Place("New York, NY", 40.7484, -73.9857), "20 W 34th St, New York, NY 10001, USA"))
+        }
+        val search = activity.findViewById<EditText>(R.id.search)
+        search.setText("20 W 34th St, New York")
+        search.onEditorAction(EditorInfo.IME_ACTION_SEARCH)
+        waitUntil { ShadowDialog.getLatestDialog() != null }
+        val found = (ShadowDialog.getLatestDialog() as AlertDialog).listView
+        assertEquals("20 W 34th St, New York, NY 10001, USA", found.adapter.getItem(0))
+        shadowOf(found).performItemClick(0)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(Place("New York, NY", 40.7484, -73.9857), WeatherStore(activity).place)
     }
 
     @Test
@@ -420,13 +459,13 @@ class MainActivityTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         waitUntil { ShadowDialog.getLatestDialog() !== dialog }
         val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
-        assertEquals("No place with that name.", message.text.toString())
+        assertEquals("No city or address found.", message.text.toString())
     }
 
     @Test
     fun `removes the home address`() {
         val activity = offlineActivity().setup().get()
-        WeatherStore(activity).home = NEW_YORK
+        WeatherStore(activity).home = City(NEW_YORK, NEW_YORK.name)
         activity.findViewById<View>(R.id.home_button).performClick()
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
         shadowOf(Looper.getMainLooper()).idle()

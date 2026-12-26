@@ -23,9 +23,9 @@
     <string name="at_sea">At sea</string>
     <string name="allow_always">Keep up when I travel</string>
     <string name="allow_always_help">The widget only notices a move when you open the app. To change that, choose “Allow all the time”.</string>
-    <string name="search_city">Search for a city</string>
+    <string name="search_place">City or address</string>
     <string name="searching">Searching…</string>
-    <string name="no_city_found">No place with that name.</string>
+    <string name="nothing_found">No city or address found.</string>
     <string name="search_failed">Could not search. Check your connection.</string>
     <string name="days_shown">Days to show, from today</string>
     <string name="days_per_line">Days on one line</string>

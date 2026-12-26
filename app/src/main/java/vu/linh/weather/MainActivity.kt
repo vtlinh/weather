@@ -67,7 +67,7 @@ class MainActivity : Activity() {
     /** What asks the internet for weather and updates. Tests replace it. */
     internal var get: (String) -> String = ::httpGet
 
-    /** What the home address dialog searches with. Tests replace it. */
+    /** What finds addresses. Tests replace it. */
     internal var addressSearch: (String) -> List<City> = { findAddresses(applicationContext, it) }
 
     /** Gets new weather, and says whether it could. Tests replace it. */
@@ -94,7 +94,7 @@ class MainActivity : Activity() {
             if (!askForNotifications(REQUEST_NOTIFICATIONS_OR_SETTINGS)) openNotificationSettings()
         }
         search.setOnEditorActionListener { _, action, _ ->
-            if (action == EditorInfo.IME_ACTION_SEARCH) searchCity(search.text.trim().toString())
+            if (action == EditorInfo.IME_ACTION_SEARCH) searchPlace(search.text.trim().toString())
             true
         }
 
@@ -493,7 +493,7 @@ class MainActivity : Activity() {
     private fun showHome() {
         val home = store.home
         findViewById<TextView>(R.id.home_button).text =
-            if (home == null) getText(R.string.set_home) else getString(R.string.home_is, home.name)
+            if (home == null) getText(R.string.set_home) else getString(R.string.home_is, home.fullName)
         findViewById<View>(R.id.shows_home).visibility = if (home == null) View.GONE else View.VISIBLE
     }
 
@@ -516,21 +516,21 @@ class MainActivity : Activity() {
         val shown = dialog.show()
         address.setOnItemClickListener { _, _, position, _ ->
             shown.dismiss()
-            setHome(suggestions.placeAt(position))
+            setHome(suggestions.cityAt(position))
         }
     }
 
-    private fun setHome(home: Place?) {
+    private fun setHome(home: City?) {
         store.home = home
         showHome()
         refresh()
     }
 
-    private fun searchCity(name: String) {
+    private fun searchPlace(text: String) {
         hideKeyboard(search)
-        if (name.isEmpty()) return
-        search({ findCities(name) }, R.string.choose_result) {
-            store.pickCity(it)
+        if (text.isEmpty()) return
+        search({ findCitiesOrAddresses(text, get, addressSearch) }, R.string.choose_result) {
+            store.pickCity(it.place)
             search.text.clear()
             refresh()
         }
@@ -540,7 +540,7 @@ class MainActivity : Activity() {
     private fun search(
         find: () -> List<City>,
         title: Int,
-        onChosen: (Place) -> Unit,
+        onChosen: (City) -> Unit,
     ) {
         status.say(R.string.searching)
         val findOrFail = {
@@ -558,7 +558,7 @@ class MainActivity : Activity() {
                 // Not in the status line, which the weather's own progress overwrites.
                 AlertDialog
                     .Builder(this)
-                    .setMessage(if (found == null) R.string.search_failed else R.string.no_city_found)
+                    .setMessage(if (found == null) R.string.search_failed else R.string.nothing_found)
                     .setPositiveButton(android.R.string.ok, null)
                     .show()
                 return@runThenShow
@@ -566,7 +566,7 @@ class MainActivity : Activity() {
             AlertDialog
                 .Builder(this)
                 .setTitle(title)
-                .setItems(found.map(City::fullName).toTypedArray()) { _, position -> onChosen(found[position].place) }
+                .setItems(found.map(City::fullName).toTypedArray()) { _, position -> onChosen(found[position]) }
                 .show()
         }
     }

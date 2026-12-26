@@ -43,6 +43,15 @@ class AddressSearchTest {
     }
 
     @Test
+    fun `finds cities by their name, and anything else as an address`() {
+        val cities = OpenMeteo.parseCities(sample("cities.json"))
+        val addresses = listOf(City(NEW_YORK, "20 W 34th St, New York, NY 10001, USA"))
+        val get = { url: String -> if ("name=Paris" in url) sample("cities.json") else "{}" }
+        assertEquals(cities, findCitiesOrAddresses("Paris", get) { addresses })
+        assertEquals(addresses, findCitiesOrAddresses("20 W 34th St, New York", get) { addresses })
+    }
+
+    @Test
     fun `needs an answer from the web only when the phone has none`() {
         assertEquals(
             "Empire State Building",
