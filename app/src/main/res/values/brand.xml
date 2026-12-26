@@ -30,8 +30,6 @@
     <color name="on_accent">#FFFFFF</color>
     <color name="tonal">#D8E6F8</color>
     <color name="on_tonal">#123E70</color>
-    <color name="sky_top">#6FA8E0</color>
-    <color name="sky_bottom">#CFE3F7</color>
     <color name="circle_edge">#76818D</color>
     <color name="text_primary">#1B2430</color>
     <color name="text_secondary">#515C69</color>
