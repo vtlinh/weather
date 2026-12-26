@@ -16,6 +16,7 @@ import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
@@ -40,6 +41,7 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -56,6 +58,10 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `dark screen fits`() = checkScreen("app-dark")
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-notnight-xhdpi", fontScale = 1.5f)
+    fun `fits with large texts`() = checkScreen("app-large")
 
     @Test
     fun `remembers the chosen days and refresh interval`() {
@@ -194,6 +200,30 @@ class MainActivityTest {
     }
 
     @Test
+    fun `doesn't get the weather again while it still does`() {
+        WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
+        val screen = offlineActivity().create()
+        val asked = AtomicInteger()
+        val answers = LinkedBlockingQueue<Boolean>()
+        screen.get().getWeather = {
+            asked.incrementAndGet()
+            answers.take()
+        }
+        val status = screen.get().findViewById<TextView>(R.id.status)
+        screen.start().resume().visible()
+        assertEquals("Getting the weather…", status.text)
+        repeat(3) { screen.pause().resume() }
+        answers.add(true)
+        waitUntil { !status.isShown }
+        assertEquals(1, asked.get())
+        screen.pause().resume()
+        assertTrue("again once it is done", status.isShown)
+        answers.add(true)
+        waitUntil { !status.isShown }
+        assertEquals(2, asked.get())
+    }
+
+    @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the arrows turn the widget on the screen too`() {
         val activity = offlineActivity().setup().get()
@@ -327,6 +357,9 @@ class MainActivityTest {
         }
     }
 
+    private fun View.placeOn(screen: View) =
+        Rect(0, 0, width, height).also { (screen as ViewGroup).offsetDescendantRectToMyCoords(this, it) }
+
     private fun checkScreen(screenshot: String) {
         val application = RuntimeEnvironment.getApplication()
         // A forecast without a chosen place: the screen shows it and doesn't go online for a new one.
@@ -345,5 +378,8 @@ class MainActivityTest {
             assertTrue("${view.text} is on the screen", view.getGlobalVisibleRect(visible))
             assertEquals("${view.text} is not clipped", view.height, visible.height())
         }
+        // Some phones' own buttons have none.
+        val buttons = shown.filter { it.javaClass == Button::class.java }.map { it.placeOn(screen) }.sortedBy(Rect::top)
+        for ((upper, lower) in buttons.zipWithNext()) assertTrue("room between buttons", lower.top > upper.bottom)
     }
 }

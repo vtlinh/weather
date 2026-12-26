@@ -8,6 +8,12 @@
     <string name="place_at_time">%1$s · %2$s</string>
     <string name="degrees">%1$d°</string>
 
+    <!-- The groups of settings. -->
+    <string name="place">Place</string>
+    <string name="days_and_hours">Days and hours</string>
+    <string name="temperatures_and_rain">Temperatures and rain</string>
+    <string name="look">Look</string>
+
     <string name="use_my_location">Use my location</string>
     <string name="using_my_location">✓ Using my location</string>
     <string name="location_denied">To use your location, allow it for Weather in the phone\'s settings, or search for a city.</string>
@@ -84,8 +90,8 @@
     </plurals>
     <string name="allow_notifications">Tell me of rain and warnings</string>
     <string name="allow_notifications_help">Weather can send a notification shortly before rain or snow, and when there is an official warning of severe weather. Between 9 PM and 7 AM it only sends the most serious warnings. For that, allow its notifications.</string>
-    <string name="feels_like">Show what the temperature feels like</string>
-    <string name="chance_of_rain">Show the chance of rain or snow</string>
+    <string name="feels_like">Use “feels like” temperatures</string>
+    <string name="chance_of_rain">Show chance of rain or snow</string>
     <string name="widget_theme">Widget theme</string>
     <!-- In the order of WidgetTheme. -->
     <string-array name="theme_choices">
