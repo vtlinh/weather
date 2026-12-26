@@ -156,6 +156,8 @@ class WeatherStore(
                 isFrosted = preferences.getBoolean("is_frosted", false),
                 sky = SkyBackground.valueOf(preferences.getString("sky_background", null) ?: "OFF"),
                 transparency = preferences.getInt("background_transparency", 0),
+                icons = IconPack.valueOf(preferences.getString("icon_pack", null) ?: "CLASSIC"),
+                movesIcons = preferences.getBoolean("moves_icons", false),
             )
         set(value) =
             preferences
@@ -165,6 +167,8 @@ class WeatherStore(
                 .putBoolean("is_frosted", value.isFrosted)
                 .putString("sky_background", value.sky.name)
                 .putInt("background_transparency", value.transparency)
+                .putString("icon_pack", value.icons.name)
+                .putBoolean("moves_icons", value.movesIcons)
                 .apply()
 
     /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */

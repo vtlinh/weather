@@ -254,6 +254,25 @@
 
                     <TextView
                         style="@style/RowLabel"
+                        android:labelFor="@+id/icon_pack"
+                        android:text="@string/icons" />
+
+                    <Spinner
+                        android:id="@id/icon_pack"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/moving_icons"
+                    style="@style/Switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/moving_icons" />
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
                         android:labelFor="@+id/sky_background"
                         android:text="@string/sky_background" />
 

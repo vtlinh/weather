@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The second half of a fall, then the first half of the next. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/linear_interpolator">
+
+    <translate
+        android:duration="700"
+        android:fromYDelta="0%"
+        android:toYDelta="8%" />
+
+    <alpha
+        android:duration="350"
+        android:fromAlpha="1"
+        android:startOffset="350"
+        android:toAlpha="0" />
+
+    <translate
+        android:duration="700"
+        android:fillBefore="false"
+        android:fromYDelta="-8%"
+        android:startOffset="700"
+        android:toYDelta="0%" />
+
+    <alpha
+        android:duration="350"
+        android:fillBefore="false"
+        android:fromAlpha="0"
+        android:startOffset="700"
+        android:toAlpha="1" />
+</set>

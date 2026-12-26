@@ -30,6 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
+import android.widget.SpinnerAdapter
 import android.widget.Switch
 import android.widget.TextView
 import org.json.JSONException
@@ -158,6 +159,13 @@ class MainActivity : Activity() {
             changeLook { copy(theme = WidgetTheme.entries[it]) }
         }
 
+        choose(R.id.icon_pack, IconPackChoices(this), store.look.icons.ordinal) {
+            changeLook { copy(icons = IconPack.entries[it]) }
+        }
+        val moving = findViewById<Switch>(R.id.moving_icons)
+        moving.isChecked = store.look.movesIcons
+        moving.setOnCheckedChangeListener { _, isChecked -> changeLook { copy(movesIcons = isChecked) } }
+
         val skyLabels = resources.getStringArray(R.array.sky_choices).toList()
         choose(R.id.sky_background, skyLabels, store.look.sky.ordinal) {
             changeLook { copy(sky = SkyBackground.entries[it]) }
@@ -260,10 +268,19 @@ class MainActivity : Activity() {
         selected: Int,
         onChange: (Int) -> Unit,
     ) {
-        val spinner = findViewById<Spinner>(id)
         val adapter = ArrayAdapter(this, R.layout.chosen, choices)
         adapter.setDropDownViewResource(R.layout.choice)
-        spinner.adapter = adapter
+        choose(id, adapter, selected, onChange)
+    }
+
+    private fun choose(
+        id: Int,
+        choices: SpinnerAdapter,
+        selected: Int,
+        onChange: (Int) -> Unit,
+    ) {
+        val spinner = findViewById<Spinner>(id)
+        spinner.adapter = choices
         spinner.setSelection(selected)
         spinner.onItemSelectedListener =
             object : AdapterView.OnItemSelectedListener {

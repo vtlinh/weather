@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import kotlin.math.abs
@@ -37,13 +38,16 @@ class MoonTest {
         half: IntRange,
     ): Double {
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
-        moon.draw(Canvas(bitmap), MoonSpot(100f, 100f, radius = 100f), Color.WHITE)
+        val context = RuntimeEnvironment.getApplication()
+        val full = IconPack.CLASSIC.picture(context, IconPart.MOON, isOnLight = false)!!.loadDrawable(context)!!
+        moon.draw(Canvas(bitmap), MoonSpot(100f, 100f, radius = 100f), full)
         val inside =
             half
                 .flatMap { x ->
                     (0 until 200).map { y -> Color.alpha(bitmap.getPixel(x, y)) }
-                }.filter { it > 0 }
-        return inside.count { it > 200 } / inside.size.toDouble()
+                }.filter { it > Moon.SHADE / 2 }
+        // The pixels along an edge are in between, and belong to the side they are closer to.
+        return inside.count { it > (Moon.SHADE + 255) / 2 } / inside.size.toDouble()
     }
 
     @Test

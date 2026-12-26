@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The interpolator goes from the middle to bright, to a little dimmer and back. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="5000"
+    android:fromAlpha="0.8"
+    android:interpolator="@android:anim/cycle_interpolator"
+    android:toAlpha="1" />

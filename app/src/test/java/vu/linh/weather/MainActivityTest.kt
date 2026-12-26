@@ -22,6 +22,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -152,6 +153,38 @@ class MainActivityTest {
         activity.window.decorView.saveScreenshot("app-sky")
         assertEquals(SkyBackground.entries.size, activity.resources.getStringArray(R.array.sky_choices).size)
     }
+
+    private fun checkIconPacks(name: String) {
+        val application = RuntimeEnvironment.getApplication()
+        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        val activity = offlineActivity().setup().get()
+        val store = WeatherStore(activity)
+        val packs = activity.findViewById<Spinner>(R.id.icon_pack)
+        assertEquals("Classic", packs.selectedItem)
+        packs.setSelection(IconPack.WATERCOLOR.ordinal)
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.findViewById<View>(R.id.moving_icons).performClick()
+        assertEquals(WidgetLook(icons = IconPack.WATERCOLOR, movesIcons = true), store.look)
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("app-icons-$name")
+
+        // What the open list shows, which has a window of its own.
+        val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        for (pack in IconPack.entries) list.addView(packs.adapter.getDropDownView(pack.ordinal, null, list))
+        list.setBackgroundColor(activity.getColor(R.color.card))
+        val width = View.MeasureSpec.makeMeasureSpec(activity.window.decorView.width, View.MeasureSpec.EXACTLY)
+        list.measure(width, View.MeasureSpec.UNSPECIFIED)
+        list.layout(0, 0, list.measuredWidth, list.measuredHeight)
+        list.saveScreenshot("app-icon-list-$name")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1700dp-xhdpi")
+    fun `offers the icon packs with samples, and remembers the chosen one`() = checkIconPacks("light")
+
+    @Test
+    @Config(qualifiers = "w360dp-h1700dp-night-xhdpi")
+    fun `offers the icon packs in the dark`() = checkIconPacks("dark")
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

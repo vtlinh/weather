@@ -1,0 +1,197 @@
+package vu.linh.weather
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.os.PowerManager
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.Transformation
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.ViewFlipper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import kotlin.math.abs
+
+private const val COLUMN = 180
+private const val ROW = 170
+
+@RunWith(RobolectricTestRunner::class)
+// The oldest Android too: a widget may only call the view methods that version allows.
+@Config(qualifiers = "xxhdpi", sdk = [31, 36])
+class IconPackTest {
+    private val context = RuntimeEnvironment.getApplication()
+    private val store = WeatherStore(context).apply { hoursShown = 6 }
+    private val waxing = Moon(100.0, isSouthern = false)
+
+    private fun icons(moon: Moon?) = Condition.entries.map { it to moon }
+
+    /** All icons of all packs, so that one sees them side by side. */
+    private class Sheet(
+        context: Context,
+        private val isOnLight: Boolean,
+        private val icons: List<Pair<Condition, Moon?>>,
+    ) : View(context) {
+        override fun onDraw(canvas: Canvas) {
+            canvas.drawColor(if (isOnLight) Color.WHITE else Color.BLACK)
+            for ((row, pack) in IconPack.entries.withIndex()) {
+                for ((column, icon) in icons.withIndex()) {
+                    val (condition, moon) = icon
+                    val picture = pack.icon(context, condition, moon, isOnLight)
+                    picture.setBounds(0, 0, 144, 144)
+                    canvas.save()
+                    canvas.translate(column * COLUMN + 18f, row * ROW + 13f)
+                    picture.draw(canvas)
+                    canvas.restore()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `every pack has every icon, day and night, dark and light`() {
+        for (pack in IconPack.entries) {
+            for ((condition, moon) in icons(null) + icons(waxing)) {
+                for (isOnLight in listOf(false, true)) {
+                    val picture = pack.icon(context, condition, moon, isOnLight)
+                    val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+                    picture.setBounds(0, 0, 48, 48)
+                    picture.draw(Canvas(bitmap))
+                    val back = if (isOnLight) Color.WHITE else Color.BLACK
+                    val seen = (0 until 48 * 48).count { isSeen(bitmap.getPixel(it % 48, it / 48), back) }
+                    assertTrue("$pack $condition $moon light=$isOnLight $seen", seen > 100)
+                }
+            }
+        }
+        for (isOnLight in listOf(false, true)) {
+            val moons = listOf(20.0, 60.0, 135.0, 180.0, 250.0).map { Condition.CLEAR to Moon(it, isSouthern = false) }
+            val behindClouds =
+                listOf(Condition.PARTLY_CLOUDY, Condition.POSSIBLE_RAIN, Condition.POSSIBLE_SNOW).map { it to waxing }
+            val sheet = Sheet(context, isOnLight, icons(null) + behindClouds + moons)
+            sheet.layout(0, 0, COLUMN * 18, ROW * IconPack.entries.size)
+            sheet.saveScreenshot(if (isOnLight) "icon-packs-light" else "icon-packs-dark")
+        }
+    }
+
+    /** Whether it differs from [back] by more than a little. */
+    private fun isSeen(
+        color: Int,
+        back: Int,
+    ): Boolean {
+        val share = Color.alpha(color) / 255f
+        val brightness = share * Color.luminance(color) + (1 - share) * Color.luminance(back)
+        val (dark, light) = listOf(brightness, Color.luminance(back)).sorted()
+        return (light + 0.05f) / (dark + 0.05f) > 1.4f
+    }
+
+    private fun show(
+        condition: Condition,
+        look: WidgetLook,
+        isDay: Boolean = true,
+    ): View {
+        val json = sample("forecast.json").replace("\"is_day\": 1", "\"is_day\": ${if (isDay) 1 else 0}")
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME, condition))
+        store.look = look
+        val parent = FrameLayout(context)
+        val widget = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, parent)
+        parent.addView(widget)
+        val density = context.resources.displayMetrics.density
+
+        fun exactly(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
+        parent.measure(exactly(384), exactly(200))
+        parent.layout(0, 0, parent.measuredWidth, parent.measuredHeight)
+        return widget
+    }
+
+    private fun View.movements(): List<ViewFlipper> =
+        when (this) {
+            is ViewFlipper -> listOf(this)
+            is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).movements() }
+            else -> emptyList()
+        }
+
+    @Test
+    fun `shows the chosen pack in the widget`() {
+        for (pack in IconPack.entries) {
+            val name = "widget-icons-${pack.name.lowercase()}"
+            show(Condition.PARTLY_CLOUDY, WidgetLook(icons = pack)).saveScreenshot(name)
+            show(Condition.PARTLY_CLOUDY, WidgetLook(WidgetTheme.LIGHT, icons = pack), isDay = false)
+                .saveScreenshot("$name-light")
+        }
+    }
+
+    @Test
+    fun `moves every icon of every pack, and only when the person wants that`() {
+        for (pack in IconPack.entries) {
+            for (condition in Condition.entries) {
+                val icon = show(condition, WidgetLook(icons = pack, movesIcons = true)).findViewById<View>(R.id.icon)
+                assertTrue("$pack $condition", icon.movements().isNotEmpty())
+                for (movement in icon.movements()) {
+                    assertTrue("$pack $condition goes on", movement.isAutoStart)
+                    assertNotNull("$pack $condition", movement.inAnimation)
+                }
+                val still = show(condition, WidgetLook(icons = pack))
+                assertEquals("$pack $condition", 0, still.movements().size)
+            }
+        }
+        val power = shadowOf(context.getSystemService(PowerManager::class.java))
+        power.setIsPowerSaveMode(true)
+        assertEquals(0, show(Condition.RAIN, WidgetLook(movesIcons = true)).movements().size)
+    }
+
+    /** Only their order says which picture belongs to which part. */
+    @Test
+    fun `has the parts in the order in which they are drawn`() {
+        val parts = File("../art/packs.mjs").readText().substringAfter("PARTS = [").substringBefore("]")
+        val drawn = Regex("\"(\\w+)\"").findAll(parts).map { it.groupValues[1] }.toList()
+        assertEquals(drawn, IconPart.entries.map { it.name.lowercase() })
+        for (array in listOf(R.array.icons_classic, R.array.icons_round_on_light)) {
+            assertEquals(drawn.size, context.resources.obtainTypedArray(array).length())
+        }
+    }
+
+    @Test
+    fun `every movement begins again where it ended`() {
+        val icons = Condition.entries.map { show(it, WidgetLook(movesIcons = true)) }
+        val night = show(Condition.CLEAR, WidgetLook(movesIcons = true), isDay = false)
+        val movements =
+            (icons + night + show(Condition.CLEAR, WidgetLook(icons = IconPack.GLASS, movesIcons = true)))
+                .flatMap { it.findViewById<View>(R.id.icon).movements() }
+        for (flipper in movements) {
+            val animation = flipper.inAnimation
+            val part = flipper.currentView as ImageView
+            animation.initialize(part.width, part.height, flipper.width, flipper.height)
+            animation.startTime = 0
+
+            /** How far the part is moved and turned, and how much of it shows. */
+            fun at(time: Long): List<Float> {
+                val state = Transformation()
+                animation.getTransformation(time, state)
+                val point = floatArrayOf(part.width.toFloat(), part.height / 2f)
+                state.matrix.mapPoints(point)
+                return listOf(point[0] / part.width, point[1] / part.height, state.alpha)
+            }
+            val length = flipper.flipInterval.toLong()
+            val moments = (0..200).map { at(length * it / 200) }
+            assertTrue("moves", moments.distinct().size > 2)
+            assertFalse("is over when it begins again", animation.getTransformation(length + 1, Transformation()))
+            val (first, last) = moments.first() to moments.last()
+            val isUnseen = first[2] == 0f && last[2] == 0f
+            // By one of the eight rays.
+            val isTurned = first[1] != last[1] && last[2] == 1f
+            assertTrue("$first $last", isUnseen || isTurned || first.zip(last).all { (a, b) -> abs(a - b) < 0.02f })
+        }
+        assertFalse(movements.isEmpty())
+    }
+}

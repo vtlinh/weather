@@ -30,6 +30,8 @@ class DayActivity : Activity() {
         applyOverrideConfiguration(Configuration().apply { uiMode = night })
     }
 
+    private val look by lazy { WeatherStore(this).look }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val now = clock()
@@ -44,7 +46,7 @@ class DayActivity : Activity() {
             return
         }
         setContentView(R.layout.activity_day)
-        window.setBackgroundDrawable(store.look.windowBackground(this, day))
+        window.setBackgroundDrawable(look.windowBackground(this, day))
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setText(R.id.place, forecast.placeName)
         val weather = forecast.weather
@@ -164,7 +166,8 @@ class DayActivity : Activity() {
         condition: Condition,
         moon: Moon?,
     ) {
-        setImageIcon(condition.icon(context, moon, isOnLight = !resources.configuration.isNightModeActive))
+        val isOnLight = !resources.configuration.isNightModeActive
+        setImageDrawable(look.icons.icon(context, condition, moon, isOnLight))
         contentDescription = context.getText(condition.label)
     }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fades and comes back. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/icon_movement"
+    style="@style/IconMovement"
+    android:flipInterval="3200"
+    android:inAnimation="@anim/icon_fading">
+
+    <ImageView
+        android:id="@+id/icon_part"
+        style="@style/IconPart"
+        tools:ignore="ContentDescription" />
+</ViewFlipper>

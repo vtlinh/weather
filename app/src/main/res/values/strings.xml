@@ -123,6 +123,19 @@
     <string name="color_red">Red</string>
     <string name="color_orange">Orange</string>
     <string name="frosted_glass">Frosted glass</string>
+    <string name="icons">Icons</string>
+    <string name="moving_icons">Moving icons</string>
+    <string name="icons_classic">Classic</string>
+    <string name="icons_simple">Simple</string>
+    <string name="icons_lines">Lines</string>
+    <string name="icons_fine">Fine lines</string>
+    <string name="icons_solid">Black and white</string>
+    <string name="icons_paper">Paper</string>
+    <string name="icons_watercolor">Watercolor</string>
+    <string name="icons_pixels">Pixels</string>
+    <string name="icons_neon">Neon</string>
+    <string name="icons_glass">Glass</string>
+    <string name="icons_round">3D</string>
     <string name="percent">%1$d%%</string>
     <!-- The chance of rain. What follows the umbrella asks for its plain sign, not the colored one. -->
     <string name="umbrella_percent">☂\uFE0E %1$d%%</string>

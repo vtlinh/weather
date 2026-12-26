@@ -303,61 +303,23 @@ enum class TemperatureUnit(
     fun speed(kmPerHour: Double): Int = (if (this == CELSIUS) kmPerHour else kmPerHour / 1.609344).roundToInt()
 }
 
-private fun moonBehind(
-    clouds: Int,
-    lightClouds: Int,
-) = MoonSpot(33.5f, 13.5f, radius = 10f, clouds, lightClouds)
-
-/** The icons for a light background are the same with darker clouds. Those with a [moonSpot] show the moon at night, the others look the same as by day. */
+/** What the weather can be like. IconPack.kt says how each looks. */
 enum class Condition(
     val label: Int,
-    val dayIcon: Int,
-    val lightDayIcon: Int,
-    val moonSpot: MoonSpot? = null,
     val isWet: Boolean = false,
 ) {
-    CLEAR(
-        R.string.clear,
-        R.drawable.weather_clear_day,
-        R.drawable.weather_clear_day,
-        MoonSpot(24f, 24f, radius = 17f),
-    ),
-    PARTLY_CLOUDY(
-        R.string.partly_cloudy,
-        R.drawable.weather_partly_cloudy_day,
-        R.drawable.weather_on_light_partly_cloudy_day,
-        moonBehind(R.drawable.weather_night_clouds, R.drawable.weather_on_light_night_clouds),
-    ),
-    CLOUDY(R.string.cloudy, R.drawable.weather_cloudy, R.drawable.weather_on_light_cloudy),
-    FOG(R.string.fog, R.drawable.weather_fog, R.drawable.weather_on_light_fog),
+    CLEAR(R.string.clear),
+    PARTLY_CLOUDY(R.string.partly_cloudy),
+    CLOUDY(R.string.cloudy),
+    FOG(R.string.fog),
 
     /** Only [withChance] makes this and [POSSIBLE_SNOW]. Neither is wet, because nothing is forecast to fall. */
-    POSSIBLE_RAIN(
-        R.string.possible_rain,
-        R.drawable.weather_possible_rain_day,
-        R.drawable.weather_on_light_possible_rain_day,
-        moonBehind(R.drawable.weather_night_possible_rain, R.drawable.weather_on_light_night_possible_rain),
-    ),
-    POSSIBLE_SNOW(
-        R.string.possible_snow,
-        R.drawable.weather_possible_snow_day,
-        R.drawable.weather_on_light_possible_snow_day,
-        moonBehind(R.drawable.weather_night_possible_snow, R.drawable.weather_on_light_night_possible_snow),
-    ),
-    LIGHT_RAIN(
-        R.string.light_rain,
-        R.drawable.weather_light_rain,
-        R.drawable.weather_on_light_light_rain,
-        isWet = true,
-    ),
-    RAIN(R.string.rain, R.drawable.weather_rain, R.drawable.weather_on_light_rain, isWet = true),
-    SNOW(R.string.snow, R.drawable.weather_snow, R.drawable.weather_on_light_snow, isWet = true),
-    THUNDERSTORM(
-        R.string.thunderstorm,
-        R.drawable.weather_thunderstorm,
-        R.drawable.weather_on_light_thunderstorm,
-        isWet = true,
-    ),
+    POSSIBLE_RAIN(R.string.possible_rain),
+    POSSIBLE_SNOW(R.string.possible_snow),
+    LIGHT_RAIN(R.string.light_rain, isWet = true),
+    RAIN(R.string.rain, isWet = true),
+    SNOW(R.string.snow, isWet = true),
+    THUNDERSTORM(R.string.thunderstorm, isWet = true),
     ;
 
     /**

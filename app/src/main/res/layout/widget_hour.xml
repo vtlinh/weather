@@ -38,12 +38,11 @@
         android:textColor="@color/widget_text"
         tools:text="3 PM" />
 
-    <ImageView
+    <FrameLayout
         android:id="@+id/icon"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="22"
-        tools:ignore="ContentDescription" />
+        android:layout_weight="22" />
 
     <TextView
         android:id="@+id/chance"

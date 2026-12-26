@@ -132,7 +132,12 @@ class WeatherWidgetTest {
     }
 
     private fun View.icons() =
-        descendants().filterIsInstance<ImageView>().filter { it.isShownIn(this) }.mapNotNull { it.contentDescription }
+        descendants()
+            .filterIsInstance<ImageView>()
+            .filter { it.isShownIn(this) }
+            .map { it.parent as View }
+            .distinct()
+            .mapNotNull { it.contentDescription }
 
     /** The arrows shown, and what the widget shows first after a tap on one. */
     private fun arrowsOf(start: Start = Start()): Map<Int, Start> {
@@ -379,8 +384,9 @@ class WeatherWidgetTest {
         }
     }
 
-    private fun litPixels(icon: ImageView): Int {
-        val moon = (icon.drawable as BitmapDrawable).bitmap
+    private fun litPixels(icon: View): Int {
+        val picture = icon.descendants().first() as ImageView
+        val moon = (picture.drawable as BitmapDrawable).bitmap
         return (0 until moon.width).sumOf { x ->
             (0 until moon.height).count { Color.alpha(moon.getPixel(x, it)) > 200 }
         }

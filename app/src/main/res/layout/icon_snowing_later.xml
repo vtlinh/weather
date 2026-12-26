@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Half a fall behind icon_snowing.xml. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/icon_movement"
+    style="@style/IconMovement"
+    android:flipInterval="3000"
+    android:inAnimation="@anim/icon_snowing_later">
+
+    <ImageView
+        android:id="@+id/icon_part"
+        style="@style/IconPart"
+        tools:ignore="ContentDescription" />
+</ViewFlipper>
