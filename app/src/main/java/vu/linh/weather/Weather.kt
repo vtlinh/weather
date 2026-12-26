@@ -149,7 +149,8 @@ data class Weather(
     /** With what was forecast for the hour of [now], or unchanged when the forecast doesn't reach it. */
     fun forecastFor(now: Instant): Weather {
         val hour = hourAt(now) ?: return this
-        return copy(temperature = hour.temperature, condition = hour.condition, isDay = hour.isDay)
+        val condition = hour.conditionAt(hour.chanceOfRain)
+        return copy(temperature = hour.temperature, condition = condition, isDay = hour.isDay)
     }
 
     /** The forecast for the hour of [now]. Null when it doesn't reach it. */
