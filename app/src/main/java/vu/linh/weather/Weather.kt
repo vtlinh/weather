@@ -362,7 +362,8 @@ enum class Condition(
 
     /**
      * This weather, or what to show in its place when it is dry but the [chance] of rain or snow is high. The sun or moon
-     * still shows then, except behind an overcast sky. Fog stays, because it matters more to someone on the way.
+     * still shows then. An overcast sky hides it, so that looks like light rain or snow. Fog stays, because it matters
+     * more to someone on the way.
      */
     fun withChance(
         chance: Int?,

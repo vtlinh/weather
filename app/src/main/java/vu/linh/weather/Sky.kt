@@ -133,7 +133,8 @@ private fun skyOf(
             }
         }
 
-        Condition.PARTLY_CLOUDY -> {
+        // Possible rain and snow are only ever a day's, and its window shows the color alone.
+        Condition.PARTLY_CLOUDY, Condition.POSSIBLE_RAIN, Condition.POSSIBLE_SNOW -> {
             if (isDay) {
                 sky(0xFF14416D, 0xFFACD0EE, SkyLayer.SUN, SkyLayer.SUN_RAYS, SkyLayer.CLOUD_PATCHES)
             } else {
@@ -147,12 +148,6 @@ private fun skyOf(
 
         Condition.FOG -> {
             sky(if (isDay) 0xFF444D55 else 0xFF1B2026, 0xFFCDD4DA, SkyLayer.FOG)
-        }
-
-        Condition.POSSIBLE_RAIN, Condition.POSSIBLE_SNOW -> {
-            val falling = if (condition == Condition.POSSIBLE_SNOW) SkyLayer.SNOW_FAR else SkyLayer.RAIN_FAR
-            val behind = skyOf(Condition.PARTLY_CLOUDY, isDay, isWindy)
-            behind.copy(layers = behind.layers + falling)
         }
 
         Condition.LIGHT_RAIN -> {

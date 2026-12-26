@@ -123,7 +123,7 @@ class OpenMeteoTest {
         check(Condition.LIGHT_RAIN, dryHours(code = 3, chance = 50))
         check(Condition.FOG, dryHours(code = 45, chance = 50))
         check(Condition.POSSIBLE_SNOW, dryHours(code = 0, chance = 50, celsius = 0.0))
-        check(Condition.SNOW, dryHours(code = 3, chance = 50, celsius = 0.0))
+        check(Condition.SNOW, dryHours(code = 3, chance = 50, celsius = 1.0))
         for (feelsLike in listOf(false, true)) {
             val chilly = dryHours(code = 0, chance = 50, celsius = 4.0, felt = -2.0, feelsLike = feelsLike)
             check(Condition.POSSIBLE_RAIN, chilly)
