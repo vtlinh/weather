@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -21,6 +22,14 @@ class DayActivity : Activity() {
     /** Tests replace it. */
     internal var clock: () -> Instant = Instant::now
 
+    /** Dark or light as the widget is, whatever the phone's theme. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        val isLight = WeatherStore(base).look.isLight(base)
+        val night = if (isLight) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+        applyOverrideConfiguration(Configuration().apply { uiMode = night })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val now = clock()
@@ -35,6 +44,7 @@ class DayActivity : Activity() {
             return
         }
         setContentView(R.layout.activity_day)
+        window.setBackgroundDrawable(store.look.windowBackground(this, day))
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setText(R.id.place, forecast.placeName)
         val weather = forecast.weather

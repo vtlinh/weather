@@ -16,7 +16,7 @@ and can be what they feel like. Days and hours can also show the chance of rain 
 Below the current weather, a small line says what is unusual about it: strong gusts, high UV, or that it feels much
 warmer or colder. An official warning of severe weather takes the place of that line, and also comes as a notification.
 A tap on a day opens its hours from 7 AM to 9 PM, or on today or tonight the current hour and the next 10, with
-sunrise, sunset and warnings. Shortly before rain, snow or a storm, between 7 AM and 9 PM, a notification says when it starts and ends.
+sunrise, sunset and warnings, in the widget's own look. Shortly before rain, snow or a storm, between 7 AM and 9 PM, a notification says when it starts and ends.
 Without internet it goes on with the last forecast, whose past hours and days drop off.
 
 Platform: Android phones, version 12 and later.

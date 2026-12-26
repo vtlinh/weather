@@ -177,9 +177,7 @@ class MainActivity : Activity() {
 
     private fun showLook() {
         val look = store.look
-        val isLight =
-            look.theme == WidgetTheme.LIGHT ||
-                (look.theme == WidgetTheme.PHONE && !resources.configuration.isNightModeActive)
+        val isLight = look.isLight(this)
         val circles = findViewById<LinearLayout>(R.id.background_colors)
         // The weather takes the place of the color.
         findViewById<View>(R.id.background_color_group).visibility =

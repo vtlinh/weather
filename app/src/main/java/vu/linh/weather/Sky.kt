@@ -89,9 +89,16 @@ private fun maySkyMove(context: Context): Boolean {
 }
 
 /** What the sky looks like in this weather, which is that of [now]. */
-fun Weather.sky(now: Instant): Sky {
-    val isWindy = (hourAt(now)?.gusts ?: 0.0) >= STRONG_GUSTS
+fun Weather.sky(now: Instant): Sky = skyOf(condition, isDay, isWindy = (hourAt(now)?.gusts ?: 0.0) >= STRONG_GUSTS)
 
+/** What the sky mostly looks like on this day, or in this night. */
+fun Day.sky(): Sky = skyOf(condition, isDay = !isNight, isWindy = false)
+
+private fun skyOf(
+    condition: Condition,
+    isDay: Boolean,
+    isWindy: Boolean,
+): Sky {
     fun sky(
         dark: Long,
         light: Long,

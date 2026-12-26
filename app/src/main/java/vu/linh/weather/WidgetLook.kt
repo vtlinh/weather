@@ -1,6 +1,9 @@
 package vu.linh.weather
 
 import android.content.Context
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.RemoteViews
 import java.time.Instant
@@ -37,6 +40,28 @@ data class WidgetLook(
     val isFrosted: Boolean = false,
     val sky: SkyBackground = SkyBackground.OFF,
 ) {
+    fun isLight(context: Context): Boolean =
+        theme == WidgetTheme.LIGHT ||
+            (theme == WidgetTheme.PHONE && !context.resources.configuration.isNightModeActive)
+
+    /**
+     * The widget's background, for a window over the home screen, with room to the edges of the screen. When the weather
+     * is the background, it has the color of the sky of that [day].
+     */
+    fun windowBackground(
+        context: Context,
+        day: Day,
+    ): Drawable {
+        val shownSky = if (sky == SkyBackground.OFF) null else day.sky()
+        val color = checkNotNull(context.getDrawable(R.drawable.widget_background)).mutate()
+        color.setTint(
+            if (isLight(context)) shownSky?.light ?: background.light else shownSky?.dark ?: background.dark,
+        )
+        val frosting = if (isFrosted) context.getDrawable(R.drawable.widget_frosting) else null
+        val room = (16 * context.resources.displayMetrics.density).toInt()
+        return InsetDrawable(LayerDrawable(listOfNotNull(color, frosting).toTypedArray()), room)
+    }
+
     /** With the weather [now] when the person wants that and there is any, else with the color they chose. */
     fun paintBackground(
         context: Context,
