@@ -18,22 +18,24 @@ class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
             // First for the place last known: the search for the phone can take longer than Android lets the job run.
-            val refreshed = WeatherUpdater.refresh(applicationContext) && WeatherUpdater.followPhone(applicationContext)
+            val refreshed = WeatherUpdater.refresh(applicationContext)
+            val followed = WeatherUpdater.followPhone(applicationContext)
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             WarningUpdater.refresh(applicationContext)
-            jobFinished(params, !refreshed && runsAgain(params))
+            jobFinished(params, !(refreshed && followed) && triesAgain(params))
         }
         return true
     }
 
     /** Android stops it when the network goes away. Then it runs again once there is one. */
-    override fun onStopJob(params: JobParameters): Boolean = runsAgain(params)
+    override fun onStopJob(params: JobParameters): Boolean = triesAgain(params)
 
     /**
-     * Whether Android should run a job again that didn't make it. It waits twice as long after each time, up to five
-     * hours, and a repeating job would skip its turns meanwhile. So that one keeps its turns, and another tries again.
+     * Has the work of a job that didn't make it tried again, and says whether Android should do so with the same job.
+     * It waits twice as long after each time, up to five hours, and a repeating job would skip its turns meanwhile. So
+     * that one keeps its turns, and another tries again.
      */
-    private fun runsAgain(params: JobParameters): Boolean {
+    private fun triesAgain(params: JobParameters): Boolean {
         if (params.jobId == REFRESH) startNow(this)
         return params.jobId == NOW
     }

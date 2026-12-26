@@ -43,7 +43,7 @@ class PhoneLocation(
      * Where the phone is now, or null when that or its name can't be found. Blocking.
      *
      * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
-     * or a bus, that can be another country. So GPS has to confirm it, until it has done so near there. GPS often sees
+     * or a bus, that can be another country. So it counts only near where GPS last found the phone. GPS often sees
      * nothing indoors: then the phone is where GPS last said, and the guess counts only if GPS never said anything.
      */
     fun find(): Place? {
@@ -51,7 +51,9 @@ class PhoneLocation(
         val guess = guess()?.toSpot()
         val lastSure = store.sureSpot
         val isNearLastSure = guess != null && lastSure != null && lastSure.metersTo(guess) < NEAR
-        val sure = if (isNearLastSure) guess else askGps(this)?.toSpot()
+        if (isNearLastSure) return guess.named()
+        val sure = askGps(this)?.toSpot()
+        // Never a guess, or many small moves would lead anywhere without GPS.
         if (sure != null) store.sureSpot = sure
         return (sure ?: lastSure ?: guess)?.named()
     }

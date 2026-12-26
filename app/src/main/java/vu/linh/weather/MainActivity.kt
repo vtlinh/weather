@@ -71,8 +71,8 @@ class MainActivity : Activity() {
     /** Gets new weather, and says whether it could. Tests replace it. */
     internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext, get) }
 
-    /** Looks where the phone is, and says whether the weather there is known. Tests replace it. */
-    internal var findPhone: () -> Boolean = { WeatherUpdater.followPhone(applicationContext, get) }
+    /** Looks where the phone is, and gets the weather there. Tests replace it. */
+    internal var findPhone: () -> Unit = { WeatherUpdater.followPhone(applicationContext, get) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -362,7 +362,16 @@ class MainActivity : Activity() {
 
     /** Not each time the person opens the app, but as often as they chose. */
     private fun refreshIfDue() {
-        if (refreshesRunning == 0 && !isFindingPhone && store.isRefreshDue()) refresh()
+        if (refreshesRunning > 0 || isFindingPhone) return
+        if (store.isRefreshDue()) refresh() else clearProblem()
+    }
+
+    /** The new weather can have come in the background meanwhile. */
+    private fun clearProblem() {
+        val problems = listOf(R.string.location_not_found, R.string.showing_saved_weather, R.string.no_weather)
+        for (line in listOf(status, refreshStatus)) {
+            if (line.text.toString() in problems.map(::getString)) line.say(null)
+        }
     }
 
     /** Says how it went under the button when the person asked for it there, which can be far from the status line. */
@@ -385,8 +394,9 @@ class MainActivity : Activity() {
             }
             showWeather()
             refreshWarnings()
-            // Afterwards, because it can take long, and the weather of the place last known is good until then.
-            if (refreshed) followIfWanted()
+            // Afterwards, because it can take long, and the weather of the place last known is good until then. Not when
+            // that failed: most likely there is no connection.
+            if (store.place == null || !store.isForecastDue()) followIfWanted()
         }
         showWeather()
     }
@@ -405,10 +415,10 @@ class MainActivity : Activity() {
         if (isFindingPhone) return
         isFindingPhone = true
         val last = store.place
-        finds.runThenShow(findPhone) { found ->
+        finds.runThenShow(findPhone) {
             isFindingPhone = false
             // The person may have picked a city meanwhile, which has a status of its own.
-            if (store.followsPhone) status.say(if (found) null else problem())
+            if (store.followsPhone) status.say(if (store.isRefreshDue()) problem() else null)
             showWeather()
             if (store.place != last) refreshWarnings()
         }

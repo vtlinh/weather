@@ -236,7 +236,10 @@ class MainActivityTest {
         val activity = screen.get()
         val answers = LinkedBlockingQueue<Boolean>()
         val searches = AtomicInteger()
-        activity.getWeather = { true }
+        activity.getWeather = {
+            store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+            true
+        }
         activity.findPhone = {
             searches.incrementAndGet()
             answers.take()
@@ -253,6 +256,21 @@ class MainActivityTest {
         answers.add(true)
         waitUntil { status.text.isEmpty() }
         assertEquals(1, searches.get())
+    }
+
+    @Test
+    fun `drops an old problem once new weather came in the background`() {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.pickCity(NEW_YORK)
+        val screen = offlineActivity().create()
+        screen.get().getWeather = { false }
+        screen.start().resume().visible()
+        val status = screen.get().findViewById<TextView>(R.id.status)
+        waitUntil { status.text == "Could not get the weather. Check your connection." }
+        screen.pause()
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        screen.resume()
+        assertEquals("", status.text)
     }
 
     @Test

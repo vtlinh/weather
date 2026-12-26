@@ -161,7 +161,7 @@ class WeatherStore(
 
     fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
 
-    /** Where GPS last said that the phone is, or a guess near there. */
+    /** Where GPS last said that the phone is. */
     var sureSpot: Spot?
         get() {
             val json = JSONObject(preferences.getString("sure_spot", null) ?: return null)
@@ -191,19 +191,29 @@ class WeatherStore(
     val homeWhenAway: Place?
         get() = home?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
 
-    /** Whether the last weather there or at home is older than the person wants, by [late]. */
+    /** Whether the last weather at [place] or at home is older than the person wants, by [late], or still missing. */
     fun isRefreshDue(
         now: Instant = Instant.now(),
         late: Duration = Duration.ZERO,
     ): Boolean {
-        val place = place ?: return followsPhone
-
-        fun isDue(
-            place: Place,
-            forecast: Forecast?,
-        ) = forecast?.placeName != place.name || forecast.fetchedAt + refreshEvery + late <= now
-        return isDue(place, forecast) || homeWhenAway?.let { isDue(it, homeForecast) } ?: false
+        val home = homeWhenAway
+        return isForecastDue(now, late) || (home != null && homeForecast.isDue(home, now, late))
     }
+
+    /** As [isRefreshDue], whatever is known about home. */
+    fun isForecastDue(
+        now: Instant = Instant.now(),
+        late: Duration = Duration.ZERO,
+    ): Boolean {
+        val place = place ?: return followsPhone
+        return forecast.isDue(place, now, late)
+    }
+
+    private fun Forecast?.isDue(
+        place: Place,
+        now: Instant,
+        late: Duration,
+    ) = this?.placeName != place.name || fetchedAt + refreshEvery + late <= now
 
     /** How many hours the widget shows. */
     var hoursShown: Int

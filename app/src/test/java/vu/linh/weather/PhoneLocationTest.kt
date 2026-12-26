@@ -73,6 +73,16 @@ class PhoneLocationTest {
     }
 
     @Test
+    fun `asks GPS again far from where it last was sure, however small the steps`() {
+        val trenton = 40.22 to -74.76
+        val philadelphia = 39.95 to -75.17
+        find(guess = newYork, gps = newYork)
+        assertEquals(trenton, find(guess = trenton, gps = null))
+        assertEquals("near there, but not near New York", newYork, find(guess = philadelphia, gps = null))
+        assertEquals(1, gpsAsked)
+    }
+
+    @Test
     fun `stays where GPS last was sure while it sees nothing`() {
         find(guess = newYork, gps = newYork)
         assertEquals(newYork, find(guess = london, gps = null))
