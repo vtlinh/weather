@@ -469,8 +469,10 @@ class MainActivity : Activity() {
         val preview = findViewById<FrameLayout>(R.id.preview)
         preview.removeAllViews()
         preview.setBackgroundResource(if (store.look.transparency > 0) R.drawable.example_wallpaper else 0)
-        val height = WeatherWidget.designHeight(this) * resources.displayMetrics.density
-        preview.layoutParams = preview.layoutParams.apply { this.height = height.toInt() }
+        // Lower where it would leave too little room for the settings below it, as on a phone held sideways.
+        val height = minOf(WeatherWidget.designHeight(this), resources.configuration.screenHeightDp * PREVIEW_SHARE)
+        preview.layoutParams =
+            preview.layoutParams.apply { this.height = (height * resources.displayMetrics.density).toInt() }
         val arrows = mutableMapOf<Int, Start>()
         val widget = WeatherWidget.draw(this, start = start) { arrow, next -> arrows[arrow] = next }
         preview.addView(widget.apply(this, preview))
@@ -594,6 +596,9 @@ class MainActivity : Activity() {
         const val MAX_DAYS = 14
 
         const val MAX_HOURS = 48
+
+        /** The most of the screen's height that the widget at the top takes. */
+        const val PREVIEW_SHARE = 0.45f
 
         /** More get too small to read. */
         const val MAX_DAYS_PER_LINE = 7

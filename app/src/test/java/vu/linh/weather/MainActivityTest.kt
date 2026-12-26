@@ -20,6 +20,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
@@ -64,6 +65,40 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w320dp-h640dp-notnight-xhdpi", fontScale = 1.5f)
     fun `fits with large texts`() = checkScreen("app-large")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
+    fun `the widget stays while the settings scroll`() = checkWidgetStays("app-scrolled-light")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `the widget stays in the dark`() = checkWidgetStays("app-scrolled-dark")
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land-night-xhdpi")
+    fun `the widget leaves room for the settings on a phone held sideways`() = checkWidgetStays("app-sideways")
+
+    private fun checkWidgetStays(screenshot: String) {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.hoursShown = 12
+        val activity = offlineActivity().setup().get()
+        val screen = activity.window.decorView
+        val preview = activity.findViewById<View>(R.id.preview)
+        val settings = activity.findViewById<ScrollView>(R.id.settings)
+        val place = preview.placeOn(screen)
+        assertTrue("room for the settings", settings.height > screen.height * 0.4)
+
+        val frosted = activity.findViewById<View>(R.id.is_frosted)
+        frosted.requestRectangleOnScreen(Rect(0, 0, frosted.width, frosted.height), true)
+        assertTrue("scrolled", settings.scrollY > 0)
+        frosted.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(place, preview.placeOn(screen))
+        assertEquals("shows the change", View.VISIBLE, preview.findViewById<View>(R.id.frosting).visibility)
+        screen.saveScreenshot(screenshot)
+    }
 
     @Test
     fun `remembers the chosen days and refresh interval`() {
