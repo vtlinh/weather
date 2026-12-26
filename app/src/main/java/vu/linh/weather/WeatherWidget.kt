@@ -24,7 +24,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** The first day and the first hour that a widget shows, counted from today and from the next hour. */
+/** The first day and the first [Moment] that a widget shows, counted from today and from the next hour. */
 data class Start(
     val day: Int = 0,
     val hour: Int = 0,
@@ -78,7 +78,7 @@ class WeatherWidget : AppWidgetProvider() {
 
         /** In dp, the height widget.xml is drawn for, and what the hours add. */
         private const val DESIGN_HEIGHT = 118f
-        private const val HOURS_LINE_HEIGHT = 82f
+        private const val HOURS_LINE_HEIGHT = 102f
 
         /** The weights that widget.xml shares out to a line of days, for 58 of them: more of its height with a chance of rain. */
         private const val DAYS_WEIGHTS = 90f
@@ -95,8 +95,12 @@ class WeatherWidget : AppWidgetProvider() {
         /** In letters. A longer line, as of some warnings, would get too small to read centered below the temperature. */
         private const val CENTERED_LENGTH = 22
 
-        /** The weight of a column in widget_column.xml, where that of a gap in widget_gap.xml is 1. */
+        /** The weight of a column in widget_column.xml and widget_hour.xml, where that of a gap in widget_gap.xml is 1. */
         private const val COLUMN_WEIGHT = 4
+
+        /** Those of widget_hour.xml that lower a temperature on the curve, with how far each does. */
+        private val LOWERING =
+            mapOf(R.id.lower_by_8 to 8, R.id.lower_by_4 to 4, R.id.lower_by_2 to 2, R.id.lower_by_1 to 1)
 
         /** How late a refresh can be before the widget says when the weather is from. */
         private val REFRESH_MARGIN = Duration.ofHours(2)
@@ -198,7 +202,16 @@ class WeatherWidget : AppWidgetProvider() {
                 R.id.message,
                 R.id.temperature,
             )
-            look.paintArrows(context, views, R.id.earlier_days, R.id.later_days, R.id.earlier_hours, R.id.later_hours)
+            look.paintImages(
+                context,
+                views,
+                R.color.widget_day,
+                R.color.widget_day_light,
+                R.id.earlier_days,
+                R.id.later_days,
+                R.id.earlier_hours,
+                R.id.later_hours,
+            )
             val forecast = store.forecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
             val hasWeather = forecast != null && days.isNotEmpty()
@@ -206,9 +219,9 @@ class WeatherWidget : AppWidgetProvider() {
             views.setVisible(R.id.top, hasWeather)
             views.setVisible(R.id.weather, hasWeather)
             views.setVisible(R.id.message, !hasWeather)
-            val hours =
+            val timeline =
                 if (hasWeather) {
-                    forecast.weather.hoursFrom(
+                    forecast.weather.timelineFrom(
                         now,
                         store.hoursShown,
                         store.hourStep,
@@ -216,7 +229,7 @@ class WeatherWidget : AppWidgetProvider() {
                 } else {
                     emptyList()
                 }
-            views.setVisible(R.id.hours_line, hours.isNotEmpty())
+            views.setVisible(R.id.hours_line, timeline.isNotEmpty())
             if (forecast == null || days.isEmpty()) {
                 val choosePlace = store.place == null && !store.followsPhone
                 views.setTextViewText(
@@ -232,7 +245,7 @@ class WeatherWidget : AppWidgetProvider() {
 
             val unit = store.temperatureUnit
             val weather = forecast.weatherAt(now)
-            look.setIcon(context, views, R.id.icon, weather.condition, weather.isDay)
+            look.setIcon(context, views, R.id.icon, weather.condition, weather.currentMoon(now))
             views.setTextViewText(
                 R.id.temperature,
                 context.getString(R.string.degrees, unit.degrees(weather.temperature)),
@@ -262,11 +275,11 @@ class WeatherWidget : AppWidgetProvider() {
                 val homeWeather = home.weatherAt(now)
                 val temperature = context.getString(R.string.home_temperature, unit.degrees(homeWeather.temperature))
                 views.setTextViewText(R.id.home_temperature, temperature)
-                look.setIcon(context, views, R.id.home_icon, homeWeather.condition, homeWeather.isDay)
+                look.setIcon(context, views, R.id.home_icon, homeWeather.condition, homeWeather.currentMoon(now))
             }
 
             val dayLine = days.lineFrom(start.day, store.daysPerLine)
-            val hourLine = hours.lineFrom(start.hour, store.hoursPerLine)
+            val hourLine = timeline.lineFrom(start.hour, store.hoursPerLine)
             val shownStart = Start(dayLine.first, hourLine.first)
 
             /** An arrow that leads nowhere is hidden. */
@@ -287,32 +300,67 @@ class WeatherWidget : AppWidgetProvider() {
             dayLine.shown.forEach { day ->
                 // Also before the first, which stands beside the current weather.
                 views.addGaps(context, R.id.days, gapsFor(DAYS_WIDTH, dayLine.shown.size, dayLine.shown.size))
-                val column = drawDay(context, look, day, unit)
-                if (showsChance) column.showChance(context, day.chanceOfRain)
+                val column = drawDay(context, look, day, weather.moonAt(now), unit)
+                if (showsChance) column.showChance(context, R.string.percent, day.chanceOfRain)
                 views.addView(R.id.days, column)
             }
             showArrow(R.id.earlier_days, R.id.earlier_days_room, dayLine.earlier?.let { shownStart.copy(day = it) })
             showArrow(R.id.later_days, R.id.later_days_room, dayLine.later?.let { shownStart.copy(day = it) })
 
-            views.removeAllViews(R.id.hours)
-            hourLine.shown.forEachIndexed { index, hour ->
-                val others = hourLine.shown.size - 1
-                if (index > 0) views.addGaps(context, R.id.hours, gapsFor(HOURS_WIDTH, hourLine.shown.size, others))
-                val column = drawHour(context, look, hour, unit)
-                val dayBefore =
-                    hourLine.shown
-                        .getOrNull(index - 1)
-                        ?.time
-                        ?.toLocalDate()
-                val date = hour.time.toLocalDate()
-                column.setTextViewText(R.id.day, if (date == dayBefore) "" else date.weekdayText())
-                column.setVisible(R.id.day, true)
-                if (showsChance) column.showChance(context, hour.chanceOfRain)
-                views.addView(R.id.hours, column)
-            }
+            // Where the chance of rain goes, a sunset has its name. Level on every part of the timeline.
+            val hasChanceRow = showsChance || timeline.any { it is SunEvent }
+            showTimeline(context, look, views, weather, hourLine.shown, unit, showsChance, hasChanceRow)
             showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
             showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
             return views
+        }
+
+        /** Fills the line of hours with [shown]. */
+        private fun showTimeline(
+            context: Context,
+            look: WidgetLook,
+            views: RemoteViews,
+            weather: Weather,
+            shown: List<Moment>,
+            unit: TemperatureUnit,
+            showsChance: Boolean,
+            hasChanceRow: Boolean,
+        ) {
+            views.removeAllViews(R.id.hours)
+            if (shown.isEmpty()) return
+            val gaps = if (shown.size == 1) 0 else gapsFor(HOURS_WIDTH, shown.size, shown.size - 1)
+            val curve =
+                TemperatureCurve(
+                    shown.map { moment ->
+                        (moment as? Hour)?.let { unit.degrees(it.temperature) }
+                    },
+                )
+            shown.forEachIndexed { index, moment ->
+                if (index > 0) views.addGaps(context, R.id.hours, gaps)
+                val column = newHour(context, look)
+                val date = moment.time.toLocalDate()
+                val isSameDay = index > 0 && shown[index - 1].time.toLocalDate() == date
+                column.setTextViewText(R.id.day, if (isSameDay) "" else date.weekdayText())
+                column.setVisible(R.id.chance, hasChanceRow)
+                when (moment) {
+                    is SunEvent -> {
+                        column.showSun(context, look, moment)
+                    }
+
+                    is Hour -> {
+                        column.showHour(context, look, moment, weather.moonDuring(moment), unit)
+                        column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
+                        // Beside an umbrella, the number would get too small in a narrow column.
+                        val hasRoom = shown.size * COLUMN_WIDTH <= HOURS_WIDTH
+                        val format = if (hasRoom) R.string.umbrella_percent else R.string.percent
+                        if (showsChance) column.showChance(context, format, moment.chanceOfRain)
+                    }
+                }
+                views.addView(R.id.hours, column)
+            }
+            views.setVisible(R.id.curve_chance_room, hasChanceRow)
+            views.setImageViewBitmap(R.id.curve, curve.draw(context, HOURS_WIDTH, COLUMN_WEIGHT, gaps))
+            look.paintImages(context, views, R.color.widget_curve, R.color.widget_curve_light, R.id.curve)
         }
 
         /** The worst one, and how many others there are. */
@@ -363,56 +411,81 @@ class WeatherWidget : AppWidgetProvider() {
         /** An unknown [percent] keeps its place empty, so that the columns stay level. */
         private fun RemoteViews.showChance(
             context: Context,
+            format: Int,
             percent: Int?,
         ) {
-            setTextViewText(R.id.chance, percent?.let { context.getString(R.string.percent, it) }.orEmpty())
+            setTextViewText(R.id.chance, percent?.let { context.getString(format, it) }.orEmpty())
             setVisible(R.id.chance, true)
         }
 
-        private fun newColumn(
+        private fun newHour(
             context: Context,
             look: WidgetLook,
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_column)
+            val views = RemoteViews(context.packageName, R.layout.widget_hour)
+            paintColumn(context, look, views)
+            look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.day)
+            look.paintImages(context, views, R.color.widget_text, R.color.widget_text_light, R.id.dot)
+            return views
+        }
+
+        /** What a day and an hour have in common. */
+        private fun paintColumn(
+            context: Context,
+            look: WidgetLook,
+            views: RemoteViews,
+        ) {
             val texts = intArrayOf(R.id.time, R.id.temperatures)
             look.paintTexts(context, views, R.color.widget_text, R.color.widget_text_light, *texts)
-            look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.day)
             look.paintTexts(context, views, R.color.widget_chance, R.color.widget_chance_light, R.id.chance)
-            return views
         }
 
         private fun drawDay(
             context: Context,
             look: WidgetLook,
             day: Day,
+            moon: Moon,
             unit: TemperatureUnit,
         ): RemoteViews {
-            val views = newColumn(context, look)
+            val views = RemoteViews(context.packageName, R.layout.widget_column)
+            paintColumn(context, look, views)
             views.setTextViewText(
                 R.id.time,
                 if (day.isNight) context.getText(R.string.night) else day.date.weekdayText(),
             )
-            look.setIcon(context, views, R.id.icon, day.condition, !day.isNight)
+            look.setIcon(context, views, R.id.icon, day.condition, moon.takeIf { day.isNight })
             views.setTextViewText(R.id.temperatures, highLow(context, day, unit))
             views.setOnClickPendingIntent(R.id.column, DayActivity.open(context, day))
             return views
         }
 
-        private fun drawHour(
+        private fun RemoteViews.showHour(
             context: Context,
             look: WidgetLook,
             hour: Hour,
+            moon: Moon?,
             unit: TemperatureUnit,
-        ): RemoteViews {
-            val views = newColumn(context, look)
-            views.setTextViewText(R.id.time, hour.time.hourText(context))
-            look.setIcon(context, views, R.id.icon, hour.condition, hour.isDay)
-            views.setTextViewText(
-                R.id.temperatures,
-                context.getString(R.string.degrees, unit.degrees(hour.temperature)),
-            )
-            return views
+        ) {
+            setTextViewText(R.id.time, hour.time.hourText(context))
+            look.setIcon(context, this, R.id.icon, hour.condition, moon)
+            setVisible(R.id.dot, true)
+            setTextViewText(R.id.temperatures, context.getString(R.string.degrees, unit.degrees(hour.temperature)))
         }
+
+        private fun RemoteViews.showSun(
+            context: Context,
+            look: WidgetLook,
+            event: SunEvent,
+        ) {
+            setTextViewText(R.id.time, event.time.toLocalTime().minuteText(context))
+            setImageViewResource(R.id.icon, if (event.isSunrise) R.drawable.sunrise else R.drawable.sunset)
+            val label = if (event.isSunrise) R.string.sunrise_label else R.string.sunset_label
+            setTextViewText(R.id.chance, context.getText(label))
+            look.paintTexts(context, this, R.color.widget_day, R.color.widget_day_light, R.id.chance)
+        }
+
+        private fun RemoteViews.lowerBy(depth: Int) =
+            LOWERING.forEach { (space, height) -> setVisible(space, depth and height != 0) }
 
         /** The high, then the low, smaller and lighter. One text, so that both shrink together to fit. */
         private fun highLow(

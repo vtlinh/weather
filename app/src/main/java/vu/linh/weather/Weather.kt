@@ -38,9 +38,19 @@ data class Day(
     val sunset: LocalTime? = null,
 )
 
-data class Hour(
+/** What the widget's line of hours shows side by side. */
+sealed interface Moment {
     /** The local time at the place. */
-    val time: LocalDateTime,
+    val time: LocalDateTime
+}
+
+data class SunEvent(
+    override val time: LocalDateTime,
+    val isSunrise: Boolean,
+) : Moment
+
+data class Hour(
+    override val time: LocalDateTime,
     val condition: Condition,
     val isDay: Boolean,
     val temperature: Double,
@@ -51,7 +61,7 @@ data class Hour(
     /** In km/h. Null when it isn't known, as with [uvIndex]. */
     val gusts: Double? = null,
     val uvIndex: Double? = null,
-) {
+) : Moment {
     /** Wet, and more likely than not. A chance that isn't known counts as one. */
     val isLikelyWet: Boolean
         get() = condition.isWet && (chanceOfRain ?: 100) >= 50
@@ -82,6 +92,7 @@ data class Weather(
     private val hours: List<Hour>,
     /** Whether its temperatures are what they feel like. */
     val isFelt: Boolean = false,
+    private val isSouthern: Boolean = false,
 ) {
     /** With what a weather station sees now, when one does, in place of the model's estimate. */
     fun seenAs(observed: Condition?): Weather = if (observed == null) this else copy(condition = observed)
@@ -208,7 +219,37 @@ data class Weather(
         return hours.filter { it.time > current }.filterIndexed { index, _ -> (index + 1) % step == 0 }.take(count)
     }
 
+    /** The [hoursFrom] now on, and between them the sunrises and sunsets, unless the hours are too far apart for those. */
+    fun timelineFrom(
+        now: Instant,
+        count: Int,
+        step: Int = 1,
+    ): List<Moment> {
+        val hours = hoursFrom(now, count, step)
+        if (hours.isEmpty() || step > MAX_STEP_WITH_SUN) return hours
+        val current = now.atZone(zone).toLocalDateTime()
+        val sun =
+            forecast.flatMap { day ->
+                listOfNotNull(
+                    day.sunrise?.let { SunEvent(day.date.atTime(it), isSunrise = true) },
+                    day.sunset?.let { SunEvent(day.date.atTime(it), isSunrise = false) },
+                )
+            }
+        return (hours + sun.filter { it.time > current && it.time < hours.last().time }).sortedBy(Moment::time)
+    }
+
+    /** The moon now, and null by day. */
+    fun currentMoon(now: Instant): Moon? = if (isDay) null else moonAt(now)
+
+    /** The moon of that night hour, and null by day. */
+    fun moonDuring(hour: Hour): Moon? = if (hour.isDay) null else moonAt(hour.time.atZone(zone).toInstant())
+
+    fun moonAt(time: Instant): Moon = Moon(Moon.angleAt(time), isSouthern)
+
     companion object {
+        /** In hours. Further apart, there would be about as many sunrises and sunsets as hours. */
+        private const val MAX_STEP_WITH_SUN = 6
+
         /** Hours of the day that the person gets up and goes to bed. */
         const val MORNING = 7
         private const val BEDTIME = 21
@@ -233,28 +274,31 @@ enum class TemperatureUnit(
     fun speed(kmPerHour: Double): Int = (if (this == CELSIUS) kmPerHour else kmPerHour / 1.609344).roundToInt()
 }
 
-/** The icons for a light background are the same with darker clouds and a darker moon. */
+/** The icons for a light background are the same with darker clouds. Those with a [moonSpot] show the moon at night, the others look the same as by day. */
 enum class Condition(
     val label: Int,
-    private val dayIcon: Int,
-    private val lightDayIcon: Int,
-    private val nightIcon: Int = dayIcon,
-    private val lightNightIcon: Int = lightDayIcon,
+    val dayIcon: Int,
+    val lightDayIcon: Int,
+    val moonSpot: MoonSpot? = null,
     val isWet: Boolean = false,
 ) {
     CLEAR(
         R.string.clear,
         R.drawable.weather_clear_day,
         R.drawable.weather_clear_day,
-        R.drawable.weather_clear_night,
-        R.drawable.weather_on_light_clear_night,
+        MoonSpot(24f, 24f, radius = 17f),
     ),
     PARTLY_CLOUDY(
         R.string.partly_cloudy,
         R.drawable.weather_partly_cloudy_day,
         R.drawable.weather_on_light_partly_cloudy_day,
-        R.drawable.weather_partly_cloudy_night,
-        R.drawable.weather_on_light_partly_cloudy_night,
+        MoonSpot(
+            33.5f,
+            13.5f,
+            radius = 10f,
+            R.drawable.weather_night_clouds,
+            R.drawable.weather_on_light_night_clouds,
+        ),
     ),
     CLOUDY(R.string.cloudy, R.drawable.weather_cloudy, R.drawable.weather_on_light_cloudy),
     FOG(R.string.fog, R.drawable.weather_fog, R.drawable.weather_on_light_fog),
@@ -273,16 +317,6 @@ enum class Condition(
         isWet = true,
     ),
     ;
-
-    fun icon(
-        isDay: Boolean,
-        isOnLight: Boolean,
-    ): Int =
-        if (isOnLight) {
-            if (isDay) lightDayIcon else lightNightIcon
-        } else {
-            if (isDay) dayIcon else nightIcon
-        }
 
     companion object {
         /** From a WMO weather code, as listed at https://open-meteo.com/en/docs. */

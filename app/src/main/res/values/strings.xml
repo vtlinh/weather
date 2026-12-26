@@ -67,6 +67,9 @@
     <string name="day_summary">%1$s, %2$d° / %3$d°</string>
     <string name="sunrise">Sunrise %1$s</string>
     <string name="sunset">Sunset %1$s</string>
+    <!-- Between two hours of the widget, below the time. -->
+    <string name="sunrise_label">Sunrise</string>
+    <string name="sunset_label">Sunset</string>
     <string name="gusts_column">Gusts</string>
     <string name="uv_column">UV</string>
     <!-- Below the current weather, while they are unusual. -->
@@ -110,6 +113,8 @@
     <string name="color_orange">Orange</string>
     <string name="frosted_glass">Frosted glass</string>
     <string name="percent">%1$d%%</string>
+    <!-- The chance of rain. What follows the umbrella asks for its plain sign, not the colored one. -->
+    <string name="umbrella_percent">☂\uFE0E %1$d%%</string>
     <string name="shows_home">Also show home when I\'m in another state or country</string>
     <string name="home_temperature">Home %1$d°</string>
     <string name="add_widget">Add the widget to the home screen</string>

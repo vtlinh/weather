@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
@@ -26,6 +27,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
@@ -154,7 +156,8 @@ class WeatherWidgetTest {
         assertEquals(listOf(2, 0, null), listOf(6, 2, 0).map { dayAfter(R.id.earlier_days, it)?.day })
         assertEquals(6, dayAfter(R.id.later_days, 0)?.hour)
 
-        val end = draw(384f, 182f, "widget-at-the-end", start = Start(day = 6, hour = 18))
+        // 24 hours, a sunset and a sunrise, of which a line shows six.
+        val end = draw(384f, 182f, "widget-at-the-end", start = Start(day = 6, hour = 20))
         for ((arrow, isShown) in mapOf(
             R.id.earlier_days to true,
             R.id.later_days to false,
@@ -224,7 +227,7 @@ class WeatherWidgetTest {
         store.hoursShown = 4
         store.hourStep = 3
         val line = draw(384f, 180f, "widget-every-3-hours").findViewById<ViewGroup>(R.id.hours)
-        assertEquals(listOf("12 PM", "3 PM", "6 PM", "9 PM"), line.textsIn(R.id.time))
+        assertEquals(listOf("12 PM", "3 PM", "4:33 PM", "6 PM", "9 PM"), line.textsIn(R.id.time))
     }
 
     private fun View.textsIn(id: Int) = shownTextViews().filter { it.id == id }.map { it.text.toString() }
@@ -239,8 +242,109 @@ class WeatherWidgetTest {
             draw(384f, 200f, "widget-hours-from-$hour", start = Start(hour = hour))
                 .findViewById<View>(R.id.hours)
                 .textsIn(R.id.day)
-        assertEquals(listOf("Wed", "", "", "", "Thu", ""), daysAt(0))
-        assertEquals(listOf("Thu", "", "", "", "", "Fri"), daysAt(7))
+        // 12, 3, 4:33, 6 and 9 PM, then midnight.
+        assertEquals(listOf("Wed", "", "", "", "", "Thu"), daysAt(0))
+        assertEquals(listOf("Thu", "", "", "", "", ""), daysAt(7))
+        assertEquals(listOf("Thu", "", "", "Fri", "", ""), daysAt(12))
+    }
+
+    private fun View.middleOf(id: Int): Float {
+        val view = findViewById<View>(id)
+        val place = Rect(0, 0, view.width, view.height)
+        (this as ViewGroup).offsetDescendantRectToMyCoords(view, place)
+        return place.exactCenterY()
+    }
+
+    @Test
+    fun `shows sunset between the hours, and the temperatures on a curve`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 24
+        store.showsChanceOfRain = true
+        for (look in listOf(WidgetLook(), WidgetLook(WidgetTheme.LIGHT))) {
+            store.look = look
+            val widget = draw(384f, 220f, "widget-timeline-${look.theme.name.lowercase()}", start = Start(hour = 4))
+            widget.assertNothingClipped("timeline")
+            val columns = widget.findViewById<ViewGroup>(R.id.hours).columns()
+            assertEquals(
+                listOf("2 PM", "3 PM", "4 PM", "4:33 PM", "5 PM", "6 PM"),
+                columns.map { it.findViewById<TextView>(R.id.time).text.toString() },
+            )
+            assertEquals("Sunset", columns[3].findViewById<TextView>(R.id.chance).text.toString())
+            val hours = columns.filterIndexed { index, _ -> index != 3 }
+
+            fun degreesOf(column: View) =
+                column
+                    .findViewById<TextView>(R.id.temperatures)
+                    .text
+                    .toString()
+                    .removeSuffix("°")
+                    .toInt()
+
+            // The line passes through the middle of every dot.
+            val line = widget.findViewById<ImageView>(R.id.curve)
+            val picture = (line.drawable as BitmapDrawable).bitmap
+            for (column in hours) {
+                val x = (column.left + column.width / 2) * picture.width / line.width
+                val drawn = (0 until picture.height).filter { Color.alpha(picture.getPixel(x, it)) > 128 }
+                val y = line.top + (drawn.average() + 0.5) * line.height / picture.height
+                assertEquals("${degreesOf(column)}", column.middleOf(R.id.dot).toDouble(), y, 3.0)
+            }
+            for ((one, other) in hours.zipWithNext()) {
+                val rise = one.middleOf(R.id.dot) - other.middleOf(R.id.dot)
+                assertEquals(degreesOf(other).compareTo(degreesOf(one)), rise.compareTo(0f))
+            }
+        }
+    }
+
+    @Test
+    fun `shows the moon as it is that night, also behind clouds`() {
+        store.hoursShown = 6
+
+        /** December 23 has a full moon. */
+        fun litAfter(days: Long): Int {
+            val night = SAMPLE_TIME.plus(Duration.ofDays(days))
+            val json = JSONObject(sampleFrom(LocalDate.of(2026, 12, 23).plusDays(days)))
+            json.getJSONObject("current").put("is_day", 0).put("weather_code", 0)
+            val hourly = json.getJSONObject("hourly")
+            for (hour in 0 until hourly.getJSONArray("time").length()) {
+                hourly.getJSONArray("is_day").put(hour, 0)
+                hourly.getJSONArray("weather_code").put(hour, if (hour % 2 == 0) 0 else 2)
+            }
+            store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), night))
+            for (theme in listOf(WidgetTheme.LIGHT, WidgetTheme.DARK)) {
+                store.look = WidgetLook(theme)
+                draw(384f, 220f, "widget-moon-$days-${theme.name.lowercase()}", night)
+            }
+            return litPixels(draw(384f, 220f, "widget-moon-$days", night).findViewById(R.id.icon))
+        }
+        val lit = listOf(0L, 4L, 8L, 12L, 16L).map(::litAfter)
+        assertEquals("$lit", lit.sortedDescending(), lit)
+        assertEquals("$lit", lit.size, lit.distinct().size)
+        assertTrue("$lit", litAfter(24) > lit.last())
+    }
+
+    private fun litPixels(icon: ImageView): Int {
+        val moon = (icon.drawable as BitmapDrawable).bitmap
+        return (0 until moon.width).sumOf { x ->
+            (0 until moon.height).count { Color.alpha(moon.getPixel(x, it)) > 200 }
+        }
+    }
+
+    @Test
+    fun `leaves the sun out where it doesn't rise, and with hours far apart`() {
+        store.hoursShown = 12
+        store.hoursPerLine = 12
+        store.hourStep = 8
+
+        fun hasSun() = draw(384f, 220f, "widget-sunless").textsIn(R.id.chance).any { "Sun" in it }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        assertFalse(hasSun())
+        store.hourStep = 1
+        assertTrue(hasSun())
+        val sunless = JSONObject(sample("forecast.json"))
+        sunless.getJSONObject("daily").apply { listOf("sunrise", "sunset").forEach(::remove) }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sunless.toString(), SAMPLE_TIME))
+        assertFalse(hasSun())
     }
 
     @Test
@@ -255,6 +359,7 @@ class WeatherWidgetTest {
         assertEquals("28°", widget.textsIn(R.id.temperature).single())
         assertEquals("34°27°", widget.textsIn(R.id.temperatures).first())
         assertEquals(4 + 6, widget.textsIn(R.id.chance).count { it.endsWith("%") })
+        assertTrue(widget.textsIn(R.id.chance).last().startsWith("☂"))
         draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
         draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
         // A forecast from before the update has neither.
