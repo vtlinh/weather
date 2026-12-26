@@ -59,9 +59,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   `WidgetLook`. A text's shadow doesn't switch with the phone's theme until the widget is drawn again.
 - An app can't move anything in a widget, but the launcher runs a progress bar without end. So each moving part of the
   weather in the background (`Sky.kt`, `SkyLayer` in `styles.xml`) is one, whose drawable moves by exactly one tile of its
-  picture, or twinkles or flashes in steps. An animation in a layout (`layoutAnimation`) works too, but is over for good once the launcher takes the
-  widget off its page, as while the person drags it. The launcher draws nothing while another app is open or the
-  screen is off, but goes on while the person looks at another page of the home screen.
+  picture, or twinkles or flashes in steps. An animation in a layout (`layoutAnimation`) works too, but is over for good
+  once the launcher takes the widget off its page, as while the person drags it. Android draws no frames for it while
+  another app, another page of the home screen or no screen at all is showing. It tells a widget nothing about pages.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
 - Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
