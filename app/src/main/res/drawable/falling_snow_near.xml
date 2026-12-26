@@ -2,7 +2,7 @@
 <!-- As falling_rain_far.xml. -->
 <rotate xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/sky_snow_near"
-    android:fromDegrees="0.0178603"
+    android:fromDegrees="0.0190510"
     android:pivotX="-20000%"
     android:pivotY="50%"
-    android:toDegrees="0.0535808" />
+    android:toDegrees="0.0476274" />

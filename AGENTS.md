@@ -56,7 +56,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   widget and doesn't let an app read it, so frosted glass is only a sheen, grain and an edge (`widget_frosting.xml`).
 - An app can't move anything in a widget, but the launcher runs a progress bar without end. So each moving part of the
   weather in the background (`Sky.kt`, `SkyLayer` in `styles.xml`) is one, whose drawable moves by exactly one tile of its
-  picture. An animation in a layout (`layoutAnimation`) works too, but is over for good once the launcher takes the
+  picture, or twinkles or flashes in steps. An animation in a layout (`layoutAnimation`) works too, but is over for good once the launcher takes the
   widget off its page, as while the person drags it. The launcher draws nothing while another app is open or the
   screen is off, but goes on while the person looks at another page of the home screen.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,

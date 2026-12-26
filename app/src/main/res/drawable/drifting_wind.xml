@@ -2,7 +2,7 @@
 <!-- As drifting_clouds_cover.xml. -->
 <rotate xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/sky_wind"
-    android:fromDegrees="0.0159554"
+    android:fromDegrees="0.0179498"
     android:pivotX="50%"
     android:pivotY="20000%"
-    android:toDegrees="0.1116877" />
+    android:toDegrees="0.0897490" />

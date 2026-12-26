@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RotateDrawable
 import android.os.Looper
 import android.os.PowerManager
@@ -67,11 +68,11 @@ class SkyTest {
         return widget
     }
 
-    private fun View.layOut() {
+    private fun View.layOut(width: Int = 384) {
         val density = resources.displayMetrics.density
 
         fun exactly(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
-        measure(exactly(384), exactly(200))
+        measure(exactly(width), exactly(200))
         layout(0, 0, measuredWidth, measuredHeight)
     }
 
@@ -189,6 +190,34 @@ class SkyTest {
             }
         }
         assertTrue("turning, and as good as straight", seen == setOf(0, 30))
+    }
+
+    @Test
+    fun `reaches the edges of a widget as wide as a phone on its side`() {
+        for (condition in listOf(Condition.FOG, Condition.THUNDERSTORM, Condition.SNOW)) {
+            save(condition, gusts = 70)
+            val widget = show()
+            widget.layOut(width = 960)
+            for ((name, layer) in skyLayers().zip(widget.layers())) {
+                val turning = (layer as ProgressBar).indeterminateDrawable as? RotateDrawable ?: continue
+                // A color instead of the picture, which has gaps of its own.
+                turning.drawable = ColorDrawable(Color.RED)
+                turning.setBounds(0, 0, layer.width, layer.height)
+                for (level in listOf(0, 10_000)) {
+                    turning.level = level
+                    val picture = Bitmap.createBitmap(widget.width, widget.height, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(picture)
+                    canvas.translate(layer.left.toFloat(), layer.top.toFloat())
+                    canvas.concat(layer.matrix)
+                    turning.draw(canvas)
+                    for (x in listOf(0, picture.width - 1)) {
+                        for (y in listOf(0, picture.height - 1)) {
+                            assertTrue("$name $condition $level $x $y", Color.red(picture.getPixel(x, y)) > 0)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun View.isMoving() = layers().any { it is ProgressBar }

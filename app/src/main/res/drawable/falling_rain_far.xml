@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Moves down by the 240dp of its picture's tile. The only movement a drawable has is turning, which around a point this far
-     away is as good as straight. It turns by 240dp / (200.5 * 1920dp), for the size that SkyLayer has in styles.xml.
+     away is as good as straight. It turns by 240dp / (200.5 * 2400dp), for the size that SkyLayer has in styles.xml.
      It can't start at 0, because Android takes a sine below 1/4096 for none. -->
 <rotate xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/sky_rain_far"
-    android:fromDegrees="0.0178603"
+    android:fromDegrees="0.0190510"
     android:pivotX="-20000%"
     android:pivotY="50%"
-    android:toDegrees="0.0535808" />
+    android:toDegrees="0.0476274" />

@@ -116,8 +116,8 @@
       its own proportions instead of filling this size.
     -->
     <style name="SkyLayer" parent="">
-        <item name="android:layout_width">1920dp</item>
-        <item name="android:layout_height">1440dp</item>
+        <item name="android:layout_width">2400dp</item>
+        <item name="android:layout_height">1920dp</item>
         <item name="android:layout_gravity">center</item>
         <item name="android:importantForAccessibility">no</item>
         <item name="android:indeterminate">true</item>
