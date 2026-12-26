@@ -4,6 +4,7 @@ Prints everything as one JSON object, answers unchanged. The repository and its 
 that is printed may say which airports these are, and an error may not show a URL, which holds a place or a key.
 """
 
+import http.client
 import json
 import os
 import sys
@@ -49,7 +50,7 @@ def fetch_forecasts(positions):
                 answers[station] = fetch_json(url)
             except urllib.error.HTTPError as error:
                 print(f"::warning::{service} answered {error.code}", file=sys.stderr)
-            except (OSError, ValueError) as error:
+            except (OSError, http.client.HTTPException, ValueError) as error:
                 print(f"::warning::{service} failed: {type(error).__name__}", file=sys.stderr)
     return forecasts
 
