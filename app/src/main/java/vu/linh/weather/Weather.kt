@@ -67,6 +67,8 @@ data class Hour(
     override val time: LocalDateTime,
     /** What is forecast. [Weather.shownDuring] is what to show. */
     val condition: Condition,
+    /** What its clouds alone look like, whatever falls from them. */
+    val dryCondition: Condition,
     val isDay: Boolean,
     val temperature: Double,
     /** As in [Day]. */
@@ -80,10 +82,20 @@ data class Hour(
     /** Wet, and more likely than not. A chance that isn't known counts as one. */
     val isLikelyWet: Boolean
         get() = condition.isWet && (chanceOfRain ?: 100) >= LIKELY
+
+    /**
+     * What is forecast, but not light rain that a [chance] this low makes unlikely. Heavier rain, snow and storms stay,
+     * because not to be ready for those costs more.
+     */
+    fun conditionAt(chance: Int?): Condition =
+        if (condition == Condition.LIGHT_RAIN && chance != null && chance < UNLIKELY) dryCondition else condition
 }
 
 /** In percent, the lowest chance of rain or snow that counts as likely. */
 private const val LIKELY = 50
+
+/** In percent. Below it, light rain counts as unlikely. */
+private const val UNLIKELY = 20
 
 /** In °C. Up to here, what falls is mostly snow. */
 private const val SNOW_TEMPERATURE = 1.0
@@ -137,7 +149,8 @@ data class Weather(
     /** With what was forecast for the hour of [now], or unchanged when the forecast doesn't reach it. */
     fun forecastFor(now: Instant): Weather {
         val hour = hourAt(now) ?: return this
-        return copy(temperature = hour.temperature, condition = hour.condition, isDay = hour.isDay)
+        val condition = hour.conditionAt(hour.chanceOfRain)
+        return copy(temperature = hour.temperature, condition = condition, isDay = hour.isDay)
     }
 
     /** The forecast for the hour of [now]. Null when it doesn't reach it. */
@@ -214,15 +227,15 @@ data class Weather(
     ): Day? {
         val within = hours.filter { it.time >= start && it.time < end }
         if (within.firstOrNull()?.time != start || within.last().time != end.minusHours(1)) return null
-        val hoursOf = within.groupingBy(Hour::condition).eachCount()
-        // Of two that are as common, the worse one, which comes later in the list of them.
-        val mostCommon = hoursOf.entries.maxWith(compareBy({ it.value }, { it.key })).key
         val chance =
             within
                 .mapNotNull(Hour::chanceOfRain)
                 .takeIf { it.isNotEmpty() }
                 ?.average()
                 ?.roundToInt()
+        val hoursOf = within.groupingBy { it.conditionAt(chance) }.eachCount()
+        // Of two that are as common, the worse one, which comes later in the list of them.
+        val mostCommon = hoursOf.entries.maxWith(compareBy({ it.value }, { it.key })).key
         return Day(
             date = start.toLocalDate(),
             condition = mostCommon.withChance(chance, within.map(::measured).average()),
@@ -232,8 +245,9 @@ data class Weather(
         )
     }
 
-    /** The weather to show for [hour]: a dry one doesn't look dry when rain or snow is likely. */
-    fun shownDuring(hour: Hour): Condition = hour.condition.withChance(hour.chanceOfRain, measured(hour))
+    /** The weather to show for [hour]: what is forecast, made to fit its chance of rain or snow. */
+    fun shownDuring(hour: Hour): Condition =
+        hour.conditionAt(hour.chanceOfRain).withChance(hour.chanceOfRain, measured(hour))
 
     private fun measured(hour: Hour): Double = hour.temperature - if (isFelt) hour.feltDifference else 0.0
 
