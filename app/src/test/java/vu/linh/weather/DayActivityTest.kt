@@ -154,7 +154,7 @@ class DayActivityTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi")
     fun `shows the warnings of the day, and all of their text after a tap`() {
         checkWarnings("light")
     }
@@ -166,6 +166,7 @@ class DayActivityTest {
     }
 
     private fun checkWarnings(theme: String) {
+        store.look = WidgetLook(WidgetTheme.PHONE)
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.saveWarnings(NEW_YORK, WeatherGov.parseWarnings(sample("us_warnings.json")))
