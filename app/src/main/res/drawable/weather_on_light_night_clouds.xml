@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Moon.kt draws the moon behind them. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
-    <path
-        android:fillColor="#E0B04A"
-        android:pathData="M31,3 A10,10 0 1,0 43,16 A8.5,8.5 0 0,1 31,3 Z" />
     <path android:pathData="M4.61,21.26 a9.03,9.03 0 1,0 18.06,0 a9.03,9.03 0 1,0 -18.06,0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
