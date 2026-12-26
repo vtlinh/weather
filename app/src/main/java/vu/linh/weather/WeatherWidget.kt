@@ -196,7 +196,6 @@ class WeatherWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget)
             val store = WeatherStore(context)
             val look = store.look
-            look.paintBackground(views)
             look.paintTexts(
                 context,
                 views,
@@ -220,6 +219,7 @@ class WeatherWidget : AppWidgetProvider() {
             val forecast = store.forecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
             val hasWeather = forecast != null && days.isNotEmpty()
+            look.paintBackground(context, views, if (hasWeather) forecast.weatherAt(now) else null, now)
             // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
             views.setVisible(R.id.top, hasWeather)
             views.setVisible(R.id.weather, hasWeather)

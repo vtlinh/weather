@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A glow from the top right corner. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:centerColor="#1FFFFFFF"
+        android:centerX="1"
+        android:centerY="0"
+        android:endColor="#00FFFFFF"
+        android:gradientRadius="90%p"
+        android:startColor="#59FFFFFF"
+        android:type="radial" />
+</shape>

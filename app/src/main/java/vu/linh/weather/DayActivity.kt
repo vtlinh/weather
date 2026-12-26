@@ -44,7 +44,7 @@ class DayActivity : Activity() {
             return
         }
         setContentView(R.layout.activity_day)
-        window.setBackgroundDrawable(store.look.windowBackground(this))
+        window.setBackgroundDrawable(store.look.windowBackground(this, day))
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setText(R.id.place, forecast.placeName)
         val weather = forecast.weather

@@ -244,23 +244,42 @@
                         style="@style/RowChoice" />
                 </LinearLayout>
 
-                <TextView
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/sky_background"
+                        android:text="@string/sky_background" />
+
+                    <Spinner
+                        android:id="@id/sky_background"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/background_color_group"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/background_color"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
+                    android:orientation="vertical">
 
-                <!-- MainActivity fills it with a circle for each color. It reaches into the card's padding, to
-                     make them easier to hit. -->
-                <LinearLayout
-                    android:id="@+id/background_colors"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginStart="-8dp"
-                    android:layout_marginEnd="-8dp"
-                    android:orientation="horizontal" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/background_color"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp" />
+
+                    <!-- MainActivity fills it with a circle for each color. It reaches into the card's padding, to
+                         make them easier to hit. -->
+                    <LinearLayout
+                        android:id="@+id/background_colors"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginStart="-8dp"
+                        android:layout_marginEnd="-8dp"
+                        android:orientation="horizontal" />
+                </LinearLayout>
 
                 <Switch
                     android:id="@+id/is_frosted"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As drifting_clouds_cover.xml. -->
+<rotate xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/sky_clouds_patches"
+    android:fromDegrees="0.0179498"
+    android:pivotX="50%"
+    android:pivotY="20000%"
+    android:toDegrees="0.0897490" />

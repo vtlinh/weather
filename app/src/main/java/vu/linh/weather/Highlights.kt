@@ -6,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Gusts from here on bend umbrellas, in km/h. */
-private const val STRONG_GUSTS = 50.0
+const val STRONG_GUSTS = 50.0
 
 /** What the World Health Organization calls high. */
 private const val HIGH_UV = 6

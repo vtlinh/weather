@@ -107,4 +107,31 @@
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">14sp</item>
     </style>
+
+    <!--
+      A moving picture in the widget's background, which only the launcher can move. A progress bar without a known end
+      does that by itself: it goes through the levels of its picture again and again, also after the launcher took it off
+      the screen and put it back. It reaches far over the widget's sides, for the way that the picture moves and so that
+      Sky.kt can tilt it. Were it "indeterminateOnly", as a progress bar is by default, Android would draw the picture in
+      its own proportions instead of filling this size.
+    -->
+    <style name="SkyLayer" parent="">
+        <item name="android:layout_width">2400dp</item>
+        <item name="android:layout_height">1920dp</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:indeterminate">true</item>
+        <item name="android:indeterminateOnly">false</item>
+        <item name="android:indeterminateBehavior">repeat</item>
+        <item name="android:interpolator">@android:anim/linear_interpolator</item>
+    </style>
+
+    <!-- Around the top right corner. -->
+    <style name="SkyLayer.Sun">
+        <item name="android:layout_width">480dp</item>
+        <item name="android:layout_height">480dp</item>
+        <item name="android:layout_gravity">top|right</item>
+        <item name="android:layout_marginTop">-240dp</item>
+        <item name="android:layout_marginRight">-240dp</item>
+    </style>
 </resources>

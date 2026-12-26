@@ -94,6 +94,14 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-look")
         assertEquals(WidgetTheme.entries.size, activity.resources.getStringArray(R.array.theme_choices).size)
+
+        activity.findViewById<Spinner>(R.id.sky_background).setSelection(2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(SkyBackground.MOVING, store.look.sky)
+        val colors = activity.findViewById<View>(R.id.background_color_group)
+        assertEquals("the weather replaces the color", View.GONE, colors.visibility)
+        activity.window.decorView.saveScreenshot("app-sky")
+        assertEquals(SkyBackground.entries.size, activity.resources.getStringArray(R.array.sky_choices).size)
     }
 
     @Test

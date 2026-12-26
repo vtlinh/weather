@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Too small for anyone to see the steps. -->
+<level-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:maxLevel="1250">
+        <bitmap
+            android:alpha="0.35"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="2500">
+        <bitmap
+            android:alpha="0.44"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="3750">
+        <bitmap
+            android:alpha="0.53"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="5000">
+        <bitmap
+            android:alpha="0.62"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="6250">
+        <bitmap
+            android:alpha="0.71"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="7500">
+        <bitmap
+            android:alpha="0.8"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="8750">
+        <bitmap
+            android:alpha="0.9"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+    <item android:maxLevel="10000">
+        <bitmap
+            android:alpha="1"
+            android:src="@drawable/tile_stars_twinkling"
+            android:tileMode="repeat" />
+    </item>
+</level-list>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sky_layer"
+    style="@style/SkyLayer"
+    android:indeterminateDrawable="@drawable/falling_rain_near"
+    android:indeterminateDuration="430" />

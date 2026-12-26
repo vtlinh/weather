@@ -157,6 +157,11 @@ class MainActivity : Activity() {
             changeLook { copy(theme = WidgetTheme.entries[it]) }
         }
 
+        val skyLabels = resources.getStringArray(R.array.sky_choices).toList()
+        choose(R.id.sky_background, skyLabels, store.look.sky.ordinal) {
+            changeLook { copy(sky = SkyBackground.entries[it]) }
+        }
+
         val colors = findViewById<LinearLayout>(R.id.background_colors)
         for (color in BackgroundColor.entries) {
             val circle = ImageView(this)
@@ -183,6 +188,9 @@ class MainActivity : Activity() {
         val look = store.look
         val isLight = look.isLight(this)
         val circles = findViewById<LinearLayout>(R.id.background_colors)
+        // The weather takes the place of the color.
+        findViewById<View>(R.id.background_color_group).visibility =
+            if (look.sky == SkyBackground.OFF) View.VISIBLE else View.GONE
         for ((index, color) in BackgroundColor.entries.withIndex()) {
             val circle = circles.getChildAt(index) as ImageView
             circle.isSelected = color == look.background

@@ -1,11 +1,13 @@
 package vu.linh.weather
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.widget.RemoteViews
+import java.time.Instant
 
 /** Whether the widget has light text on a dark background or the other way around. */
 enum class WidgetTheme {
@@ -37,23 +39,63 @@ data class WidgetLook(
     val theme: WidgetTheme = WidgetTheme.DARK,
     val background: BackgroundColor = BackgroundColor.PLAIN,
     val isFrosted: Boolean = false,
+    val sky: SkyBackground = SkyBackground.OFF,
 ) {
     fun isLight(context: Context): Boolean =
         theme == WidgetTheme.LIGHT ||
             (theme == WidgetTheme.PHONE && !context.resources.configuration.isNightModeActive)
 
-    /** The widget's background, for a window over the home screen, with room to the edges of the screen. */
-    fun windowBackground(context: Context): Drawable {
+    /**
+     * The widget's background, for a window over the home screen, with room to the edges of the screen. When the weather
+     * is the background, it has the color of the sky of that [day].
+     */
+    fun windowBackground(
+        context: Context,
+        day: Day,
+    ): Drawable {
+        val shownSky = if (sky == SkyBackground.OFF) null else day.sky()
         val color = checkNotNull(context.getDrawable(R.drawable.widget_background)).mutate()
-        color.setTint(if (isLight(context)) background.light else background.dark)
+        color.setTint(
+            if (isLight(context)) shownSky?.light ?: background.light else shownSky?.dark ?: background.dark,
+        )
         val frosting = if (isFrosted) context.getDrawable(R.drawable.widget_frosting) else null
         val room = (16 * context.resources.displayMetrics.density).toInt()
         return InsetDrawable(LayerDrawable(listOfNotNull(color, frosting).toTypedArray()), room)
     }
 
-    fun paintBackground(views: RemoteViews) {
-        views.setThemedColor(R.id.background_color, "setColorFilter", background.dark, background.light)
+    /** With the weather [now] when the person wants that and there is any, else with the color they chose. */
+    fun paintBackground(
+        context: Context,
+        views: RemoteViews,
+        weather: Weather?,
+        now: Instant,
+    ) {
+        val shownSky = if (sky == SkyBackground.OFF) null else weather?.sky(now)
+        tint(views, R.id.background_color, shownSky?.dark ?: background.dark, shownSky?.light ?: background.light)
+        views.setViewVisibility(R.id.sky, if (shownSky == null) View.GONE else View.VISIBLE)
+        views.removeAllViews(R.id.sky)
+        shownSky?.paint(context, views, R.id.sky, this)
         views.setViewVisibility(R.id.frosting, if (isFrosted) View.VISIBLE else View.GONE)
+    }
+
+    /** Gives the picture [id] the color [dark] on a dark widget and [light] on a light one. */
+    fun tint(
+        views: RemoteViews,
+        id: Int,
+        dark: Int,
+        light: Int,
+    ) = views.setThemedColor(id, "setColorFilter", dark, light)
+
+    /** As [tint], for a progress bar that goes on without end. */
+    fun tintMoving(
+        views: RemoteViews,
+        id: Int,
+        dark: Int,
+        light: Int,
+    ) {
+        val onDark = ColorStateList.valueOf(dark)
+        val onLight = ColorStateList.valueOf(light)
+        views.setColorStateList(id, "setIndeterminateTintList", byDay(onDark, onLight), byNight(onDark, onLight))
     }
 
     /** Colors the texts [ids] with the color [dark] on a dark background and [light] on a light one. */
@@ -63,7 +105,9 @@ data class WidgetLook(
         dark: Int,
         light: Int,
         vararg ids: Int,
-    ) = ids.forEach { views.setThemedColor(it, "setTextColor", context.getColor(dark), context.getColor(light)) }
+    ) = ids.forEach {
+        views.setThemedColor(it, "setTextColor", context.getColor(darkTextColor(dark)), context.getColor(light))
+    }
 
     /** As [paintTexts], for images of one color. */
     fun paintImages(
@@ -72,7 +116,17 @@ data class WidgetLook(
         dark: Int,
         light: Int,
         vararg ids: Int,
-    ) = ids.forEach { views.setThemedColor(it, "setColorFilter", context.getColor(dark), context.getColor(light)) }
+    ) = ids.forEach { tint(views, it, context.getColor(darkTextColor(dark)), context.getColor(light)) }
+
+    /** A sky by day is brighter than any color for a dark widget, so what is grayish on those is nearly white on it. */
+    private fun darkTextColor(color: Int): Int =
+        when {
+            sky == SkyBackground.OFF -> color
+            color == R.color.widget_day -> R.color.widget_day_on_sky
+            color == R.color.widget_chance -> R.color.widget_chance_on_sky
+            color == R.color.widget_warning -> R.color.widget_warning_on_sky
+            else -> color
+        }
 
     /** Shows the [condition], at night with the [moon] of then. By day that is null. */
     fun setIcon(

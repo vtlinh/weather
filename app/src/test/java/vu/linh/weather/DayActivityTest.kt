@@ -129,6 +129,10 @@ class DayActivityTest {
         assertEquals(BackgroundColor.BLUE.dark to onDark, colorsOf("day-blue", blue))
         val glass = colorsOf("day-glass-blue", blue.copy(isFrosted = true)).first
         assertTrue("a sheen over the blue", Color.luminance(glass) > Color.luminance(BackgroundColor.BLUE.dark))
+        val sky = WidgetLook(sky = SkyBackground.MOVING)
+        val thursday = checkNotNull(store.forecast).weather.daysFrom(SAMPLE_TIME, 2).last()
+        assertEquals("the sky of that day", thursday.sky().dark to onDark, colorsOf("day-sky", sky))
+        colorsOf("day-sky-light", sky.copy(theme = WidgetTheme.LIGHT))
         colorsOf("day-glass", WidgetLook(isFrosted = true))
         colorsOf("day-glass-light", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE, isFrosted = true))
         assertEquals("as the phone", Color.WHITE to onLight, colorsOf("day-phone", WidgetLook(WidgetTheme.PHONE)))

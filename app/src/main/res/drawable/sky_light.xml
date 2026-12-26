@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every sky is lighter toward the horizon. Its color comes from Sky.kt. The corners cut off the moving pictures too. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:endColor="#24FFFFFF"
+        android:startColor="#00FFFFFF" />
+    <corners android:radius="@dimen/widget_corner" />
+</shape>
