@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Around the sun in the middle, by one of its eight rays, after which it looks the same again. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/icon_movement"
+    style="@style/IconMovement"
+    android:flipInterval="3500"
+    android:inAnimation="@anim/icon_turning">
+
+    <ImageView
+        android:id="@+id/icon_part"
+        style="@style/IconPart"
+        tools:ignore="ContentDescription" />
+</ViewFlipper>

@@ -23,9 +23,6 @@
     <color name="shadow_on_light">#FFFFFF</color>
     <color name="widget_warning">#FFC44D</color>
     <color name="widget_warning_light">#8F4A00</color>
-    <!-- On a dark background, and on a light one. -->
-    <color name="moon">#F3E3B0</color>
-    <color name="moon_light">#E0B04A</color>
     <dimen name="widget_corner">24dp</dimen>
 
     <!-- The app's own screens. -->

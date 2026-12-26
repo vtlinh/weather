@@ -62,7 +62,7 @@ data class Sky(
         sky: Int,
         look: WidgetLook,
     ) {
-        val isMoving = look.sky == SkyBackground.MOVING && maySkyMove(context)
+        val isMoving = look.sky == SkyBackground.MOVING && mayMove(context)
         for (layer in layers) {
             val picture =
                 when {
@@ -103,7 +103,7 @@ data class Sky(
  * Not in battery saver, nor for someone who turned off all movement on the phone. Android tells a widget of neither, so a
  * change counts from the next time the widget is drawn, which is within the hour.
  */
-private fun maySkyMove(context: Context): Boolean {
+fun mayMove(context: Context): Boolean {
     val speed = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     return speed > 0 && !context.getSystemService(PowerManager::class.java).isPowerSaveMode
 }

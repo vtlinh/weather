@@ -164,7 +164,8 @@ class DayActivity : Activity() {
         condition: Condition,
         moon: Moon?,
     ) {
-        setImageIcon(condition.icon(context, moon, isOnLight = !resources.configuration.isNightModeActive))
+        val isOnLight = !resources.configuration.isNightModeActive
+        setImageDrawable(WeatherStore(context).look.icons.icon(context, condition, moon, isOnLight))
         contentDescription = context.getText(condition.label)
     }
 

@@ -151,7 +151,7 @@ async function fetchWeather() {
   };
 }
 
-/** The app's icons, from app/src/main/res/drawable/weather_*.xml. */
+/** The app's icons, as in its Classic icon pack. */
 export function iconOf(condition, isDay) {
   const hasNight = condition === "clear" || condition === "partly-cloudy";
   return `icons/${condition}${hasNight ? (isDay ? "-day" : "-night") : ""}.svg`;

@@ -100,12 +100,11 @@
                     android:textColor="@color/widget_text"
                     tools:text="Home 18°" />
 
-                <ImageView
+                <FrameLayout
                     android:id="@+id/home_icon"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="24"
-                    tools:ignore="ContentDescription" />
+                    android:layout_weight="24" />
             </LinearLayout>
         </LinearLayout>
 
@@ -159,13 +158,11 @@
                             android:orientation="vertical"
                             android:weightSum="90">
 
-                            <ImageView
+                            <FrameLayout
                                 android:id="@+id/icon"
                                 android:layout_width="wrap_content"
                                 android:layout_height="0dp"
-                                android:layout_weight="36"
-                                android:adjustViewBounds="true"
-                                tools:ignore="ContentDescription" />
+                                android:layout_weight="36" />
                         </LinearLayout>
 
                         <LinearLayout

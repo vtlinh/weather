@@ -42,6 +42,8 @@ fun Icon.withShadow(
     return Icon.createWithBitmap(shaded)
 }
 
+fun Drawable.toIcon(): Icon = Icon.createWithBitmap(toBitmap())
+
 private fun Drawable.toBitmap(): Bitmap {
     val bitmap = Bitmap.createBitmap(intrinsicWidth, intrinsicHeight, Bitmap.Config.ARGB_8888)
     setBounds(0, 0, bitmap.width, bitmap.height)

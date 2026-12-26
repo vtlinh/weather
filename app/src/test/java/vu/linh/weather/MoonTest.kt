@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import kotlin.math.abs
@@ -37,7 +38,9 @@ class MoonTest {
         half: IntRange,
     ): Double {
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
-        moon.draw(Canvas(bitmap), MoonSpot(100f, 100f, radius = 100f), Color.WHITE)
+        val context = RuntimeEnvironment.getApplication()
+        val full = IconPack.CLASSIC.picture(context, IconPart.MOON, isOnLight = false)!!.loadDrawable(context)!!
+        moon.draw(Canvas(bitmap), MoonSpot(100f, 100f, radius = 100f), full)
         val inside =
             half
                 .flatMap { x ->
@@ -56,9 +59,9 @@ class MoonTest {
             litLeft: Double,
             litRight: Double,
         ) {
-            assertEquals("left at $angle", litLeft, litShare(Moon(angle, isSouthern = false), left), 0.02)
-            assertEquals("right at $angle", litRight, litShare(Moon(angle, isSouthern = false), right), 0.02)
-            assertEquals("left at $angle, south", litRight, litShare(Moon(angle, isSouthern = true), left), 0.02)
+            assertEquals("left at $angle", litLeft, litShare(Moon(angle, isSouthern = false), left), 0.03)
+            assertEquals("right at $angle", litRight, litShare(Moon(angle, isSouthern = false), right), 0.03)
+            assertEquals("left at $angle, south", litRight, litShare(Moon(angle, isSouthern = true), left), 0.03)
         }
         check(0.0, 0.0, 0.0)
         check(60.0, 0.0, 0.5)

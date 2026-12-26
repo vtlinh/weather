@@ -137,6 +137,28 @@
         <item name="android:interpolator">@android:anim/linear_interpolator</item>
     </style>
 
+    <!-- As high as the icon, and as wide as that makes it. -->
+    <style name="IconPart" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:adjustViewBounds">true</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!--
+      Moves a part of a weather icon, which only the launcher can. A flipper shows its next view again and again, with an
+      animation. It has only one, so that it goes back to that, and the animation begins again just when it is over. It
+      rests while the launcher shows nothing, and goes on by itself after the launcher took it off the screen.
+    -->
+    <style name="IconMovement" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:autoStart">true</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
     <!-- Around the top right corner. -->
     <style name="SkyLayer.Sun">
         <item name="android:layout_width">480dp</item>

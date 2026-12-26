@@ -43,6 +43,8 @@ data class WidgetLook(
     val sky: SkyBackground = SkyBackground.OFF,
     /** In percent. At 100, nothing of the background is left. */
     val transparency: Int = 0,
+    val icons: IconPack = IconPack.CLASSIC,
+    val movesIcons: Boolean = false,
 ) {
     /** Texts and icons then have a shadow, because the wallpaper behind them can have any color. */
     private val isSeeThrough = transparency > 0
@@ -139,9 +141,7 @@ data class WidgetLook(
         dark: Int,
         light: Int,
     ) {
-        val onDark = picture().setTint(context.getColor(darkTextColor(dark)))
-        val onLight = picture().setTint(context.getColor(light))
-        setIcon(context, views, id, onDark, onLight)
+        setPicture(context, views, id) { picture().setTint(context.getColor(if (it) light else darkTextColor(dark))) }
     }
 
     /** A sky by day or a wallpaper is brighter than any color for a dark widget, so what is grayish on those is nearly white. */
@@ -154,7 +154,7 @@ data class WidgetLook(
             else -> color
         }
 
-    /** Shows the [condition], at night with the [moon] of then. By day that is null. */
+    /** Shows the [condition] in the empty view [id], at night with the [moon] of then. By day that is null. */
     fun setIcon(
         context: Context,
         views: RemoteViews,
@@ -162,23 +162,63 @@ data class WidgetLook(
         condition: Condition,
         moon: Moon?,
     ) {
-        val dark = condition.icon(context, moon, isOnLight = false)
-        val light = condition.icon(context, moon, isOnLight = true)
-        setIcon(context, views, id, dark, light)
+        views.removeAllViews(id)
         views.setContentDescription(id, context.getText(condition.label))
+        val isMoving = movesIcons && mayMove(context)
+        if (isSeeThrough && !isMoving) {
+            // One shadow around the whole icon, and one picture to send to the launcher instead of one for each part.
+            val still = RemoteViews(context.packageName, R.layout.icon_still)
+            setPicture(context, still, R.id.icon_part) { icons.icon(context, condition, moon, it).toIcon() }
+            views.addView(id, still)
+            return
+        }
+        val onDark = icons.partsOf(context, condition, moon, isOnLight = false)
+        val onLight = icons.partsOf(context, condition, moon, isOnLight = true)
+        for ((dark, light) in onDark.zip(onLight)) {
+            val part = dark.first
+            val movement = if (isMoving) icons.movementOf(part) else null
+            val picture = RemoteViews(context.packageName, movement ?: R.layout.icon_still)
+            setPicture(context, picture, R.id.icon_part) { isOnLight -> if (isOnLight) light.second else dark.second }
+            // Begins at once, and not only after the first pause between two rounds.
+            if (movement != null) picture.setDisplayedChild(R.id.icon_movement, 0)
+            views.addStableView(id, picture, part.ordinal)
+        }
     }
 
-    /** Shows the icon [dark] on a dark widget and [light] on a light one. */
+    /** Shows the [picture], which goes with every icon pack, in the empty view [id]. */
     fun setIcon(
         context: Context,
         views: RemoteViews,
         id: Int,
-        dark: Icon,
-        light: Icon,
+        picture: Int,
     ) {
-        val onDark = if (isSeeThrough) dark.withShadow(context, R.color.shadow_on_dark) else dark
-        val onLight = if (isSeeThrough) light.withShadow(context, R.color.shadow_on_light) else light
-        views.setIcon(id, "setImageIcon", byDay(onDark, onLight), byNight(onDark, onLight))
+        views.removeAllViews(id)
+        val still = RemoteViews(context.packageName, R.layout.icon_still)
+        setPicture(context, still, R.id.icon_part) {
+            icons.tint(context, Icon.createWithResource(context, picture), isOnLight = it)
+        }
+        views.addView(id, still)
+    }
+
+    /** Shows what [picture] is on a dark or on a light widget. */
+    private fun setPicture(
+        context: Context,
+        views: RemoteViews,
+        id: Int,
+        picture: (isOnLight: Boolean) -> Icon,
+    ) {
+        fun icon(isOnLight: Boolean): Icon {
+            if (!isSeeThrough) return picture(isOnLight)
+            return picture(
+                isOnLight,
+            ).withShadow(context, if (isOnLight) R.color.shadow_on_light else R.color.shadow_on_dark)
+        }
+        // Both only when needed, because pictures with a shadow are large.
+        when (theme) {
+            WidgetTheme.DARK -> views.setImageViewIcon(id, icon(isOnLight = false))
+            WidgetTheme.LIGHT -> views.setImageViewIcon(id, icon(isOnLight = true))
+            WidgetTheme.PHONE -> views.setIcon(id, "setImageIcon", icon(isOnLight = true), icon(isOnLight = false))
+        }
     }
 
     private fun RemoteViews.setThemedColor(
