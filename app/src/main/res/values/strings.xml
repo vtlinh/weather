@@ -153,6 +153,8 @@
     <string name="installing_update">Installing… The app closes when it is done.</string>
     <string name="allow_install">Allow Weather to install updates, then come back and tap Install again.</string>
     <string name="update_failed">The update could not be installed.</string>
+    <!-- Followed by what Android gave as the reason, in its own words. -->
+    <string name="update_failed_because">The update could not be installed. Try again, or download it from weather.linh.vu. Your phone said: %1$s</string>
 
     <string name="clear">Clear</string>
     <string name="partly_cloudy">Partly cloudy</string>

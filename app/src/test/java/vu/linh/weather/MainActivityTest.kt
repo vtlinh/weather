@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -44,6 +46,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
@@ -102,6 +105,43 @@ class MainActivityTest {
         assertEquals(place, preview.placeOn(screen))
         assertEquals("shows the change", View.VISIBLE, preview.findViewById<View>(R.id.frosting).visibility)
         screen.saveScreenshot(screenshot)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `says why an update was not installed, and offers it again`() {
+        val application = RuntimeEnvironment.getApplication()
+        val installed = application.packageManager.getPackageInfo(application.packageName, 0).longVersionCode
+        val update = File(application.cacheDir, "update.apk").apply { writeText("an update") }
+        val build = PackageInfo()
+        build.packageName = application.packageName
+        build.longVersionCode = installed + 1
+        build.versionName = "1.144"
+        shadowOf(application.packageManager).setPackageArchiveInfo(update.path, build)
+
+        val activity = offlineActivity().setup().get()
+        val status = activity.findViewById<TextView>(R.id.update_status)
+        assertEquals(View.GONE, status.visibility)
+        Updater(application).install()
+        androidAnswers(application, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, status.visibility)
+        assertTrue("INSTALL_FAILED_USER_RESTRICTED" in status.text)
+        assertEquals("Install version 1.144", activity.findViewById<Button>(R.id.update).text)
+        status.requestRectangleOnScreen(Rect(0, 0, status.width, status.height), true)
+        activity.window.decorView.saveScreenshot("app-update-failed")
+
+        val reopened = offlineActivity().setup().get().findViewById<TextView>(R.id.update_status)
+        assertTrue("INSTALL_FAILED_USER_RESTRICTED" in reopened.text)
+
+        Updater(application).install()
+        androidAnswers(application, PackageInstaller.STATUS_FAILURE_INVALID, "INSTALL_PARSE_FAILED_NOT_APK")
+        shadowOf(Looper.getMainLooper()).idle()
+        val button = activity.findViewById<Button>(R.id.update)
+        assertTrue("no longer there to install", "Check for updates" in button.text)
+        Updater(application).forgetFailure()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.GONE, reopened.visibility)
     }
 
     @Test

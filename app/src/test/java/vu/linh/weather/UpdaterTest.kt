@@ -1,7 +1,10 @@
 package vu.linh.weather
 
 import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,6 +17,24 @@ import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.io.IOException
 import java.time.Duration
+
+private fun lastSession(context: Context) =
+    context.packageManager.packageInstaller.mySessions
+        .maxOf { it.sessionId }
+
+/** What [UpdateReceiver] hears after an install. */
+fun androidAnswers(
+    context: Context,
+    status: Int,
+    reason: String?,
+    session: Int = lastSession(context),
+) = UpdateReceiver().onReceive(
+    context,
+    Intent()
+        .putExtra(PackageInstaller.EXTRA_STATUS, status)
+        .putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, reason)
+        .putExtra(PackageInstaller.EXTRA_SESSION_ID, session),
+)
 
 @RunWith(RobolectricTestRunner::class)
 class UpdaterTest {
@@ -48,15 +69,74 @@ class UpdaterTest {
     }
 
     @Test
-    fun `never offers a build again that Android refused`() {
+    fun `keeps offering a build that the phone did not install`() {
         val updater = updater(newest = installed + 1)
         updater.check()
-        updater.refuseReady()
+        updater.install()
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
+        assertEquals("INSTALL_FAILED_USER_RESTRICTED", updater.failure)
         assertTrue(updater.check())
-        assertNull(updater.readyVersion)
+        assertEquals("1.${installed + 1}", updater.readyVersion)
         assertEquals(1, downloads)
-        assertTrue(updater(newest = installed + 2).check())
+        androidAnswers(
+            context,
+            PackageInstaller.STATUS_FAILURE_ABORTED,
+            "INSTALL_FAILED_ABORTED: User rejected permissions",
+        )
+        assertEquals("INSTALL_FAILED_ABORTED: User rejected permissions", updater.failure)
+        assertEquals("1.${installed + 1}", updater.readyVersion)
+    }
+
+    @Test
+    fun `downloads a broken file again`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        updater.install()
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_INVALID, null)
+        assertEquals("status ${PackageInstaller.STATUS_FAILURE_INVALID}", updater.failure)
+        assertNull(updater.readyVersion)
+        assertTrue(updater.check())
+        assertEquals("1.${installed + 1}", updater.readyVersion)
         assertEquals(2, downloads)
+    }
+
+    @Test
+    fun `ignores the end of a try that a new one replaced`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        updater.install()
+        val replaced = lastSession(context)
+        updater.install()
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_ABORTED, "Session was abandoned", replaced)
+        assertNull(updater.failure)
+    }
+
+    @Test
+    fun `sends no notification again for a build that failed, but does for the next`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        updater.install()
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED")
+        Notice.UPDATES.cancel(context)
+        updater.check()
+        assertEquals(0, notifications.size())
+        assertFalse(updater(newest = installed + 2, downloaded = installed + 1).check())
+        assertEquals("still on offer", "INSTALL_FAILED_ABORTED", updater.failure)
+        val next = updater(newest = installed + 2)
+        next.check()
+        assertNull(next.failure)
+        assertEquals("1.${installed + 2}", next.readyVersion)
+        assertEquals(1, notifications.size())
+    }
+
+    @Test
+    fun `hides a failure once that version is installed`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        updater.install()
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
+        packages.getInternalMutablePackageInfo(context.packageName).longVersionCode = installed + 1
+        assertNull(updater.failure)
     }
 
     @Test

@@ -10,6 +10,7 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -56,6 +57,9 @@ class MainActivity : Activity() {
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
     private val refreshStatus by lazy { findViewById<TextView>(R.id.refresh_status) }
+
+    /** Held here, because Android itself only holds it weakly. */
+    private var failedUpdates: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private var refreshesRunning = 0
 
@@ -132,6 +136,12 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.update).setOnClickListener {
             if (updater.readyVersion == null) checkForUpdate() else installUpdate()
         }
+        showFailedUpdate(updater.failure)
+        failedUpdates =
+            updater.onFailure {
+                showUpdate()
+                showFailedUpdate(it)
+            }
 
         val widgets = AppWidgetManager.getInstance(this)
         val addWidget = findViewById<View>(R.id.add_widget)
@@ -320,6 +330,9 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun showFailedUpdate(reason: String?) =
+        updateStatus.show(reason?.let { getString(R.string.update_failed_because, it) })
+
     private fun checkForUpdate() {
         // So that the app can say when an update is ready.
         askForNotifications(REQUEST_NOTIFICATIONS)
@@ -354,6 +367,8 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
+        // First, because it also empties the status.
+        updater.forgetFailure()
         updateStatus.say(R.string.installing_update)
         val install = {
             try {
@@ -590,11 +605,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun TextView.say(message: Int?) = show(message?.let(::getText))
+
     /** Takes room on the screen only while there is a [message]. */
-    private fun TextView.say(message: Int?) {
+    private fun TextView.show(message: CharSequence?) {
         // Before its text, because a screen reader hears only of what is shown.
         visibility = if (message == null) View.GONE else View.VISIBLE
-        text = message?.let(::getText)
+        text = message
     }
 
     /** Runs [work] off the main thread, then [show] with its result unless the screen is gone. */

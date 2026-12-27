@@ -3,6 +3,7 @@ package vu.linh.weather
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
@@ -37,6 +38,13 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
+    private val triedBuild: Long
+        get() = preferences.getLong(TRIED_BUILD, 0)
+
+    /** What Android said when it didn't install the update, until a new try or a newer update. */
+    val failure: String?
+        get() = preferences.getString(FAILURE, null)?.takeIf { triedBuild > installed.longVersionCode }
+
     /**
      * Looks for a newer build unless it did so within [atMostEvery], and downloads it. Blocking. False when
      * it could not find out or download.
@@ -48,11 +56,16 @@ class Updater(
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
             try {
                 val newest = JSONObject(get("$RELEASE/version.json")).getLong("versionCode")
-                val isWanted = newest > installed.longVersionCode && newest != preferences.getLong("refused", 0)
-                if (isWanted && readBuild(apk)?.longVersionCode != newest) fetch(newest)
+                if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
+                if (newest != triedBuild) forgetFailure()
                 preferences.edit().putLong("checked", now.toEpochMilli()).apply()
                 val ready = readyVersion
-                if (ready == null) forgetReady() else notifyReady(ready)
+                when {
+                    ready == null -> forgetReady()
+
+                    // The person already knows of one that failed.
+                    failure == null -> notifyReady(ready)
+                }
                 true
             } catch (_: IOException) {
                 false
@@ -83,14 +96,24 @@ class Updater(
     /** Blocking. Android stops the app when it installs; [UpdateReceiver] hears of anything else. */
     @Throws(IOException::class)
     fun install() {
+        val build = readBuild(apk) ?: throw IOException("No update to install")
         val installer = packages.packageInstaller
-        // One that got stuck would otherwise stay around.
-        installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) params.setRequestUpdateOwnership(true)
-        installer.openSession(installer.createSession(params)).use { session ->
+        val id = installer.createSession(params)
+        preferences
+            .edit()
+            .putLong(TRIED_BUILD, build.longVersionCode)
+            .putInt(SESSION, id)
+            .apply()
+        // One that got stuck would otherwise stay around.
+        installer.mySessions
+            .map { it.sessionId }
+            .filter { it != id }
+            .forEach(installer::abandonSession)
+        installer.openSession(id).use { session ->
             session.openWrite("weather.apk", 0, apk.length()).use { out ->
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
@@ -107,10 +130,32 @@ class Updater(
         }
     }
 
-    /** Never offers this build again: Android would refuse the same file every time. */
-    fun refuseReady() {
-        readBuild(apk)?.let { preferences.edit().putLong("refused", it.longVersionCode).apply() }
-        forgetReady()
+    /**
+     * Keeps the update on offer, because Android says the same of a phone that blocks an install as of a file that
+     * can't be installed. When the file [isBroken], the next check downloads it again. Leaves out any [session] but the
+     * last, because Android also reports the one that a new try replaces.
+     */
+    fun reportFailure(
+        session: Int,
+        reason: String,
+        isBroken: Boolean,
+    ) {
+        if (session != preferences.getInt(SESSION, -1)) return
+        if (isBroken) forgetReady()
+        // Last, because it shows on the screen what is on offer now.
+        preferences.edit().putString(FAILURE, reason).apply()
+    }
+
+    fun forgetFailure() = preferences.edit().remove(FAILURE).apply()
+
+    /** Calls [show] on the main thread whenever [failure] changes, for as long as the returned listener is kept. */
+    fun onFailure(show: (String?) -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == FAILURE) show(failure)
+            }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        return listener
     }
 
     private fun forgetReady() {
@@ -127,6 +172,10 @@ class Updater(
     }
 
     private companion object {
+        const val FAILURE = "failure"
+        const val TRIED_BUILD = "tried"
+        const val SESSION = "session"
+
         /** CI replaces both files with every build of main. */
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"
     }

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
-import android.widget.Toast
 
 /** Hears from Android how an install that [Updater] started is going. */
 class UpdateReceiver : BroadcastReceiver() {
@@ -13,27 +12,23 @@ class UpdateReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 confirmationIn(intent)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
 
-            // Aborted: the person said no, or a new try replaced this one. The update stays on offer.
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {
+            PackageInstaller.STATUS_SUCCESS -> {
                 Unit
             }
 
-            // Something about this file, so that it would fail again.
-            PackageInstaller.STATUS_FAILURE_INVALID,
-            PackageInstaller.STATUS_FAILURE_CONFLICT,
-            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
-            -> {
-                Updater(context).refuseReady()
-                sayItFailed(context)
-            }
-
+            // Also when it was aborted: the person said no, or the phone's check of apps did.
             else -> {
-                sayItFailed(context)
+                val reason = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
+                Updater(context).reportFailure(
+                    session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1),
+                    reason,
+                    isBroken = status == PackageInstaller.STATUS_FAILURE_INVALID,
+                )
             }
         }
     }
@@ -45,7 +40,4 @@ class UpdateReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_INTENT)
         }
-
-    private fun sayItFailed(context: Context) =
-        Toast.makeText(context, R.string.update_failed, Toast.LENGTH_LONG).show()
 }
