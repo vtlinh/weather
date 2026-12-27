@@ -24,7 +24,11 @@ class UpdateReceiver : BroadcastReceiver() {
             // Also when it was aborted: the person said no, or the phone's check of apps did.
             else -> {
                 val reason = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
-                Updater(context).reportFailure(reason, isBroken = status == PackageInstaller.STATUS_FAILURE_INVALID)
+                Updater(context).reportFailure(
+                    session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1),
+                    reason,
+                    isBroken = status == PackageInstaller.STATUS_FAILURE_INVALID,
+                )
             }
         }
     }

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -122,10 +123,7 @@ class MainActivityTest {
         val status = activity.findViewById<TextView>(R.id.update_status)
         assertEquals(View.GONE, status.visibility)
         Updater(application).install()
-        // Robolectric answers by itself, without a status.
-        shadowOf(Looper.getMainLooper()).idle()
-        assertTrue("status 1" in status.text)
-        Updater(application).reportFailure("INSTALL_FAILED_USER_RESTRICTED", isBroken = false)
+        androidAnswers(application, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, status.visibility)
         assertTrue("INSTALL_FAILED_USER_RESTRICTED" in status.text)

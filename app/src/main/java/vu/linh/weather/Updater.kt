@@ -97,15 +97,23 @@ class Updater(
     @Throws(IOException::class)
     fun install() {
         val build = readBuild(apk) ?: throw IOException("No update to install")
-        preferences.edit().putLong(TRIED_BUILD, build.longVersionCode).apply()
         val installer = packages.packageInstaller
-        // One that got stuck would otherwise stay around.
-        installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) params.setRequestUpdateOwnership(true)
-        installer.openSession(installer.createSession(params)).use { session ->
+        val id = installer.createSession(params)
+        preferences
+            .edit()
+            .putLong(TRIED_BUILD, build.longVersionCode)
+            .putInt(SESSION, id)
+            .apply()
+        // One that got stuck would otherwise stay around.
+        installer.mySessions
+            .map { it.sessionId }
+            .filter { it != id }
+            .forEach(installer::abandonSession)
+        installer.openSession(id).use { session ->
             session.openWrite("weather.apk", 0, apk.length()).use { out ->
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
@@ -124,12 +132,15 @@ class Updater(
 
     /**
      * Keeps the update on offer, because Android says the same of a phone that blocks an install as of a file that
-     * can't be installed. When the file [isBroken], the next check downloads it again.
+     * can't be installed. When the file [isBroken], the next check downloads it again. Leaves out any [session] but the
+     * last, because Android also reports the one that a new try replaces.
      */
     fun reportFailure(
+        session: Int,
         reason: String,
         isBroken: Boolean,
     ) {
+        if (session != preferences.getInt(SESSION, -1)) return
         preferences.edit().putString(FAILURE, reason).apply()
         if (isBroken) forgetReady()
     }
@@ -162,6 +173,7 @@ class Updater(
     private companion object {
         const val FAILURE = "failure"
         const val TRIED_BUILD = "tried"
+        const val SESSION = "session"
 
         /** CI replaces both files with every build of main. */
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"

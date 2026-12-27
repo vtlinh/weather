@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
@@ -16,6 +17,24 @@ import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.io.IOException
 import java.time.Duration
+
+private fun lastSession(context: Context) =
+    context.packageManager.packageInstaller.mySessions
+        .maxOf { it.sessionId }
+
+/** What [UpdateReceiver] hears after an install. */
+fun androidAnswers(
+    context: Context,
+    status: Int,
+    reason: String?,
+    session: Int = lastSession(context),
+) = UpdateReceiver().onReceive(
+    context,
+    Intent()
+        .putExtra(PackageInstaller.EXTRA_STATUS, status)
+        .putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, reason)
+        .putExtra(PackageInstaller.EXTRA_SESSION_ID, session),
+)
 
 @RunWith(RobolectricTestRunner::class)
 class UpdaterTest {
@@ -54,12 +73,16 @@ class UpdaterTest {
         val updater = updater(newest = installed + 1)
         updater.check()
         updater.install()
-        androidAnswers(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
         assertEquals("INSTALL_FAILED_USER_RESTRICTED", updater.failure)
         assertTrue(updater.check())
         assertEquals("1.${installed + 1}", updater.readyVersion)
         assertEquals(1, downloads)
-        androidAnswers(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED: User rejected permissions")
+        androidAnswers(
+            context,
+            PackageInstaller.STATUS_FAILURE_ABORTED,
+            "INSTALL_FAILED_ABORTED: User rejected permissions",
+        )
         assertEquals("INSTALL_FAILED_ABORTED: User rejected permissions", updater.failure)
         assertEquals("1.${installed + 1}", updater.readyVersion)
     }
@@ -69,7 +92,7 @@ class UpdaterTest {
         val updater = updater(newest = installed + 1)
         updater.check()
         updater.install()
-        androidAnswers(PackageInstaller.STATUS_FAILURE_INVALID, null)
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_INVALID, null)
         assertEquals("status ${PackageInstaller.STATUS_FAILURE_INVALID}", updater.failure)
         assertNull(updater.readyVersion)
         assertTrue(updater.check())
@@ -78,11 +101,22 @@ class UpdaterTest {
     }
 
     @Test
+    fun `ignores the end of a try that a new one replaced`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        updater.install()
+        val replaced = lastSession(context)
+        updater.install()
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_ABORTED, "Session was abandoned", replaced)
+        assertNull(updater.failure)
+    }
+
+    @Test
     fun `sends no notification again for a build that failed, but does for the next`() {
         val updater = updater(newest = installed + 1)
         updater.check()
         updater.install()
-        androidAnswers(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED")
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED")
         Notice.UPDATES.cancel(context)
         updater.check()
         assertEquals(0, notifications.size())
@@ -100,7 +134,7 @@ class UpdaterTest {
         val updater = updater(newest = installed + 1)
         updater.check()
         updater.install()
-        androidAnswers(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
+        androidAnswers(context, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
         packages.getInternalMutablePackageInfo(context.packageName).longVersionCode = installed + 1
         assertNull(updater.failure)
     }
@@ -112,16 +146,6 @@ class UpdaterTest {
         assertTrue(offline.check(atMostEvery = Duration.ofHours(6)))
         assertFalse(offline.check())
     }
-
-    private fun androidAnswers(
-        status: Int,
-        reason: String?,
-    ) = UpdateReceiver().onReceive(
-        context,
-        Intent()
-            .putExtra(PackageInstaller.EXTRA_STATUS, status)
-            .putExtra(PackageInstaller.EXTRA_STATUS_MESSAGE, reason),
-    )
 
     private fun updater(
         newest: Long,
