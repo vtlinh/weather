@@ -121,6 +121,10 @@ class MainActivityTest {
         val activity = offlineActivity().setup().get()
         val status = activity.findViewById<TextView>(R.id.update_status)
         assertEquals(View.GONE, status.visibility)
+        Updater(application).install()
+        // Robolectric answers by itself, without a status.
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("status 1" in status.text)
         Updater(application).reportFailure("INSTALL_FAILED_USER_RESTRICTED", isBroken = false)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, status.visibility)

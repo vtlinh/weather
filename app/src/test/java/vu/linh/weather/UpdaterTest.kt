@@ -53,6 +53,7 @@ class UpdaterTest {
     fun `keeps offering a build that the phone did not install`() {
         val updater = updater(newest = installed + 1)
         updater.check()
+        updater.install()
         androidAnswers(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
         assertEquals("INSTALL_FAILED_USER_RESTRICTED", updater.failure)
         assertTrue(updater.check())
@@ -67,6 +68,7 @@ class UpdaterTest {
     fun `downloads a broken file again`() {
         val updater = updater(newest = installed + 1)
         updater.check()
+        updater.install()
         androidAnswers(PackageInstaller.STATUS_FAILURE_INVALID, null)
         assertEquals("status ${PackageInstaller.STATUS_FAILURE_INVALID}", updater.failure)
         assertNull(updater.readyVersion)
@@ -79,10 +81,13 @@ class UpdaterTest {
     fun `sends no notification again for a build that failed, but does for the next`() {
         val updater = updater(newest = installed + 1)
         updater.check()
+        updater.install()
         androidAnswers(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED")
         Notice.UPDATES.cancel(context)
         updater.check()
         assertEquals(0, notifications.size())
+        assertFalse(updater(newest = installed + 2, downloaded = installed + 1).check())
+        assertEquals("still on offer", "INSTALL_FAILED_ABORTED", updater.failure)
         val next = updater(newest = installed + 2)
         next.check()
         assertNull(next.failure)
@@ -94,6 +99,7 @@ class UpdaterTest {
     fun `hides a failure once that version is installed`() {
         val updater = updater(newest = installed + 1)
         updater.check()
+        updater.install()
         androidAnswers(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")
         packages.getInternalMutablePackageInfo(context.packageName).longVersionCode = installed + 1
         assertNull(updater.failure)

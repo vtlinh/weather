@@ -38,12 +38,12 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
-    private val failedBuild: Long
-        get() = preferences.getLong("failed", 0)
+    private val triedBuild: Long
+        get() = preferences.getLong(TRIED_BUILD, 0)
 
-    /** What Android said when it last didn't install the newest build, until a new try. */
+    /** What Android said when it didn't install the update, until a new try or a newer update. */
     val failure: String?
-        get() = preferences.getString(FAILURE, null)?.takeIf { failedBuild > installed.longVersionCode }
+        get() = preferences.getString(FAILURE, null)?.takeIf { triedBuild > installed.longVersionCode }
 
     /**
      * Looks for a newer build unless it did so within [atMostEvery], and downloads it. Blocking. False when
@@ -56,8 +56,8 @@ class Updater(
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
             try {
                 val newest = JSONObject(get("$RELEASE/version.json")).getLong("versionCode")
-                if (newest != failedBuild) forgetFailure()
                 if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
+                if (newest != triedBuild) forgetFailure()
                 preferences.edit().putLong("checked", now.toEpochMilli()).apply()
                 val ready = readyVersion
                 when {
@@ -96,6 +96,8 @@ class Updater(
     /** Blocking. Android stops the app when it installs; [UpdateReceiver] hears of anything else. */
     @Throws(IOException::class)
     fun install() {
+        val build = readBuild(apk) ?: throw IOException("No update to install")
+        preferences.edit().putLong(TRIED_BUILD, build.longVersionCode).apply()
         val installer = packages.packageInstaller
         // One that got stuck would otherwise stay around.
         installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
@@ -128,12 +130,7 @@ class Updater(
         reason: String,
         isBroken: Boolean,
     ) {
-        val failed = readBuild(apk)?.longVersionCode ?: return
-        preferences
-            .edit()
-            .putString(FAILURE, reason)
-            .putLong("failed", failed)
-            .apply()
+        preferences.edit().putString(FAILURE, reason).apply()
         if (isBroken) forgetReady()
     }
 
@@ -164,6 +161,7 @@ class Updater(
 
     private companion object {
         const val FAILURE = "failure"
+        const val TRIED_BUILD = "tried"
 
         /** CI replaces both files with every build of main. */
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"
