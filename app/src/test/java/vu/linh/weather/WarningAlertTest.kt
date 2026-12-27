@@ -94,6 +94,20 @@ class WarningAlertTest {
     }
 
     @Test
+    fun `tells of a foreign one in English, and not again when the app learns to`() {
+        val heat = warning("Onda de Calor", from = 9, until = 15)
+        store.saveWarnings(NEW_YORK, listOf(heat, warning("Ola de calor", from = 9, until = 18)))
+        WarningAlert.update(context, at(10))
+        assertEquals("two names for the same", listOf("Heat wave, Until Wed 3 PM"), shown())
+
+        notifications.cancelAll()
+        store.toldOfWarnings = mapOf("NY SEVERE Onda de Calor" to heat.end)
+        store.saveWarnings(NEW_YORK, listOf(heat))
+        WarningAlert.update(context, at(11))
+        assertEquals("told by its own name before", emptyList<String>(), shown())
+    }
+
+    @Test
     fun `waits for the day before, and for the morning unless it is extreme`() {
         store.saveWarnings(NEW_YORK, listOf(warning("Heat Advisory", from = 40, until = 44)))
         WarningAlert.update(context, at(12))

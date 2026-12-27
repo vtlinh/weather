@@ -437,9 +437,9 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             warnings: List<Warning>,
         ): String {
-            val events = warnings.map(Warning::event).distinct()
-            val line = context.getString(R.string.warning_line, events.first())
-            return if (events.size == 1) line else "$line +${events.size - 1}"
+            val titles = warnings.map(Warning::title).distinct()
+            val line = context.getString(R.string.warning_line, titles.first())
+            return if (titles.size == 1) line else "$line +${titles.size - 1}"
         }
 
         /** In dp, how high the widget is meant to be. */

@@ -42,13 +42,13 @@ object WarningAlert {
         zone: ZoneId,
     ): Boolean {
         val worst = news.first()
-        val more = news.distinctBy(Warning::event).size - 1
+        val more = news.distinctBy(Warning::title).size - 1
         val moreText =
             if (more == 0) null else context.resources.getQuantityString(R.plurals.more_warnings, more, more)
         Notice.WARNINGS.cancel(context)
         return Notice.WARNINGS.show(
             context,
-            title = worst.event,
+            title = worst.title,
             text = listOfNotNull(worst.timeText(context, now, zone), moreText).joinToString(" · "),
             lasts = Duration.between(now, news.maxOf(Warning::end)),
             onTap = DayActivity.openFirst(context),
