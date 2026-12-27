@@ -3,6 +3,7 @@ package vu.linh.weather
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
@@ -37,6 +38,13 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
+    /** What Android said when it last didn't install an update, until a new try or a newer version. */
+    val failure: String?
+        get() =
+            preferences.getString(FAILURE, null)?.takeIf {
+                preferences.getLong("failed", 0) > installed.longVersionCode
+            }
+
     /**
      * Looks for a newer build unless it did so within [atMostEvery], and downloads it. Blocking. False when
      * it could not find out or download.
@@ -48,8 +56,7 @@ class Updater(
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
             try {
                 val newest = JSONObject(get("$RELEASE/version.json")).getLong("versionCode")
-                val isWanted = newest > installed.longVersionCode && newest != preferences.getLong("refused", 0)
-                if (isWanted && readBuild(apk)?.longVersionCode != newest) fetch(newest)
+                if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
                 preferences.edit().putLong("checked", now.toEpochMilli()).apply()
                 val ready = readyVersion
                 if (ready == null) forgetReady() else notifyReady(ready)
@@ -83,6 +90,7 @@ class Updater(
     /** Blocking. Android stops the app when it installs; [UpdateReceiver] hears of anything else. */
     @Throws(IOException::class)
     fun install() {
+        preferences.edit().remove(FAILURE).apply()
         val installer = packages.packageInstaller
         // One that got stuck would otherwise stay around.
         installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
@@ -107,10 +115,31 @@ class Updater(
         }
     }
 
-    /** Never offers this build again: Android would refuse the same file every time. */
-    fun refuseReady() {
-        readBuild(apk)?.let { preferences.edit().putLong("refused", it.longVersionCode).apply() }
-        forgetReady()
+    /**
+     * Keeps the update on offer, because Android says the same of a phone that blocks an install as of a file that
+     * can't be installed. When the file [isBroken], the next check downloads it again.
+     */
+    fun reportFailure(
+        reason: String,
+        isBroken: Boolean,
+    ) {
+        val failed = readBuild(apk)?.longVersionCode ?: return
+        preferences
+            .edit()
+            .putString(FAILURE, reason)
+            .putLong("failed", failed)
+            .apply()
+        if (isBroken) forgetReady()
+    }
+
+    /** Calls [show] on the main thread with each new [failure], for as long as the returned listener is kept. */
+    fun onFailure(show: (String) -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == FAILURE) failure?.let(show)
+            }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        return listener
     }
 
     private fun forgetReady() {
@@ -127,6 +156,8 @@ class Updater(
     }
 
     private companion object {
+        const val FAILURE = "failure"
+
         /** CI replaces both files with every build of main. */
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"
     }

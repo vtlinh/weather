@@ -10,6 +10,7 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -52,6 +53,9 @@ class MainActivity : Activity() {
     private val warnings = Executors.newSingleThreadExecutor()
     private val updater by lazy { Updater(this, get) }
     private val updateStatus by lazy { findViewById<TextView>(R.id.update_status) }
+
+    /** Held here, because Android itself only holds it weakly. */
+    private var failedUpdates: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
@@ -132,6 +136,12 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.update).setOnClickListener {
             if (updater.readyVersion == null) checkForUpdate() else installUpdate()
         }
+        updater.failure?.let(::showFailedUpdate)
+        failedUpdates =
+            updater.onFailure {
+                showUpdate()
+                showFailedUpdate(it)
+            }
 
         val widgets = AppWidgetManager.getInstance(this)
         val addWidget = findViewById<View>(R.id.add_widget)
@@ -319,6 +329,8 @@ class MainActivity : Activity() {
                 getString(R.string.install_update, ready)
             }
     }
+
+    private fun showFailedUpdate(reason: String) = updateStatus.show(getString(R.string.update_failed_because, reason))
 
     private fun checkForUpdate() {
         // So that the app can say when an update is ready.
@@ -590,11 +602,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun TextView.say(message: Int?) = show(message?.let(::getText))
+
     /** Takes room on the screen only while there is a [message]. */
-    private fun TextView.say(message: Int?) {
+    private fun TextView.show(message: CharSequence?) {
         // Before its text, because a screen reader hears only of what is shown.
         visibility = if (message == null) View.GONE else View.VISIBLE
-        text = message?.let(::getText)
+        text = message
     }
 
     /** Runs [work] off the main thread, then [show] with its result unless the screen is gone. */
