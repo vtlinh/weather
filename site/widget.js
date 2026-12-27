@@ -14,18 +14,39 @@ const LINES = {
   moments: { count: 6, gaps: 1, left: SIDE, middle: 166 },
 };
 
-/** The parts of each icon from back to front, as in IconPack.kt. A "?" stands for the sun or, at night, the moon. */
+const FLAKES = ["snow_1", "snow_2", "snow_3", "snow_4", "snow_5"];
+
+/**
+ * The parts of each icon from back to front, as in IconPack.kt. A "?" stands for the sun or, at night, the moon, and a list
+ * for drops or flakes in the order in which they fall.
+ */
 const ICONS = {
   "clear": ["?"],
   "partly-cloudy": ["?", "cloud"],
   "cloudy": ["back_cloud", "cloud"],
   "fog": ["high_cloud", "fog", "more_fog"],
-  "possible-rain": ["?", "light_rain_1", "light_rain_2", "high_cloud"],
-  "possible-snow": ["?", "snow_1", "snow_2", "snow_3", "snow_4", "snow_5", "high_cloud"],
-  "light-rain": ["light_rain_1", "light_rain_2", "high_cloud"],
-  "rain": ["rain_1", "light_rain_2", "light_rain_1", "rain_4", "rain_5", "high_cloud"],
-  "snow": ["snow_1", "snow_2", "snow_3", "snow_4", "snow_5", "high_cloud"],
-  "thunderstorm": ["storm_rain_1", "storm_rain_2", "high_cloud", "bolt_4"],
+  "possible-rain": ["?", ["light_rain_1", "light_rain_2"], "high_cloud"],
+  "possible-snow": ["?", FLAKES, "high_cloud"],
+  "light-rain": [["light_rain_1", "light_rain_2"], "high_cloud"],
+  "rain": [["rain_1", "light_rain_2", "light_rain_1", "rain_4", "rain_5"], "high_cloud"],
+  "snow": [FLAKES, "high_cloud"],
+  "thunderstorm": [["storm_rain_1", "storm_rain_2"], "high_cloud", "bolt_1", "bolt_2", "bolt_3", "bolt_4"],
+};
+
+/** How the parts that don't fall move, as in IconPack.kt. index.html has the movements. */
+const MOVEMENTS = {
+  sun_rays: "turning",
+  sun: "pulsing",
+  small_rays: "turning behind",
+  cloud: "drifting",
+  high_cloud: "drifting",
+  fog: "drifting",
+  back_cloud: "drifting back",
+  more_fog: "drifting back",
+  bolt_1: "striking-1",
+  bolt_2: "striking-2",
+  bolt_3: "striking-3",
+  bolt_4: "striking-4",
 };
 
 /** The color by day and by night, and what is in the sky from back to front, as in Sky.kt. index.html moves it. */
@@ -56,8 +77,18 @@ function text(content, x, top, height, { room = Infinity, weight = 400, anchor =
   return `<text class="${name}" x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${content}</text>`;
 }
 
-const picture = (part, x = 0, y = 0, size = 48) =>
-  `<image href="icons/${part}.webp" x="${x}" y="${y}" width="${size}" height="${size}"/>`;
+const picture = (part, { x = 0, y = 0, size = 48, movement = "", delay = 0 } = {}) =>
+  `<image class="${movement}" style="animation-delay: ${delay}s" href="icons/${part}.webp" x="${x}" y="${y}" width="${size}" height="${size}"/>`;
+
+/** Each drop or flake begins at its own fifth of the seconds that a fall takes. */
+function falling(parts) {
+  const isSnow = parts === FLAKES;
+  const time = isSnow ? 2.4 : 1;
+  return parts.map((part, index) => {
+    const fifth = Math.floor((index * 5) / parts.length);
+    return picture(part, { movement: isSnow ? "snowing" : "raining", delay: (fifth / 5 - 1) * time });
+  }).join("");
+}
 
 let moons = 0;
 
@@ -72,27 +103,31 @@ function moon(angle, isAlone) {
   const inner = shade > 0 ? 1 - outer : outer;
   const lit = `M${top}A${radius},${radius} 0 0,${outer} ${bottom}A${radius * Math.abs(shade)},${radius} 0 0,${inner} ${top}Z`;
   const size = (radius * 24) / 23;
-  const full = picture("moon", x - size, y - size, 2 * size);
+  const full = picture("moon", { x: x - size, y: y - size, size: 2 * size });
   const id = `moon-${moons++}`;
-  return `<clipPath id="${id}"><path d="${lit}"/></clipPath><g opacity=".31">${full}</g><g clip-path="url(#${id})">${full}</g>`;
+  return `<g class="${isAlone ? "glowing" : "drifting back"}"><clipPath id="${id}"><path d="${lit}"/></clipPath>
+    <g opacity=".31">${full}</g><g clip-path="url(#${id})">${full}</g></g>`;
 }
 
-const at = (x, top, size, inside) => `<svg x="${x - size / 2}" y="${top}" width="${size}" height="${size}" viewBox="0 0 48 48">${inside}</svg>`;
+const at = (x, top, size, inside) => `<svg x="${x - size / 2}" y="${top}" width="${size}" height="${size}" viewBox="0 0 48 48" overflow="visible">${inside}</svg>`;
 
 /** `moonAngle` is null by day. */
 function icon({ condition, moonAngle }, x, top, size) {
   const parts = ICONS[condition];
   const isAlone = parts.length === 1;
   const sun = isAlone ? ["sun_rays", "sun"] : ["small_rays", "small_sun"];
+  const whole = (part) => picture(part, { movement: MOVEMENTS[part] });
   const draw = (part) => {
-    if (part !== "?") return picture(part);
-    return moonAngle === null ? sun.map((one) => picture(one)).join("") : moon(moonAngle, isAlone);
+    if (Array.isArray(part)) return falling(part);
+    if (part !== "?") return whole(part);
+    return moonAngle === null ? sun.map(whole).join("") : moon(moonAngle, isAlone);
   };
   return at(x, top, size, parts.map(draw).join(""));
 }
 
+/** The sun behind the horizon, which cuts it off. */
 const sunIcon = (isSunrise, x, top, size) =>
-  at(x, top, size, `<path d="M12.8,34A15,15 0 1,1 35.2,34Z" fill="${isSunrise ? "#f5b940" : "#ee8578"}"/>
+  at(x, top, size, `<svg width="48" height="34"><circle class="${isSunrise ? "rising" : "setting"}" cx="24" cy="24" r="15" fill="${isSunrise ? "#f5b940" : "#ee8578"}"/></svg>
     <path d="M4,37H17L24,${isSunrise ? 30 : 44}L31,37H44" fill="none" stroke="#8c99a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`);
 
 /** What of `all` a line shows from `first` on, where its columns are, and where its arrows lead: null for none. */

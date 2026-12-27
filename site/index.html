@@ -115,8 +115,59 @@
     96.4% { opacity: .16; } 96.9% { opacity: .05; } 97.3% { opacity: .3; } 97.9% { opacity: .22; } 98.5% { opacity: .14; }
     99% { opacity: .08; } 99.5% { opacity: .03; }
   }
+
+  /* What moves in the icons, as the animations in the app's res/anim. In units of which an icon has 48. */
+  #widget image, #widget g, #widget circle { transform-origin: 24px 24px; }
+  .turning { animation: icon-turn 1.6s linear infinite; }
+  #widget .turning.behind { transform-origin: 34.5px 13.5px; }
+  .pulsing { animation: icon-pulse 1.5s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+  .glowing { animation: icon-glow 2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+  .drifting { --way: 1; animation: icon-drift 2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+  .drifting.back { --way: -1; }
+  .raining { animation: icon-rain 1s linear infinite; }
+  .snowing { animation: icon-snow 2.4s linear infinite; }
+  .rising { animation: icon-rise 4s infinite; }
+  .setting { animation: icon-set 4s infinite; }
+  /* The bolt on its way down, which only shows while it moves. */
+  .striking-1, .striking-2, .striking-3 { opacity: 0; }
+  .striking-1 { animation: icon-strike-1 2s step-end infinite; }
+  .striking-2 { animation: icon-strike-2 2s step-end infinite; }
+  .striking-3 { animation: icon-strike-3 2s step-end infinite; }
+  .striking-4 { animation: icon-strike-4 2s linear infinite; }
+  @keyframes icon-turn { to { transform: rotate(45deg); } }
+  @keyframes icon-pulse { from { transform: scale(.92); } to { transform: scale(1.08); } }
+  @keyframes icon-glow { from { transform: scale(.91); opacity: .45; } to { transform: scale(1.05); opacity: 1; } }
+  @keyframes icon-drift {
+    from { transform: translateX(calc(var(--way) * -3.8px)); }
+    to { transform: translateX(calc(var(--way) * 3.8px)); }
+  }
+  @keyframes icon-rain {
+    from { transform: translateY(-4.8px); opacity: 0; } 12%, 88% { opacity: 1; } to { transform: translateY(5.3px); opacity: 0; }
+  }
+  @keyframes icon-snow {
+    from { transform: translateY(-5.8px); opacity: 0; } 15%, 85% { opacity: 1; } to { transform: translateY(4.8px); opacity: 0; }
+  }
+  /* The sun stands whole above the horizon, or is all below it. */
+  @keyframes icon-rise {
+    0% { transform: translateY(25.3px); opacity: 0; } 5% { opacity: 1; } 65% { transform: translateY(-5px); }
+    90% { transform: translateY(-5px); opacity: 1; } 100% { transform: translateY(-5px); opacity: 0; }
+  }
+  @keyframes icon-set {
+    0% { transform: translateY(-5px); opacity: 0; } 10% { opacity: 1; } 25% { transform: translateY(-5px); }
+    90% { transform: translateY(25.3px); opacity: 1; } 95%, 100% { transform: translateY(25.3px); opacity: 0; }
+  }
+  @keyframes icon-strike-1 { 0% { opacity: 1; } 6.5% { opacity: 0; } }
+  @keyframes icon-strike-2 { 5.5% { opacity: 1; } 12% { opacity: 0; } }
+  @keyframes icon-strike-3 { 11% { opacity: 1; } 17.5% { opacity: 0; } }
+  /* The whole bolt flickers three times and goes out. */
+  @keyframes icon-strike-4 {
+    0%, 16.5% { opacity: 0; } 17.5%, 20.5% { opacity: 1; } 22.5% { opacity: 0; } 24.5%, 28% { opacity: 1; } 30% { opacity: 0; }
+    32%, 35.5% { opacity: 1; } 37.5% { opacity: 0; } 39.5%, 50% { opacity: 1; } 70%, 100% { opacity: 0; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .sky div { animation: none !important; transform: rotate(var(--tilt, 0deg)); }
+    .sky div { transform: rotate(var(--tilt, 0deg)); }
+    #widget * { animation: none !important; }
   }
 
   .download {
