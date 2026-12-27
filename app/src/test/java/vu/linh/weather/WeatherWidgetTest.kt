@@ -918,8 +918,8 @@ class WeatherWidgetTest {
         val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
         assertEquals("New York, NY", widget.textsIn(R.id.place).single())
         assertEquals("31°", widget.textsIn(R.id.temperature).single())
-        // Two of the hours left are cloudy and two have light rain, which is the worse.
-        assertEquals(listOf("Clear", "Light rain"), widget.icons().take(2))
+        // Two of the hours left have light rain, but the average chance of all four is too low for it.
+        assertEquals(listOf("Clear", "Cloudy"), widget.icons().take(2))
         val rainy = draw(400f, 118f, "widget-seldom-rain", SAMPLE_TIME.plus(Duration.ofHours(8)))
         assertEquals(listOf("Light rain", "Light rain"), rainy.icons().take(2))
     }

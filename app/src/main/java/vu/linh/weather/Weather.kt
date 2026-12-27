@@ -84,18 +84,23 @@ data class Hour(
         get() = condition.isWet && (chanceOfRain ?: 100) >= LIKELY
 
     /**
-     * What is forecast, but not light rain that a [chance] this low makes unlikely. Heavier rain, snow and storms stay,
-     * because not to be ready for those costs more.
+     * What is forecast, but not rain that a [chance] this low makes unlikely. Snow and storms stay, because not to be
+     * ready for those costs more.
      */
-    fun conditionAt(chance: Int?): Condition =
-        if (condition == Condition.LIGHT_RAIN && chance != null && chance < UNLIKELY) dryCondition else condition
+    fun conditionAt(chance: Int?): Condition {
+        val isRain = condition == Condition.LIGHT_RAIN || condition == Condition.RAIN
+        return if (isRain && chance != null && chance < UNLIKELY) dryCondition else condition
+    }
 }
 
 /** In percent, the lowest chance of rain or snow that counts as likely. */
 private const val LIKELY = 50
 
-/** In percent. Below it, light rain counts as unlikely. */
-private const val UNLIKELY = 20
+/**
+ * In percent. Below it, rain counts as unlikely: compared with the reports of about 100 airports, hardly any rain that
+ * was forecast with a lower chance came.
+ */
+private const val UNLIKELY = 30
 
 /** In °C. Up to here, what falls is mostly snow. */
 private const val SNOW_TEMPERATURE = 1.0
