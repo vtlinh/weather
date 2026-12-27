@@ -10,10 +10,22 @@ class WarningNamesTest {
         }
     }
 
+    /** As of December 27, 2026, in the feeds of INMET and of the civil defense. */
+    @Test
+    fun `knows the names that Brazil's services were using`() =
+        check(
+            "Tempestade" to "Storm",
+            "Chuvas Intensas" to "Heavy rain",
+            "Baixa Umidade" to "Low humidity",
+            "Onda de Calor" to "Heat wave",
+            "Acumulado de Chuva" to "Rain accumulation",
+            "BAIXA UMIDADE DO AR" to "Low humidity",
+            "TEMPESTADE LOCAL/CONVECTIVA - CHUVAS INTENSAS" to "Storm and heavy rain",
+        )
+
     @Test
     fun `knows the usual names in each language`() =
         check(
-            "Onda de Calor" to "Heat wave",
             "Chuva forte" to "Heavy rain",
             "Aviso de Chuvas Intensas" to "Heavy rain",
             "Inundación urbana" to "Urban flooding",
@@ -43,6 +55,7 @@ class WarningNamesTest {
             "Alerta de",
             "",
             "大风",
+            "INCÊNDIO FLORESTAL - INCÊNDIOS EM ÁREAS NÃO PROTEGIDAS, COM REFLEXOS NA QUALIDADE DO AR",
             "Severe Thunderstorm Warning",
             "Wind Advisory",
             "Alerta de vent de sable",

@@ -91,7 +91,7 @@ object WarningNames {
                         Heavy rain: chuva forte, chuvas fortes, chuva intensa, chuvas intensas, precipitação forte, precipitação intensa
                         Persistent rain: chuva persistente, chuvas persistentes
                         Rain accumulation: acumulado de chuva, acumulados de chuva
-                        Storm: tempestade, tempestades, temporal, temporais
+                        Storm: tempestade, tempestades, temporal, temporais, tempestade local convectiva
                         Tropical storm: tempestade tropical
                         Thunderstorms: trovoada, trovoadas, tempestade elétrica, tempestades elétricas, tempestade de raios
                         Lightning: raios, descargas elétricas
