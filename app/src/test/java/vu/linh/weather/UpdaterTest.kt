@@ -58,8 +58,6 @@ class UpdaterTest {
         assertTrue(updater.check())
         assertEquals("1.${installed + 1}", updater.readyVersion)
         assertEquals(1, downloads)
-        updater.install()
-        assertNull("a new try", updater.failure)
         androidAnswers(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED: User rejected permissions")
         assertEquals("INSTALL_FAILED_ABORTED: User rejected permissions", updater.failure)
         assertEquals("1.${installed + 1}", updater.readyVersion)
@@ -78,7 +76,22 @@ class UpdaterTest {
     }
 
     @Test
-    fun `forgets a failure once a newer version is installed`() {
+    fun `sends no notification again for a build that failed, but does for the next`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        androidAnswers(PackageInstaller.STATUS_FAILURE_ABORTED, "INSTALL_FAILED_ABORTED")
+        Notice.UPDATES.cancel(context)
+        updater.check()
+        assertEquals(0, notifications.size())
+        val next = updater(newest = installed + 2)
+        next.check()
+        assertNull(next.failure)
+        assertEquals("1.${installed + 2}", next.readyVersion)
+        assertEquals(1, notifications.size())
+    }
+
+    @Test
+    fun `hides a failure once that version is installed`() {
         val updater = updater(newest = installed + 1)
         updater.check()
         androidAnswers(PackageInstaller.STATUS_FAILURE_INCOMPATIBLE, "INSTALL_FAILED_USER_RESTRICTED")

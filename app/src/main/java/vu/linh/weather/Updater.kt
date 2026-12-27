@@ -38,12 +38,12 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
-    /** What Android said when it last didn't install an update, until a new try or a newer version. */
+    private val failedBuild: Long
+        get() = preferences.getLong("failed", 0)
+
+    /** What Android said when it last didn't install the newest build, until a new try. */
     val failure: String?
-        get() =
-            preferences.getString(FAILURE, null)?.takeIf {
-                preferences.getLong("failed", 0) > installed.longVersionCode
-            }
+        get() = preferences.getString(FAILURE, null)?.takeIf { failedBuild > installed.longVersionCode }
 
     /**
      * Looks for a newer build unless it did so within [atMostEvery], and downloads it. Blocking. False when
@@ -56,10 +56,16 @@ class Updater(
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
             try {
                 val newest = JSONObject(get("$RELEASE/version.json")).getLong("versionCode")
+                if (newest != failedBuild) forgetFailure()
                 if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
                 preferences.edit().putLong("checked", now.toEpochMilli()).apply()
                 val ready = readyVersion
-                if (ready == null) forgetReady() else notifyReady(ready)
+                when {
+                    ready == null -> forgetReady()
+
+                    // The person already knows of one that failed.
+                    failure == null -> notifyReady(ready)
+                }
                 true
             } catch (_: IOException) {
                 false
@@ -90,7 +96,6 @@ class Updater(
     /** Blocking. Android stops the app when it installs; [UpdateReceiver] hears of anything else. */
     @Throws(IOException::class)
     fun install() {
-        preferences.edit().remove(FAILURE).apply()
         val installer = packages.packageInstaller
         // One that got stuck would otherwise stay around.
         installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
@@ -132,11 +137,13 @@ class Updater(
         if (isBroken) forgetReady()
     }
 
-    /** Calls [show] on the main thread with each new [failure], for as long as the returned listener is kept. */
-    fun onFailure(show: (String) -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+    fun forgetFailure() = preferences.edit().remove(FAILURE).apply()
+
+    /** Calls [show] on the main thread whenever [failure] changes, for as long as the returned listener is kept. */
+    fun onFailure(show: (String?) -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener =
             SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == FAILURE) failure?.let(show)
+                if (key == FAILURE) show(failure)
             }
         preferences.registerOnSharedPreferenceChangeListener(listener)
         return listener

@@ -129,8 +129,11 @@ class MainActivityTest {
         status.requestRectangleOnScreen(Rect(0, 0, status.width, status.height), true)
         activity.window.decorView.saveScreenshot("app-update-failed")
 
-        val reopened = offlineActivity().setup().get()
-        assertTrue("INSTALL_FAILED_USER_RESTRICTED" in reopened.findViewById<TextView>(R.id.update_status).text)
+        val reopened = offlineActivity().setup().get().findViewById<TextView>(R.id.update_status)
+        assertTrue("INSTALL_FAILED_USER_RESTRICTED" in reopened.text)
+        Updater(application).forgetFailure()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.GONE, reopened.visibility)
     }
 
     @Test
