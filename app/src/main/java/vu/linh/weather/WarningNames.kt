@@ -8,7 +8,7 @@ import java.text.Normalizer
  * knows. One with any other word in it stays as it is, because half a warning could mislead.
  */
 object WarningNames {
-    /** [name] itself when it isn't known, or is in [phoneLanguage], a code of two letters. */
+    /** [name] itself when it isn't known, is English already, or is in [phoneLanguage], a code of two letters. */
     fun inEnglish(
         name: String,
         phoneLanguage: String,
@@ -18,7 +18,7 @@ object WarningNames {
         return VOCABULARIES.values.firstNotNullOfOrNull { it.translate(words) } ?: name
     }
 
-    /** Without accents and capitals, which services often leave out or add. Capitals have no "ß". */
+    /** Without accents and capitals, which services often leave out or add. In capitals, "ß" is "SS". */
     private fun wordsOf(text: String): List<String> =
         Normalizer
             .normalize(text.lowercase(), Normalizer.Form.NFD)
@@ -291,6 +291,7 @@ object WarningNames {
             "it" to
                 Vocabulary(
                     fillers = "avviso allerta di del della l da per con e",
+                    // Without "gelo", which is frost here but ice in Portuguese.
                     names = """
                         Heat wave: ondata di calore, ondate di calore
                         Cold wave: ondata di freddo, ondata di gelo
@@ -320,7 +321,7 @@ object WarningNames {
                         Snow: neve, nevicata, nevicate
                         Heavy snow: forti nevicate, nevicate intense
                         Snowstorm: tempesta di neve, bufera di neve
-                        Frost: gelo, gelate, gelata, brina
+                        Frost: gelate, gelata, brina
                         Ice: ghiaccio
                         Fog: nebbia, nebbie, nebbia fitta
                         Rough sea: mareggiata, mareggiate, mare agitato, mare mosso

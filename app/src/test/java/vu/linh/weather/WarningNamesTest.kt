@@ -34,7 +34,6 @@ class WarningNamesTest {
             "Allerta temporali" to "Thunderstorms",
             "Zware windstoten" to "Severe gusts",
             "Calor extremo" to "Extreme heat",
-            "Gelo" to "Frost",
             "STRASSENGLÄTTE" to "Icy roads",
         )
 
@@ -57,6 +56,7 @@ class WarningNamesTest {
             "Fin de lluvias intensas",
             "Aviso",
             "Alerta de",
+            "Gelo",
             "",
             "大风",
             "INCÊNDIO FLORESTAL - INCÊNDIOS EM ÁREAS NÃO PROTEGIDAS, COM REFLEXOS NA QUALIDADE DO AR",
