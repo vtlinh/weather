@@ -133,6 +133,12 @@ class MainActivityTest {
 
         val reopened = offlineActivity().setup().get().findViewById<TextView>(R.id.update_status)
         assertTrue("INSTALL_FAILED_USER_RESTRICTED" in reopened.text)
+
+        Updater(application).install()
+        androidAnswers(application, PackageInstaller.STATUS_FAILURE_INVALID, "INSTALL_PARSE_FAILED_NOT_APK")
+        shadowOf(Looper.getMainLooper()).idle()
+        val button = activity.findViewById<Button>(R.id.update)
+        assertTrue("no longer there to install", "Check for updates" in button.text)
         Updater(application).forgetFailure()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.GONE, reopened.visibility)

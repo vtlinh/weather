@@ -141,8 +141,9 @@ class Updater(
         isBroken: Boolean,
     ) {
         if (session != preferences.getInt(SESSION, -1)) return
-        preferences.edit().putString(FAILURE, reason).apply()
         if (isBroken) forgetReady()
+        // Last, because it shows on the screen what is on offer now.
+        preferences.edit().putString(FAILURE, reason).apply()
     }
 
     fun forgetFailure() = preferences.edit().remove(FAILURE).apply()
