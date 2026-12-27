@@ -65,9 +65,11 @@ function conditionOfClouds(percent) {
   return percent < 75 ? "partly-cloudy" : "cloudy";
 }
 
-/** What is forecast, but not light rain that a chance this low makes unlikely. */
-const likelyCondition = (hour, chance) =>
-  hour.condition === "light-rain" && chance !== null && chance < 20 ? conditionOfClouds(hour.clouds) : hour.condition;
+/** What is forecast, but not rain that a chance this low makes unlikely. */
+function likelyCondition(hour, chance) {
+  const isRain = hour.condition === "light-rain" || hour.condition === "rain";
+  return isRain && chance !== null && chance < 30 ? conditionOfClouds(hour.clouds) : hour.condition;
+}
 
 /** Dry weather with a high chance of rain or snow shows it. */
 function withChance(condition, chance, temperature) {

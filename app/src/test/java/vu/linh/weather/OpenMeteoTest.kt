@@ -138,15 +138,25 @@ class OpenMeteoTest {
     }
 
     @Test
-    fun `light rain that is unlikely shows only its clouds`() {
-        for ((clouds, dry) in listOf(10 to Condition.CLEAR, 27 to Condition.PARTLY_CLOUDY, 90 to Condition.CLOUDY)) {
-            val unlikely = sameHours(code = 51, chance = 19, millimeters = 0.1, clouds = clouds)
-            check(dry, unlikely)
-            assertEquals("once it is the forecast for now", dry, unlikely.forecastFor(SAMPLE_TIME).condition)
-            check(Condition.LIGHT_RAIN, sameHours(code = 51, chance = 20, millimeters = 0.1, clouds = clouds))
+    fun `rain that is unlikely shows only its clouds`() {
+        for ((code, rain) in listOf(51 to Condition.LIGHT_RAIN, 63 to Condition.RAIN)) {
+            for ((clouds, dry) in listOf(
+                10 to Condition.CLEAR,
+                27 to Condition.PARTLY_CLOUDY,
+                90 to Condition.CLOUDY,
+            )) {
+                val unlikely = sameHours(code, chance = 29, millimeters = 0.1, clouds = clouds)
+                check(dry, unlikely)
+                assertEquals("once it is the forecast for now", dry, unlikely.forecastFor(SAMPLE_TIME).condition)
+                check(rain, sameHours(code, chance = 30, millimeters = 0.1, clouds = clouds))
+            }
         }
-        val heavier = mapOf(63 to Condition.RAIN, 71 to Condition.SNOW, 95 to Condition.THUNDERSTORM)
-        for ((code, condition) in heavier) check(condition, sameHours(code, chance = 4, millimeters = 2.0))
+    }
+
+    @Test
+    fun `snow and storms show at any chance`() {
+        check(Condition.SNOW, sameHours(code = 71, chance = 4, millimeters = 2.0))
+        check(Condition.THUNDERSTORM, sameHours(code = 95, chance = 4, millimeters = 2.0))
     }
 
     @Test
