@@ -128,6 +128,10 @@ const hoursOf = ({ hourly, utc_offset_seconds: offset }) =>
     }))
     .filter((hour) => hour.temperature !== null);
 
+// The page shows imperial units, while the forecast and the app's limits are metric.
+const fahrenheit = (celsius) => Math.round((celsius * 9) / 5 + 32);
+const milesPerHour = (kmPerHour) => Math.round(kmPerHour / 1.609344);
+
 const average = (numbers) => numbers.reduce((sum, number) => sum + number, 0) / numbers.length;
 
 /** What most of the hours from `start` until `end` are like, as in Weather.kt. */
@@ -145,8 +149,8 @@ function sumUp(hours, start, end) {
   const temperatures = within.map((hour) => hour.temperature);
   return {
     condition: withChance(condition, chance, average(temperatures)),
-    high: Math.round(Math.max(...temperatures)),
-    low: Math.round(Math.min(...temperatures)),
+    high: fahrenheit(Math.max(...temperatures)),
+    low: fahrenheit(Math.min(...temperatures)),
     chance,
   };
 }
@@ -187,7 +191,7 @@ function momentsOf({ current, daily }, hours) {
     time,
     condition: withChance(likelyCondition({ condition, ...hour }, hour.chance), hour.chance, hour.temperature),
     moonAngle: hour.isDay ? null : moonAngle(hour.instant),
-    temperature: Math.round(hour.temperature),
+    temperature: fahrenheit(hour.temperature),
     chance: hour.chance,
   }));
   const sun = [
@@ -206,13 +210,13 @@ const STRONG_GUSTS = 50;
 function highlightsOf({ gusts, felt, temperature, uv }, currentTemperature) {
   const difference = felt - temperature;
   return [
-    gusts >= STRONG_GUSTS && `Gusts ${Math.round(gusts)} km/h`,
-    Math.abs(difference) >= 4 && `Feels like ${Math.round(currentTemperature + difference)}°`,
+    gusts >= STRONG_GUSTS && `Gusts ${milesPerHour(gusts)} mph`,
+    Math.abs(difference) >= 4 && `Feels like ${fahrenheit(currentTemperature + difference)}°`,
     Math.round(uv) >= 6 && `UV ${Math.round(uv)}`,
   ].filter(Boolean).slice(0, 2);
 }
 
-const KEPT = "new-york-widget";
+const KEPT = "new-york-imperial";
 const thisHour = () => Math.floor(Date.now() / (60 * 60 * 1000));
 
 /** What this browser already fetched in this hour, if anything. */
@@ -240,7 +244,7 @@ export async function newYorkWeather() {
 }
 
 const currentOf = (current, observed = null) => ({
-  temperature: Math.round(current.temperature_2m),
+  temperature: fahrenheit(current.temperature_2m),
   condition: observed ?? modelledCondition(current),
   moonAngle: current.is_day === 1 ? null : moonAngle(Date.now()),
 });
