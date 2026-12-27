@@ -3,6 +3,7 @@ package vu.linh.weather
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.util.Locale
 
 /** As the Common Alerting Protocol names them, which every source here follows. The worse, the later. */
 enum class Severity {
@@ -19,12 +20,16 @@ enum class Severity {
 
 /** An official warning of severe weather for one place. Its texts are those of the weather service. */
 data class Warning(
+    /** The service's own name for it, which tells it apart from others. The person sees its [title]. */
     val event: String,
     val severity: Severity,
     val start: Instant,
     val end: Instant,
     val text: String,
 ) {
+    /** [event] in English where the app knows it, or as it is in the phone's own language. */
+    val title: String get() = WarningNames.inEnglish(event, phoneLanguage = Locale.getDefault().language)
+
     fun toJson(): JSONObject =
         JSONObject()
             .put("event", event)

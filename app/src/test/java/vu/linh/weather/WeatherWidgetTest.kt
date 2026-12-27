@@ -573,6 +573,8 @@ class WeatherWidgetTest {
         val storm = warning("Severe Thunderstorm Warning", Severity.SEVERE, inHours = 23)
         assertEquals("⚠ Flood Watch", lineWith("one", flood))
         assertEquals("⚠ Severe Thunderstorm Warning +1", lineWith("two", flood, storm))
+        val heat = warning("Onda de Calor", Severity.SEVERE, inHours = -1)
+        assertEquals("⚠ Heat wave", lineWith("translated", heat))
         store.look = WidgetLook(WidgetTheme.LIGHT)
         lineWith("light", flood)
         assertEquals(null, lineWith("later", warning("Heat Advisory", Severity.EXTREME, inHours = 25)))

@@ -189,6 +189,15 @@ class DayActivityTest {
         checkWarnings("dark")
     }
 
+    @Test
+    fun `names a foreign warning in English`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val end = SAMPLE_TIME.plus(Duration.ofHours(6))
+        store.saveWarnings(NEW_YORK, listOf(Warning("Onda de Calor", Severity.SEVERE, SAMPLE_TIME, end, "")))
+        assertEquals("⚠ Heat wave", open(0).findViewById<TextView>(R.id.event).text)
+    }
+
     private fun checkWarnings(theme: String) {
         store.look = WidgetLook(WidgetTheme.PHONE)
         store.pickCity(NEW_YORK)

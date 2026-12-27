@@ -105,7 +105,7 @@ class DayActivity : Activity() {
     ) {
         val list = findViewById<ViewGroup>(R.id.warnings)
         val view = layoutInflater.inflate(R.layout.day_warning, list, false)
-        view.findViewById<TextView>(R.id.event).text = getString(R.string.warning_line, warning.event)
+        view.findViewById<TextView>(R.id.event).text = getString(R.string.warning_line, warning.title)
         view.findViewById<TextView>(R.id.time).text = time
         val text = view.findViewById<TextView>(R.id.text)
         text.text = warning.text
