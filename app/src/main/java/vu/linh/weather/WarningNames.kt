@@ -14,15 +14,16 @@ object WarningNames {
         phoneLanguage: String,
     ): String {
         val words = wordsOf(name)
-        if (VOCABULARIES[phoneLanguage]?.translate(words) != null) return name
+        if (ENGLISH_WORDS.containsAll(words) || VOCABULARIES[phoneLanguage]?.translate(words) != null) return name
         return VOCABULARIES.values.firstNotNullOfOrNull { it.translate(words) } ?: name
     }
 
-    /** Without accents and capitals, which services often leave out or add. */
+    /** Without accents and capitals, which services often leave out or add. Capitals have no "ß". */
     private fun wordsOf(text: String): List<String> =
         Normalizer
             .normalize(text.lowercase(), Normalizer.Form.NFD)
             .replace(ACCENT, "")
+            .replace("ß", "ss")
             .split(NO_WORD)
             .filter(String::isNotEmpty)
 
@@ -41,6 +42,7 @@ object WarningNames {
                     val (name, originals) = line.split(": ")
                     originals.split(", ").map { wordsOf(it) to name }
                 }.toMap()
+        val englishWords = english.values.flatMap(::wordsOf)
         private val longest = english.keys.maxOf { it.size }
 
         /** Null when a word isn't known, or none says what the warning is of. */
@@ -79,8 +81,12 @@ object WarningNames {
                     names = """
                         Heat wave: onda de calor
                         Cold wave: onda de frio, friagem
-                        Heat: calor, calor intenso, calor extremo
-                        Cold: frio, frio intenso, frio extremo
+                        Heat: calor
+                        Intense heat: calor intenso
+                        Extreme heat: calor extremo
+                        Cold: frio
+                        Intense cold: frio intenso
+                        Extreme cold: frio extremo
                         High temperatures: temperatura elevada, temperaturas elevadas, temperatura alta, temperaturas altas
                         Low temperatures: temperatura baixa, temperaturas baixas, baixa temperatura, baixas temperaturas
                         Hot weather: tempo quente
@@ -106,7 +112,6 @@ object WarningNames {
                         Hurricane: furacão
                         Snow: neve, queda de neve
                         Frost: geada, geadas
-                        Ice: gelo
                         Fog: nevoeiro, neblina, nevoeiro denso
                         Rough sea: agitação marítima, mar agitado, mar grosso, ressaca, ressaca do mar
                         Drought: seca, estiagem
@@ -125,8 +130,12 @@ object WarningNames {
                     names = """
                         Heat wave: ola de calor
                         Cold wave: ola de frío
-                        Heat: calor, calor intenso, calor extremo
-                        Cold: frío, frío intenso, frío extremo
+                        Heat: calor
+                        Intense heat: calor intenso
+                        Extreme heat: calor extremo
+                        Cold: frío
+                        Intense cold: frío intenso
+                        Extreme cold: frío extremo
                         High temperatures: temperaturas máximas, temperatura máxima, temperaturas máximas elevadas, altas temperaturas, temperaturas altas, temperaturas elevadas
                         Low temperatures: temperaturas mínimas, temperatura mínima, bajas temperaturas, temperaturas bajas
                         High feels-like temperature: sensación térmica elevada
@@ -144,7 +153,7 @@ object WarningNames {
                         Strong wind: viento fuerte, vientos fuertes, viento intenso, vientos intensos, viento violento
                         Windy conditions: condiciones ventosas
                         Gusts: ráfagas, ráfagas de viento, ráfagas fuertes
-                        Zonda wind: viento zonda, zonda
+                        Dry Zonda wind: viento zonda, zonda
                         Coastal winds: vientos costeros, viento costero
                         Tornado: tornado, tornados
                         Cyclone: ciclón
@@ -156,8 +165,9 @@ object WarningNames {
                         Frost: helada, heladas
                         Ice: hielo
                         Fog: niebla, nieblas, neblina, niebla densa
-                        Rough sea: oleaje, oleajes, fenómenos costeros, mar agitado, marejada, marejadas
+                        Rough sea: oleaje, oleajes, mar agitado, marejada, marejadas
                         High tide: marea alta
+                        Coastal hazards: fenómenos costeros
                         Drought: sequía
                         Dust: polvo, polvo en suspensión, calima
                         Dust storm: tormenta de polvo
@@ -173,17 +183,20 @@ object WarningNames {
                 ),
             "fr" to
                 Vocabulary(
-                    fillers = "avis alerte vigilance de des du d la les pour au aux et",
+                    fillers = "avis alerte vigilance de des du d l la les pour au aux et",
                     names = """
                         Heat wave: canicule, vague de chaleur, vagues de chaleur
                         Cold wave: vague de froid
-                        Heat: chaleur, forte chaleur, fortes chaleurs, chaleur extrême
-                        Cold: froid, grand froid, froid extrême
+                        Heat: chaleur
+                        Intense heat: forte chaleur, fortes chaleurs
+                        Extreme heat: chaleur extrême
+                        Cold: froid
+                        Intense cold: grand froid
+                        Extreme cold: froid extrême
                         High temperatures: température élevée, températures élevées, fortes températures, hautes températures
                         Low temperatures: basses températures, températures basses
                         Rain: pluie, pluies, précipitations
                         Heavy rain: forte pluie, fortes pluies, pluie forte, pluies fortes, fortes précipitations, pluies intenses, pluies diluviennes
-                        Rain and flooding: pluie inondation
                         Storm: tempête, tempêtes
                         Tropical storm: tempête tropicale
                         Thunderstorms: orage, orages
@@ -222,8 +235,11 @@ object WarningNames {
                     names = """
                         Heat wave: Hitzewelle
                         Cold wave: Kältewelle
-                        Heat: Hitze, Hitzewarnung, starke Hitze, extreme Hitze, starke Wärmebelastung, extreme Wärmebelastung
-                        Cold: Kälte, Kältewarnung, extreme Kälte
+                        Heat: Hitze, Hitzewarnung
+                        Intense heat: starke Hitze, starke Wärmebelastung
+                        Extreme heat: extreme Hitze, extreme Wärmebelastung
+                        Cold: Kälte, Kältewarnung
+                        Extreme cold: extreme Kälte
                         High temperatures: hohe Temperaturen
                         Low temperatures: tiefe Temperaturen, niedrige Temperaturen
                         Rain: Regen, Regenwarnung
@@ -274,12 +290,16 @@ object WarningNames {
                 ),
             "it" to
                 Vocabulary(
-                    fillers = "avviso allerta di del della da per con e",
+                    fillers = "avviso allerta di del della l da per con e",
                     names = """
                         Heat wave: ondata di calore, ondate di calore
                         Cold wave: ondata di freddo, ondata di gelo
-                        Heat: caldo, caldo intenso, caldo estremo
-                        Cold: freddo, freddo intenso, freddo estremo
+                        Heat: caldo
+                        Intense heat: caldo intenso
+                        Extreme heat: caldo estremo
+                        Cold: freddo
+                        Intense cold: freddo intenso
+                        Extreme cold: freddo estremo
                         High temperatures: temperature elevate, alte temperature, temperature alte
                         Low temperatures: basse temperature, temperature basse
                         Rain: pioggia, piogge, precipitazioni
@@ -320,8 +340,10 @@ object WarningNames {
                     names = """
                         Heat wave: hittegolf
                         Cold wave: koudegolf
-                        Heat: hitte, extreme hitte
-                        Cold: kou, extreme kou
+                        Heat: hitte
+                        Extreme heat: extreme hitte
+                        Cold: kou
+                        Extreme cold: extreme kou
                         High temperatures: hoge temperaturen
                         Low temperatures: lage temperaturen
                         Rain: regen
@@ -354,4 +376,7 @@ object WarningNames {
                     """,
                 ),
         )
+
+    /** A name of only these is English already, though some are words of other languages too, such as "storm". */
+    private val ENGLISH_WORDS = VOCABULARIES.values.flatMap(Vocabulary::englishWords).toSet()
 }

@@ -33,9 +33,12 @@ class WarningNamesTest {
             "STURMBÖEN" to "Gale-force gusts",
             "Allerta temporali" to "Thunderstorms",
             "Zware windstoten" to "Severe gusts",
+            "Calor extremo" to "Extreme heat",
+            "Gelo" to "Frost",
+            "STRASSENGLÄTTE" to "Icy roads",
         )
 
-    /** All but the tropical storm are from the feeds of December 2026. */
+    /** All but the last two are from the feeds of December 2026. */
     @Test
     fun `puts together what services write freely`() =
         check(
@@ -43,6 +46,7 @@ class WarningNamesTest {
             "Temperaturas maximas elevadas / ola de calor" to "High temperatures and heat wave",
             "SENSACIÓN TÉRMICA ELEVADA" to "High feels-like temperature",
             "Poussière  Vent" to "Dust and wind",
+            "Vigilance pluie-inondation" to "Rain and flooding",
             "Tormenta tropical" to "Tropical storm",
         )
 
@@ -58,6 +62,7 @@ class WarningNamesTest {
             "INCÊNDIO FLORESTAL - INCÊNDIOS EM ÁREAS NÃO PROTEGIDAS, COM REFLEXOS NA QUALIDADE DO AR",
             "Severe Thunderstorm Warning",
             "Wind Advisory",
+            "Wind storm",
             "Alerta de vent de sable",
         ).forEach { check(it to it) }
 
