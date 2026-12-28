@@ -34,8 +34,12 @@ class RefreshJob : JobService() {
         return true
     }
 
-    /** Android stops it when the network goes away. Then it runs again once there is one. */
-    override fun onStopJob(params: JobParameters): Boolean = triesAgain(params)
+    /**
+     * Android stops it when the network goes away. Then it runs again once there is one. The app itself only stops one to
+     * start it over, as when the person taps the button again, or for good.
+     */
+    override fun onStopJob(params: JobParameters): Boolean =
+        params.stopReason != JobParameters.STOP_REASON_CANCELLED_BY_APP && triesAgain(params)
 
     /**
      * Has the work of a job that didn't make it tried again, and says whether Android should do so with the same job.
@@ -96,8 +100,6 @@ class RefreshJob : JobService() {
                 return startNow(context)
             }
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            // Scheduling it again would stop the one that is running.
-            if (scheduler.getPendingJob(ASKED) != null) return
             val asked = job(context, ASKED)
             // Android allows an app only so many that run at once.
             val started = scheduler.schedule(asked.setExpedited(true).build())
