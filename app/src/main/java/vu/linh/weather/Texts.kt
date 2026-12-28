@@ -15,10 +15,26 @@ fun LocalDateTime.hourText(context: Context): String = toLocalTime().text(contex
 /** "3:07 PM", or "15:07". */
 fun LocalTime.minuteText(context: Context): String = text(context, "h:mm a")
 
-/** "Thu 3 PM", or "Thu 3:30 PM" for what isn't on the hour. */
-fun LocalDateTime.dayAndTimeText(context: Context): String {
-    val time = if (minute == 0) hourText(context) else toLocalTime().minuteText(context)
-    return "${toLocalDate().weekdayText()} $time"
+/** "3 PM", or "3:30 PM" for what isn't on the hour. */
+private fun LocalDateTime.timeText(context: Context): String =
+    if (minute == 0) hourText(context) else toLocalTime().minuteText(context)
+
+/**
+ * "3 PM" when it is [today], "3 PM tomorrow", or "3 PM Friday". A text that is still read after midnight can't say
+ * "tomorrow", so without [saysTomorrow] it names that day too.
+ */
+fun LocalDateTime.timeAndDayText(
+    context: Context,
+    today: LocalDate,
+    saysTomorrow: Boolean = true,
+): String {
+    val time = timeText(context)
+    val date = toLocalDate()
+    return when {
+        date == today -> time
+        saysTomorrow && date == today.plusDays(1) -> context.getString(R.string.time_tomorrow, time)
+        else -> "$time ${dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())}"
+    }
 }
 
 private fun LocalTime.text(

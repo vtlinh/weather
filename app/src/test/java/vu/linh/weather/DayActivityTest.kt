@@ -1,6 +1,5 @@
 package vu.linh.weather
 
-import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
@@ -203,14 +202,16 @@ class DayActivityTest {
         store.saveWarnings(boston, listOf(Warning("Wind Advisory", Severity.SEVERE, SAMPLE_TIME, end, "")), home)
         store.showNextPlace()
 
-        fun PendingIntent.placeAndWarning(): List<String> {
-            val controller = Robolectric.buildActivity(DayActivity::class.java, shadowOf(this).savedIntent)
-            controller.get().clock = { SAMPLE_TIME }
-            val activity = controller.setup().get()
-            return listOf(activity.text(R.id.place), activity.text(R.id.event))
-        }
-        assertEquals(listOf("Home", "⚠ Wind Advisory"), DayActivity.openFirst(context).placeAndWarning())
-        assertEquals(listOf("New York, NY", "⚠ Flood Watch"), DayActivity.openWarned(context).placeAndWarning())
+        fun DayActivity.placeAndWarning() = listOf(text(R.id.place), text(R.id.event))
+        assertEquals(listOf("Home", "⚠ Wind Advisory until 3 PM"), open(0).placeAndWarning())
+
+        val warned =
+            Robolectric.buildActivity(
+                DayActivity::class.java,
+                shadowOf(DayActivity.openWarned(context)).savedIntent,
+            )
+        warned.get().clock = { SAMPLE_TIME }
+        assertEquals(listOf("New York, NY", "⚠ Flood Watch until 3 PM"), warned.setup().get().placeAndWarning())
     }
 
     @Test
@@ -219,7 +220,7 @@ class DayActivityTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val end = SAMPLE_TIME.plus(Duration.ofHours(6))
         store.saveWarnings(NEW_YORK, listOf(Warning("Onda de Calor", Severity.SEVERE, SAMPLE_TIME, end, "")))
-        assertEquals("⚠ Heat wave", open(0).findViewById<TextView>(R.id.event).text)
+        assertEquals("⚠ Heat wave until 3 PM", open(0).findViewById<TextView>(R.id.event).text)
     }
 
     private fun checkWarnings(theme: String) {
@@ -234,10 +235,10 @@ class DayActivityTest {
             warnings()
                 .descendants()
                 .filterIsInstance<TextView>()
-                .filter { it.id != R.id.text }
+                .filter { it.id != R.id.text && it.visibility == View.VISIBLE }
                 .map { "${it.text}" }
-        val wind = listOf("⚠ Wind Advisory", "Until Wed 6:30 PM")
-        val storm = listOf("⚠ Winter Storm Watch", "Thu 7 AM to Fri 1 AM")
+        val wind = listOf("⚠ Wind Advisory until 6:30 PM")
+        val storm = listOf("⚠ Winter Storm Watch until 1 AM Friday", "From 7 AM tomorrow")
         val today = open(0)
         assertEquals(storm + wind, today.titles())
         assertEquals("the day of the storm", storm, open(1).titles())

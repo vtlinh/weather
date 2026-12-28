@@ -90,8 +90,9 @@
     <string name="warnings">Severe weather warnings</string>
     <!-- Such as "⚠ Flood Watch", with the weather service's name for it, in English where the app knows that. -->
     <string name="warning_line">⚠ %1$s</string>
-    <string name="warning_until">Until %1$s</string>
-    <string name="warning_from_to">%1$s to %2$s</string>
+    <string name="warning_until">%1$s until %2$s</string>
+    <string name="warning_from">From %1$s</string>
+    <string name="time_tomorrow">%1$s tomorrow</string>
     <plurals name="more_warnings">
         <item quantity="one">%1$d more warning</item>
         <item quantity="other">%1$d more warnings</item>
