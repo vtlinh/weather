@@ -441,8 +441,8 @@ class WeatherWidget : AppWidgetProvider() {
         }
 
         /**
-         * The worst one, and how many others there are. It says when that ends, unless it hasn't started, which there
-         * is no room to say, or the line gets too long to read.
+         * The worst one, and how many others there are. It says when that ends, unless the line gets too long to read, or
+         * it hasn't started: with its end alone, it would read as if it had.
          */
         private fun warningLine(
             context: Context,
