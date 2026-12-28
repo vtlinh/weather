@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlarmManager
 import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -38,6 +39,8 @@ import kotlin.math.abs
 
 /** Of a text's shadow to the text on a wallpaper of the same color, the worst there is. The smallest texts have the lowest. */
 private const val MIN_SHADOW_CONTRAST = 2.5f
+
+private val BOSTON = Place("Boston, MA", 42.36, -71.06)
 
 @RunWith(RobolectricTestRunner::class)
 // The oldest Android too: a widget may only call the view methods that version allows.
@@ -710,11 +713,9 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows home only in another state or country`() {
-        val clear = FetchedForecast("Boston, MA", sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.home = City(Place("Boston, MA", 42.36, -71.06), "Boston, MA")
-        store.saveHomeForecast(clear)
         store.pickCity(NEW_YORK)
+        saveFavorite("Home", BOSTON, Condition.CLEAR)
+        store.idShownWhenAway = store.favorites.single().id
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         assertFalse("Home 25°" in draw(384f, 100f, "widget-picked").shownTexts())
 
@@ -724,11 +725,164 @@ class WeatherWidgetTest {
         val away = draw(384f, 100f, "widget-away")
         assertTrue("Home 25°" in away.shownTexts())
         away.assertNothingClipped("away")
-        store.showsHome = false
+        store.idShownWhenAway = null
         assertFalse("Home 25°" in draw(384f, 100f, "widget-home-off").shownTexts())
-        store.showsHome = true
+        store.idShownWhenAway = store.favorites.single().id
+        store.showNextPlace()
+        assertFalse("already in view", "Home 25°" in draw(384f, 100f, "widget-shows-home").shownTexts())
+        store.showNextPlace()
         store.savePhonePlace(Place("Worcester, MA", 42.26, -71.8))
         assertFalse("Home 25°" in draw(384f, 100f, "widget-near-home").shownTexts())
+    }
+
+    private fun saveFavorite(
+        label: String,
+        place: Place,
+        sky: Condition = Condition.RAIN,
+    ) {
+        store.saveFavorite(label, City(place, place.name))
+        val id = store.favorites.last().id
+        store.saveForecast(FetchedForecast(place.name, sample("forecast.json"), SAMPLE_TIME, sky), id)
+    }
+
+    @Test
+    fun `a tap on the place leads to each favorite, then back to where the phone is`() {
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 12
+        val alone = draw(384f, 220f, "widget-no-favorites")
+        assertEquals("New York, NY", alone.shownTexts().first())
+        assertFalse(alone.findViewById<View>(R.id.next_place).isShownIn(alone))
+
+        saveFavorite("Home", BOSTON, Condition.CLEAR)
+        saveFavorite("Vacation home", Place("Miami, FL", 25.76, -80.19))
+        val names =
+            List(4) {
+                val widget = draw(384f, 220f, "widget-place-$it")
+                widget.assertNothingClipped("place $it")
+                assertTrue(widget.findViewById<View>(R.id.next_place).isShownIn(widget))
+                store.showNextPlace()
+                widget.shownTexts().first().substringBefore("\u00A0")
+            }
+        assertEquals(listOf("New York, NY", "Home", "Vacation home", "New York, NY"), names)
+    }
+
+    @Test
+    fun `the place is easy to hit, and leaves the current weather and the days their taps`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        saveFavorite("Home", BOSTON)
+        for (hours in listOf(0, 12)) {
+            store.hoursShown = hours
+            val widget = draw(384f, WeatherWidget.designHeight(context), "widget-place-tap-$hours")
+            val density = context.resources.displayMetrics.density
+            val tap = widget.placeOf(widget.findViewById(R.id.next_place))
+            assertTrue("${tap.height() / density} high", tap.height() >= 39 * density)
+            assertTrue(tap.contains(widget.placeOf(widget.findViewById(R.id.place)).apply { right = tap.right }))
+            assertTrue(tap.bottom < widget.placeOf(widget.findViewById(R.id.icon)).top)
+            val day = widget.findViewById<ViewGroup>(R.id.days).columns().first()
+            assertTrue(tap.bottom <= widget.placeOf(day).top)
+        }
+    }
+
+    @Test
+    fun `a tap on the place switches the widget on the home screen`() {
+        val manager = AppWidgetManager.getInstance(context)
+        val id = shadowOf(manager).createWidget(WeatherWidget::class.java, R.layout.widget)
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
+        val home = store.favorites.single().id
+        store.saveForecast(FetchedForecast(BOSTON.name, sampleFromToday(), Instant.now()), home)
+        WeatherWidget.redrawAll(context)
+
+        fun name() =
+            shadowOf(manager)
+                .getViewFor(id)
+                .findViewById<TextView>(R.id.place)
+                .text
+                .toString()
+        assertEquals("New York, NY\u00A0›", name())
+        shadowOf(manager).getViewFor(id).findViewById<View>(R.id.next_place).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Home\u00A0›", name())
+    }
+
+    @Test
+    fun `calls the phone's place by the favorite it is at, and doesn't show that twice`() {
+        store.followPhone()
+        store.savePhonePlace(BOSTON.copy(latitude = BOSTON.latitude + 0.01))
+        store.saveForecast(FetchedForecast(BOSTON.name, sample("forecast.json"), SAMPLE_TIME))
+        saveFavorite("Home", BOSTON)
+        saveFavorite("Work", BOSTON.copy(latitude = BOSTON.latitude + 0.03))
+        assertEquals(listOf("Home", "Work"), store.places.map(WidgetPlace::name))
+        assertEquals("Home\u00A0›", draw(384f, 118f, "widget-at-home").shownTexts().first())
+
+        store.savePhonePlace(NEW_YORK)
+        assertEquals(
+            "the phone's weather is still that of the last place",
+            "Boston, MA",
+            store.shownForecast?.placeName,
+        )
+        assertEquals(listOf("New York, NY", "Home", "Work"), store.places.map(WidgetPlace::name))
+        store.showNextPlace()
+        assertEquals("Home", store.shown?.name)
+        store.savePhonePlace(BOSTON)
+        store.savePhonePlace(NEW_YORK)
+        assertEquals("goes with the phone again once that was there", "New York, NY", store.shown?.name)
+    }
+
+    @Test
+    fun `shows a favorite without weather yet, and still leads to the others`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
+        store.showNextPlace()
+        val widget = draw(384f, 118f, "widget-favorite-waiting")
+        assertEquals(listOf("Home\u00A0›", "No weather yet. Tap to check."), widget.shownTexts())
+        assertTrue(widget.findViewById<View>(R.id.next_place).isShownIn(widget))
+    }
+
+    @Test
+    fun `shows the first favorite until the phone is found`() {
+        store.followPhone()
+        saveFavorite("Home", BOSTON)
+        assertEquals("Home", store.shown?.name)
+        store.savePhonePlace(NEW_YORK)
+        assertEquals("New York, NY", store.shown?.name)
+    }
+
+    @Test
+    fun `makes a favorite of the home that an older version saved`() {
+        val old = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
+        val home = BOSTON.toJson().toString()
+        old
+            .edit()
+            .putString("home", home)
+            .putString("home_address", "1 Beacon St")
+            .putString("home_forecast", "{}")
+            .commit()
+        val store = WeatherStore(context)
+        val favorite = store.favorites.single()
+        assertEquals(Favorite(1, "Home", City(BOSTON, "1 Beacon St")), favorite)
+        assertEquals("shown to who is away, as before", favorite.id, store.idShownWhenAway)
+        assertEquals(emptyList<String>(), old.all.keys.filter { it.startsWith("home") })
+
+        old
+            .edit()
+            .clear()
+            .putString("home", home)
+            .putBoolean("shows_home", false)
+            .commit()
+        assertEquals(
+            "Boston, MA",
+            WeatherStore(context)
+                .favorites
+                .single()
+                .city.fullName,
+        )
+        assertEquals(null, WeatherStore(context).idShownWhenAway)
     }
 
     @Test
@@ -853,11 +1007,11 @@ class WeatherWidgetTest {
     @Test
     fun `goes on with the saved forecast while no new one comes, until that ends`() {
         store.hoursShown = 3
-        store.home = City(Place("Boston, MA", 42.36, -71.06), "Boston, MA")
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.saveHomeForecast(FetchedForecast("Boston, MA", sample("forecast.json"), SAMPLE_TIME))
+        saveFavorite("Home", BOSTON)
+        store.idShownWhenAway = store.favorites.single().id
 
         fun after(
             hours: Long,
@@ -874,8 +1028,9 @@ class WeatherWidgetTest {
         assertTrue("$texts", texts.any { it.startsWith("Home ") })
         assertTrue("Thu" in texts && "Wed" !in texts)
         val weekLater = after(24 * 7, "widget-saved-week").shownTexts().first()
-        assertEquals("New York, NY · Dec 23", weekLater)
-        assertEquals(listOf("No weather yet. Tap to check."), after(24 * 40, "widget-saved-too-long").shownTexts())
+        assertEquals("New York, NY · Dec 23\u00A0›", weekLater)
+        val tooLong = after(24 * 40, "widget-saved-too-long").shownTexts()
+        assertEquals(listOf("New York, NY\u00A0›", "No weather yet. Tap to check."), tooLong)
     }
 
     @Test

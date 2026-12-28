@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
@@ -39,32 +40,53 @@ data class Spot(
     val longitude: Double,
 )
 
-/** What the app remembers: the place the person wants, and the last forecast fetched. */
+/** What the app remembers: the places the person wants, and the last forecast fetched for each. */
 class WeatherStore(
     context: Context,
 ) {
     private val preferences = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
 
+    init {
+        if (preferences.contains("home")) moveHomeToFavorites(context.getString(R.string.home))
+    }
+
+    /** Before there were favorites, home was the only other place, with a switch for showing it while the person is away. */
+    private fun moveHomeToFavorites(label: String) {
+        val place = readPlace("home") ?: return
+        val home = Favorite(1, label, City(place, preferences.getString("home_address", null) ?: place.name))
+        val editor = preferences.edit().putString("favorites", JSONArray(listOf(home.toJson())).toString())
+        if (preferences.getBoolean("shows_home", true)) editor.putInt("shown_when_away", home.id)
+        preferences.all.keys
+            .filter { it == "home" || it == "shows_home" || it.startsWith("home_") }
+            .forEach(editor::remove)
+        editor.apply()
+    }
+
     val followsPhone: Boolean
         get() = preferences.getBoolean("follows_phone", false)
 
-    /** The picked city, or where the phone was last found when following it. Null until one is known. */
+    /**
+     * The picked city, or where the phone was last found when following it. Null until one is known. Notifications are
+     * about this one, whatever the widget shows.
+     */
     val place: Place?
         get() = readPlace(if (followsPhone) "phone_place" else "city")
 
     fun followPhone() {
+        favoriteShown = null
         if (followsPhone) return
         forgetForecast()
         preferences.edit().putBoolean("follows_phone", true).apply()
     }
 
     fun pickCity(city: Place) {
+        favoriteShown = null
         if (city == place && !followsPhone) return
         forgetForecast()
         preferences
             .edit()
             .putBoolean("follows_phone", false)
-            .putString("city", city.toJson())
+            .putString("city", city.toJson().toString())
             .apply()
     }
 
@@ -79,30 +101,128 @@ class WeatherStore(
             .remove("told_of_warnings")
             .apply()
 
+    /** In the order the person added them. */
+    val favorites: List<Favorite>
+        get() {
+            val json = JSONArray(preferences.getString("favorites", null) ?: return emptyList())
+            return List(json.length()) { Favorite.fromJson(json.getJSONObject(it)) }
+        }
+
+    private fun saveFavorites(favorites: List<Favorite>) =
+        preferences.edit().putString("favorites", JSONArray(favorites.map(Favorite::toJson)).toString()).apply()
+
+    /** Changes the favorite [id], or adds one. */
+    fun saveFavorite(
+        label: String,
+        city: City,
+        id: Int? = null,
+    ) {
+        val favorites = favorites
+        val old = favorites.find { it.id == id }
+        if (old == null) {
+            saveFavorites(favorites + Favorite((favorites.maxOfOrNull(Favorite::id) ?: 0) + 1, label, city))
+        } else {
+            saveFavorites(favorites.map { if (it == old) Favorite(old.id, label, city) else it })
+            if (old.city.place != city.place) forgetWeatherOf(old.id)
+        }
+        // Who follows no phone and picked no city still has one place that notifications are about.
+        if (!followsPhone && (place == null || place == old?.city?.place)) pickCity(city.place)
+    }
+
+    fun removeFavorite(id: Int) {
+        saveFavorites(favorites.filter { it.id != id })
+        if (favoriteShown == id) favoriteShown = null
+        if (idShownWhenAway == id) idShownWhenAway = null
+        forgetWeatherOf(id)
+    }
+
+    private fun forgetWeatherOf(favoriteId: Int) {
+        val editor = preferences.edit()
+        preferences.all.keys
+            .filter { it.startsWith(prefixOf(favoriteId)) }
+            .forEach(editor::remove)
+        editor.apply()
+    }
+
+    /** What the names of a place's saved weather begin with. Those of [place], which has no [favoriteId], stand alone. */
+    private fun prefixOf(favoriteId: Int?): String = if (favoriteId == null) "" else "favorite_${favoriteId}_"
+
+    /** What the widget shows in turn: [place], then the favorites. One that [place] is at isn't shown twice. */
+    val places: List<WidgetPlace>
+        get() {
+            val favorites = favorites
+            val place = place
+            val reach = if (followsPhone) AROUND_FAVORITE else SAME_WEATHER
+            val here =
+                place?.let {
+                    favorites
+                        .filter { favorite -> favorite.city.place.metersTo(it) < reach }
+                        .minByOrNull { favorite -> favorite.city.place.metersTo(it) }
+                }
+            return listOfNotNull(place?.let { WidgetPlace(here?.name ?: it.name, it, favoriteId = null) }) +
+                favorites.filter { it != here }.map { WidgetPlace(it.name, it.city.place, it.id) }
+        }
+
+    /** The one the person switched to. Null for [place]. */
+    private var favoriteShown: Int?
+        get() = preferences.getInt("favorite_shown", 0).takeIf { it != 0 }
+        set(value) = preferences.edit().putInt("favorite_shown", value ?: 0).apply()
+
+    /** The one of [places] that the widget shows now. */
+    val shown: WidgetPlace?
+        get() {
+            val places = places
+            return places.find { it.favoriteId == favoriteShown } ?: places.firstOrNull()
+        }
+
+    fun showNextPlace() {
+        val places = places
+        if (places.isEmpty()) return
+        favoriteShown = places[(places.indexOf(shown) + 1) % places.size].favoriteId
+    }
+
+    /** Every place whose weather the app keeps, the one in view first. By the favorite's id, and null for [place]. */
+    val placesToFetch: Map<Int?, Place>
+        get() {
+            val all = listOf(null to place) + favorites.map { it.id to it.city.place }
+            val shownId = shown?.favoriteId
+            return all
+                .sortedBy { (id, _) -> id != shownId }
+                .mapNotNull { (id, place) -> place?.let { id to it } }
+                .toMap()
+        }
+
     /** When the last rain that the person was told of ends. */
     var toldOfRainUntil: Instant
         get() = Instant.ofEpochMilli(preferences.getLong("told_of_rain_until", 0))
         set(value) = preferences.edit().putLong("told_of_rain_until", value.toEpochMilli()).apply()
 
-    /** The official ones for [place], the worst first. Empty while those saved are of another place. */
-    val warnings: List<Warning>
-        get() {
-            if (preferences.getString("warnings_place", null) != place?.name) return emptyList()
-            return preferences.getString("warnings", null)?.let(Warning::listFromJson).orEmpty()
-        }
+    /**
+     * The official ones for the favorite [favoriteId], or for [place] without one, the worst first. Empty while those
+     * saved are of another place.
+     */
+    fun warnings(favoriteId: Int? = null): List<Warning> {
+        val prefix = prefixOf(favoriteId)
+        val savedFor = preferences.getString(prefix + "warnings_place", null)
+        if (savedFor != placesToFetch[favoriteId]?.name) return emptyList()
+        return preferences.getString(prefix + "warnings", null)?.let(Warning::listFromJson).orEmpty()
+    }
 
     fun saveWarnings(
         place: Place,
         warnings: List<Warning>,
+        favoriteId: Int? = null,
     ) = preferences
         .edit()
-        .putString("warnings_place", place.name)
-        .putString("warnings", Warning.listToJson(Warning.worstFirst(warnings)))
+        .putString(prefixOf(favoriteId) + "warnings_place", place.name)
+        .putString(prefixOf(favoriteId) + "warnings", Warning.listToJson(Warning.worstFirst(warnings)))
         .apply()
 
     /** The [warnings] of the 24 hours from [start] on. */
-    fun warningsFrom(start: Instant): List<Warning> =
-        warnings.filter { it.end > start && it.start < start + Duration.ofDays(1) }
+    fun warningsFrom(
+        start: Instant,
+        favoriteId: Int? = null,
+    ): List<Warning> = warnings(favoriteId).filter { it.end > start && it.start < start + Duration.ofDays(1) }
 
     /** What warnings the person was told of, each with its end. */
     var toldOfWarnings: Map<String, Instant>
@@ -179,7 +299,11 @@ class WeatherStore(
         }
         set(value) = preferences.edit().putLong("refresh_minutes", value.toMinutes()).apply()
 
-    fun savePhonePlace(place: Place) = preferences.edit().putString("phone_place", place.toJson()).apply()
+    fun savePhonePlace(place: Place) {
+        preferences.edit().putString("phone_place", place.toJson().toString()).apply()
+        // The phone came to the favorite in view. When it leaves, the widget goes with it.
+        if (places.none { it.favoriteId == favoriteShown }) favoriteShown = null
+    }
 
     /** Where GPS last said that the phone is. */
     var sureSpot: Spot?
@@ -204,50 +328,45 @@ class WeatherStore(
     val isPhoneDue: Boolean
         get() = followsPhone && askedPhoneAt + refreshEvery <= Instant.now()
 
-    /** Where the person lives, if they said so. Its full name is only the city's when a version up to 1.94 saved it. */
-    var home: City?
-        get() = readPlace("home")?.let { City(it, preferences.getString("home_address", null) ?: it.name) }
-        set(value) =
-            preferences
-                .edit()
-                .putString("home", value?.place?.toJson())
-                .putString("home_address", value?.fullName)
-                .remove("home_forecast")
-                .remove("home_forecast_place")
-                .apply()
+    /** Of the favorite that the widget also shows while the phone is in another state or country, if any. */
+    var idShownWhenAway: Int?
+        get() = preferences.getInt("shown_when_away", 0).takeIf { it != 0 }
+        set(value) = preferences.edit().putInt("shown_when_away", value ?: 0).apply()
 
-    /** Whether the widget also shows the weather at home while the person is away. */
-    var showsHome: Boolean
-        get() = preferences.getBoolean("shows_home", true)
-        set(value) = preferences.edit().putBoolean("shows_home", value).apply()
+    /** The favorite to show beside the one in view. Null unless the phone is in another state or country. */
+    val shownBeside: Favorite?
+        get() {
+            val place = place ?: return null
+            val id = idShownWhenAway
+            if (!followsPhone || shown?.favoriteId == id) return null
+            return favorites.find { it.id == id && it.city.place.area != place.area }
+        }
 
-    /** The home to show the weather of: null unless the phone is in another state or country. */
-    val homeWhenAway: Place?
-        get() = home?.place?.takeIf { showsHome && followsPhone && place != null && place?.area != it.area }
-
-    /** Whether the last weather at [place] or at home is older than the person wants, by [late], or still missing. */
+    /** Whether the last weather of any place is older than the person wants, by [late], or still missing. */
     fun isRefreshDue(
         now: Instant = Instant.now(),
         late: Duration = Duration.ZERO,
-    ): Boolean {
-        val home = homeWhenAway
-        return isForecastDue(now, late) || (home != null && homeForecast.isDue(home, now, late))
-    }
+    ): Boolean = isForecastDue(now, late) || placesToFetch.any { (id, place) -> isDue(id, place, now, late) }
 
-    /** As [isRefreshDue], whatever is known about home. */
+    /** As [isRefreshDue], whatever is known about the favorites. */
     fun isForecastDue(
         now: Instant = Instant.now(),
         late: Duration = Duration.ZERO,
     ): Boolean {
         val place = place ?: return followsPhone
-        return forecast.isDue(place, now, late)
+        return isDue(null, place, now, late)
     }
 
-    private fun Forecast?.isDue(
+    private fun isDue(
+        favoriteId: Int?,
         place: Place,
         now: Instant,
         late: Duration,
-    ) = this?.placeName != place.name || fetchedAt + refreshEvery + late <= now
+    ): Boolean {
+        val prefix = prefixOf(favoriteId)
+        return preferences.getString(prefix + "forecast_place", null) != place.name ||
+            fetchedAt(prefix) + refreshEvery + late <= now
+    }
 
     /** How many hours the widget shows. */
     var hoursShown: Int
@@ -264,31 +383,40 @@ class WeatherStore(
         get() = preferences.getInt("hour_step", 1)
         set(value) = preferences.edit().putInt("hour_step", value).apply()
 
+    /** Of [place]. */
     val forecast: Forecast?
-        get() = readForecast("")
+        get() = forecastOf(null)
 
-    val homeForecast: Forecast?
-        get() = readForecast("home_")
+    /** Of the place in view, under the name that the widget has for it. */
+    val shownForecast: Forecast?
+        get() {
+            val shown = shown ?: return forecast
+            val forecast = forecastOf(shown.favoriteId) ?: return null
+            // Where the phone just came, it is still that of the last place.
+            return if (forecast.placeName == shown.place.name) forecast.copy(placeName = shown.name) else forecast
+        }
 
-    fun saveForecast(forecast: FetchedForecast) = write("", forecast)
-
-    fun saveHomeForecast(forecast: FetchedForecast) = write("home_", forecast)
-
-    private fun readForecast(prefix: String): Forecast? {
+    fun forecastOf(favoriteId: Int?): Forecast? {
+        val prefix = prefixOf(favoriteId)
         val json = preferences.getString(prefix + "forecast", null) ?: return null
         val observed = preferences.getString(prefix + "observed", null)?.let(Condition::valueOf)
         val usHours = preferences.getString(prefix + "us_hours", null)?.let(WeatherGov::parseHours).orEmpty()
         return Forecast(
             placeName = preferences.getString(prefix + "forecast_place", null).orEmpty(),
-            fetchedAt = Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0)),
+            fetchedAt = fetchedAt(prefix),
             weather = OpenMeteo.parseForecast(json, showsFeelsLike).with(usHours).seenAs(observed),
         )
     }
 
-    private fun write(
-        prefix: String,
+    private fun fetchedAt(prefix: String): Instant =
+        Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0))
+
+    /** For the favorite [favoriteId], or for [place] without one. */
+    fun saveForecast(
         forecast: FetchedForecast,
+        favoriteId: Int? = null,
     ) {
+        val prefix = prefixOf(favoriteId)
         val editor = preferences.edit()
         if (forecast.usHours != null || !hasRecentUsHours(prefix, forecast)) {
             editor
@@ -313,25 +441,16 @@ class WeatherStore(
             Duration.between(savedAt, forecast.fetchedAt) < US_HOURS_LAST
     }
 
-    private fun readPlace(key: String): Place? {
-        val json = JSONObject(preferences.getString(key, null) ?: return null)
-        return Place(
-            json.getString("name"),
-            json.getDouble("latitude"),
-            json.getDouble("longitude"),
-            json.text("country_code"),
-        )
-    }
-
-    private fun Place.toJson() =
-        JSONObject()
-            .put("name", name)
-            .put("latitude", latitude)
-            .put("longitude", longitude)
-            .put("country_code", countryCode)
-            .toString()
+    private fun readPlace(key: String): Place? =
+        preferences.getString(key, null)?.let { Place.fromJson(JSONObject(it)) }
 
     companion object {
+        /** In meters. So near a favorite, the phone is there, also when it goes for a walk or doesn't know its place well. */
+        private const val AROUND_FAVORITE = 5_000f
+
+        /** In meters. Forecasts are for squares of a kilometer or more. */
+        const val SAME_WEATHER = 1_000f
+
         /** After that, Open-Meteo's new hours are the better ones. */
         private val US_HOURS_LAST = Duration.ofHours(6)
 

@@ -435,4 +435,46 @@
                 android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
+
+    <!-- Over the place's name and a little below it, to be easy to hit. It ends above the current weather and the days, which
+         have taps of their own. Only there while there is more than one place. -->
+    <LinearLayout
+        android:id="@+id/next_place_layer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="40"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/next_place"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="62"
+                android:contentDescription="@string/next_place" />
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="38" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="78" />
+
+        <FrameLayout
+            android:id="@+id/next_place_layer_hours"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="102"
+            android:visibility="gone" />
+    </LinearLayout>
 </FrameLayout>

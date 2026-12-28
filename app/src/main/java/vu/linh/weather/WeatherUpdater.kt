@@ -12,8 +12,8 @@ object WeatherUpdater {
     private val searches = OneAtATime(limit = Duration.ofMinutes(3))
 
     /**
-     * Fetches the forecast for the place last known and redraws the widgets. Blocking, but it never waits for the phone
-     * to find itself, which [followPhone] does. False when the forecast there or at home could not be fetched: trying
+     * Fetches the forecasts for the place last known and the favorites, and redraws the widgets. Blocking, but it never
+     * waits for the phone to find itself, which [followPhone] does. False when one of them could not be fetched: trying
      * again may help. Without a place there is nothing to do.
      *
      * One at a time: a second one for the same places gets the first one's answer.
@@ -23,7 +23,7 @@ object WeatherUpdater {
         get: (String) -> String = ::httpGet,
     ): Boolean {
         val store = WeatherStore(context)
-        return refreshes.run(store.place to store.homeWhenAway) { fetchAll(context, store, get) }
+        return refreshes.run(store.placesToFetch) { fetchAll(context, store, get) }
     }
 
     private fun fetchAll(
@@ -31,17 +31,17 @@ object WeatherUpdater {
         store: WeatherStore,
         get: (String) -> String,
     ): Boolean {
-        val place = store.place
-        val fetched = place?.let { fetch(it, get) }
-        // The person may have picked another place while this one's answer was on its way.
-        val refreshed = fetched != null && store.place == place
-        if (refreshed) store.saveForecast(fetched)
-        val home = store.homeWhenAway
-        val fetchedHome = home?.let { fetch(it, get) }
-        if (fetchedHome != null && store.home?.place == home) store.saveHomeForecast(fetchedHome)
+        val refreshed =
+            store.placesToFetch.map { (favoriteId, place) ->
+                val fetched = fetch(place, get)
+                // The person may have changed the place while its answer was on its way.
+                val isWanted = store.placesToFetch[favoriteId] == place
+                if (fetched != null && isWanted) store.saveForecast(fetched, favoriteId)
+                fetched != null && isWanted
+            }
         // Also without a new forecast: the day or the age of the old one may have changed.
         WeatherWidget.redrawAll(context)
-        return place == null || (refreshed && (home == null || fetchedHome != null))
+        return refreshed.all { it }
     }
 
     /**
@@ -70,12 +70,9 @@ object WeatherUpdater {
         val last = store.place
         if (found == null) return last != null
         store.savePhonePlace(found)
-        val isElsewhere = last == null || last.name != found.name || last.metersTo(found) > ELSEWHERE
+        val isElsewhere = last == null || last.name != found.name || last.metersTo(found) > WeatherStore.SAME_WEATHER
         return !isElsewhere || refresh(context, get)
     }
-
-    /** In meters. Forecasts are for squares of a kilometer or more. */
-    private const val ELSEWHERE = 1_000f
 
     private fun fetch(
         place: Place,
