@@ -38,6 +38,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
 - Opening the app refreshes, or looks for the phone, only when the chosen interval has passed since the last time. The button and a new place refresh at once.
+- The weather of every favorite is fetched with that of the main place (where the phone is, or the picked city), so that a tap on
+  the place switches at once, also offline. The choice holds for all widgets, the app's preview and a tapped day (`WeatherStore.shown`), but
+  notifications stay with the main place (`WeatherStore.place`).
+- With following the phone off, nothing may ask Android for a location, in the background either, and a search under way stops
+  (`WeatherUpdater.stopLookingForPhone`). The first favorite is then the main place.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.
@@ -70,7 +75,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   waits an animation's `startOffset` again before every repeat, so don't repeat one: let the flipper do it.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
-- Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
+- Addresses are suggested while the person types a favorite's, and the settings' search box finds one on Enter
+  when Open-Meteo knows no such city: both by the phone's own geocoder and by Photon (photon.komoot.io),
   which needs no key. Photon's server is only for occasional searches, and OpenStreetMap's license asks for the credit
   in `README.md`. Google's suggestions would need a key, which this public repository can't hold.
 - The example place everywhere is New York, NY.
