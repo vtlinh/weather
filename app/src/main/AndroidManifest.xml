@@ -35,7 +35,7 @@
             android:exported="false"
             android:label="@string/feature_request"
             android:parentActivityName=".MainActivity"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize|stateVisible" />
 
         <!-- Apart from the app's own screen, which would otherwise come up behind it. -->
         <activity

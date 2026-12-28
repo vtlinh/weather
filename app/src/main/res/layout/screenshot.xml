@@ -1,25 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One of the pictures that go with a feature request, and what removes it. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="0dp"
-    android:layout_height="wrap_content"
-    android:layout_weight="1"
-    android:gravity="center_horizontal"
-    android:orientation="vertical">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/screenshot_width"
+    android:layout_height="@dimen/screenshot_height"
+    android:layout_marginEnd="12dp">
 
     <ImageView
         android:id="@+id/screenshot"
-        android:layout_width="wrap_content"
-        android:layout_height="@dimen/screenshot"
-        android:adjustViewBounds="true"
-        android:contentDescription="@string/screenshot" />
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/screenshot"
+        android:clipToOutline="true"
+        android:contentDescription="@string/screenshot"
+        android:scaleType="centerCrop" />
 
-    <Button
+    <!-- Larger than it looks, to be easy to hit. -->
+    <ImageButton
         android:id="@+id/remove_screenshot"
-        style="@style/TextButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:background="@null"
         android:contentDescription="@string/remove_screenshot"
-        android:minWidth="48dp"
-        android:text="@string/remove_sign" />
-</LinearLayout>
+        android:paddingStart="18dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="18dp"
+        android:src="@drawable/remove" />
+</FrameLayout>
