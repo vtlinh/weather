@@ -26,6 +26,7 @@ private const val PLACE = "New York, NY"
 class PicturesTest {
     private val app = WeatherApp(NSTemporaryDirectory() + NSUUID().UUIDString, folder("RESOURCES"))
     private val store = app.store
+    private var time = SAMPLE_TIME.toEpochMilli() / 1000.0
 
     private fun seed(
         now: Instant = SAMPLE_TIME,
@@ -33,7 +34,7 @@ class PicturesTest {
     ) {
         val forecast = File("${folder("SAMPLES")}/forecast.json").readText()
         store.saveForecast(FetchedForecast(PLACE, forecast, SAMPLE_TIME, condition))
-        app.clock = { now }
+        time = now.toEpochMilli() / 1000.0
     }
 
     private fun NSData.save(name: String) {
@@ -49,12 +50,12 @@ class PicturesTest {
         firstDay: Int = 0,
         firstHour: Int = 0,
         part: Part = Part.ALL,
-    ): Picture = app.draw(width, height, 2.0, isNight, firstDay, firstHour, part).also { it.png.save(name) }
+    ): Picture = app.draw(time, width, height, 2.0, isNight, firstDay, firstHour, part).also { it.png.save(name) }
 
     @Test
     fun showsThePlaceTheCurrentWeatherAndThreeDays() {
         seed()
-        assertEquals("$PLACE, Cloudy, 25°, Wed", draw("widget", height = 118.0).description.substringBefore(", 3"))
+        assertContains(draw("widget", height = 118.0).description, "$PLACE, Cloudy, 25°, Wed, ")
     }
 
     @Test
@@ -88,7 +89,7 @@ class PicturesTest {
             for (isNight in listOf(true, false)) {
                 val name = "${pack.name.lowercase()}-${if (isNight) "night" else "day"}"
                 draw("icons-$name", isNight = isNight)
-                assertNotNull(app.summary(isNight)).icon.save("menu-$name")
+                assertNotNull(app.summary(time, isNight)).icon.save("menu-$name")
             }
         }
     }
@@ -107,16 +108,29 @@ class PicturesTest {
 
     @Test
     fun saysWhenThereIsNoWeather() {
-        assertNull(app.summary(isNight = true))
+        assertNull(app.summary(time, isNight = true))
         draw("without-weather")
     }
 
     @Test
     fun summarizesForTheMenuBar() {
         seed()
-        val summary = assertNotNull(app.summary(isNight = true))
+        val summary = assertNotNull(app.summary(time, isNight = true))
         assertEquals("25°", summary.temperature)
         assertEquals("$PLACE, Cloudy", summary.description)
+    }
+
+    @Test
+    fun showsTheAndroidAppsSettings() {
+        store.showsTemperatureLine = true
+        val sections = app.settings()
+        val rows = sections.flatMap { it.rows }
+        assertEquals("Place", sections.first().title)
+        assertEquals(Control.entries.toSet(), rows.map { it.control }.toSet())
+        val days = rows.first { it.label == "Days to show" }
+        assertEquals("3", days.choices[days.value])
+        days.value = 6
+        assertEquals(7, store.daysShown)
     }
 
     @Test

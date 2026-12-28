@@ -9,5 +9,5 @@ object URLEncoder {
     fun encode(
         text: String,
         encoding: String,
-    ): String = Uri.encode(text)
+    ): String = Uri.encode(text).replace("%20", "+")
 }

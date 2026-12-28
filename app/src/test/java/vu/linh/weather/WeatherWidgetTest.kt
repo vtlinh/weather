@@ -988,7 +988,7 @@ class WeatherWidgetTest {
         store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         store.showNextPlace()
         val widget = draw(384f, 118f, "widget-favorite-waiting")
-        assertEquals(listOf("Home\u00A0›", "No weather yet. Tap to check."), widget.shownTexts())
+        assertEquals(listOf("Home\u00A0›", "No weather yet"), widget.shownTexts())
         assertTrue(widget.findViewById<View>(R.id.next_place).isShownIn(widget))
     }
 
@@ -1011,7 +1011,7 @@ class WeatherWidgetTest {
         store.savePhonePlace(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.stopFollowingPhone()
-        assertEquals(listOf("Tap to choose a place"), draw(384f, 118f, "widget-not-following").shownTexts())
+        assertEquals(listOf("Choose a place"), draw(384f, 118f, "widget-not-following").shownTexts())
 
         store.followPhone()
         val home = City(BOSTON, BOSTON.name)
@@ -1291,7 +1291,7 @@ class WeatherWidgetTest {
         val weekLater = after(24 * 7, "widget-saved-week").shownTexts().first()
         assertEquals("New York, NY · Dec 23\u00A0›", weekLater)
         val tooLong = after(24 * 40, "widget-saved-too-long").shownTexts()
-        assertEquals(listOf("New York, NY\u00A0›", "No weather yet. Tap to check."), tooLong)
+        assertEquals(listOf("New York, NY\u00A0›", "No weather yet"), tooLong)
     }
 
     @Test
@@ -1342,9 +1342,9 @@ class WeatherWidgetTest {
 
     @Test
     fun `asks for a place, then waits for its weather`() {
-        assertEquals(listOf("Tap to choose a place"), draw(400f, 118f, "widget-new").shownTexts())
+        assertEquals(listOf("Choose a place"), draw(400f, 118f, "widget-new").shownTexts())
         store.pickCity(NEW_YORK)
-        assertEquals(listOf("No weather yet. Tap to check."), draw(400f, 118f, "widget-waiting").shownTexts())
+        assertEquals(listOf("No weather yet"), draw(400f, 118f, "widget-waiting").shownTexts())
     }
 
     @Test

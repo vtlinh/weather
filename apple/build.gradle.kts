@@ -49,8 +49,12 @@ abstract class WriteResourceNumbers : DefaultTask() {
             val all = root.getElementsByTagName("*")
             val elements = listOf(root) + List(all.length) { all.item(it) as Element }
             if (type == "layout") {
-                elements.map { it.getAttribute("android:id") }.filter { it.startsWith("@+id/") }.forEach {
-                    add("id", it.removePrefix("@+id/"))
+                // Any attribute can be the first to name one.
+                for (element in elements) {
+                    val attributes = element.attributes
+                    List(attributes.length) { attributes.item(it).nodeValue }
+                        .filter { it.startsWith("@+id/") }
+                        .forEach { add("id", it.removePrefix("@+id/")) }
                 }
             } else {
                 elements.filter { it.parentNode == root }.forEach {
@@ -118,6 +122,7 @@ kotlin {
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     environment("RESOURCES", androidResources.path)
     environment("SAMPLES", file("../app/src/test/resources").path)
     environment(

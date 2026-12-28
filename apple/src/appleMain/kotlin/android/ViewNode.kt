@@ -424,7 +424,7 @@ internal class ViewNode(
         if (!isShown) {
             emptyList()
         } else {
-            listOfNotNull((text.toString().ifEmpty { null }) ?: description.takeIf { click == null }) +
+            listOfNotNull(description.takeIf { click == null } ?: text.toString().ifEmpty { null }) +
                 children.flatMap { it.texts() }
         }
 

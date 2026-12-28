@@ -4,22 +4,11 @@ import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.widget.RemoteViews
-import platform.CoreFoundation.CFDataCreateMutable
-import platform.CoreFoundation.CFMutableDataRef
-import platform.CoreFoundation.CFRelease
-import platform.CoreFoundation.CFRetain
-import platform.CoreFoundation.CFStringRef
-import platform.CoreGraphics.CGBitmapContextCreateImage
-import platform.Foundation.CFBridgingRelease
-import platform.Foundation.CFBridgingRetain
+import org.json.JSONException
 import platform.Foundation.NSData
-import platform.ImageIO.CGImageDestinationAddImage
-import platform.ImageIO.CGImageDestinationCreateWithData
-import platform.ImageIO.CGImageDestinationFinalize
 import java.io.File
+import java.io.IOException
 import java.time.Instant
-import java.util.Locale
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 
@@ -58,17 +47,15 @@ enum class Part {
 
 /**
  * All that the Mac app and its widget do with the shared code. What it knows is in the folder [data], and the Android app's
- * resources are in the folder [resources]. Everything here blocks, and only one thing may run at a time.
+ * resources are in the folder [resources]. What asks the internet blocks, and should run once at a time. Times are in
+ * seconds since 1970.
  */
 class WeatherApp(
     private val data: String,
     private val resources: String,
 ) {
-    private val context = contextFor(density = 2f, isNight = true)
+    private val context get() = contextFor(density = 2f, isNight = true)
     internal val store get() = WeatherStore(context)
-
-    /** A test sets another. */
-    internal var clock: () -> Instant = Instant::now
 
     init {
         File(data).mkdirs()
@@ -82,13 +69,40 @@ class WeatherApp(
     val hasPlace: Boolean get() = store.place != null
     val followsLocation: Boolean get() = store.followsPhone
     val isRefreshDue: Boolean get() = store.isRefreshDue()
+    val favorites: List<Favorite> get() = store.favorites
 
-    /** The number of dp that the widget is meant to be high, where it is [WIDTH] wide. */
+    /** In dp, how high the widget is meant to be. */
     val designHeight: Double get() = WidgetDrawing.designHeight(context).toDouble()
+
+    /** One of the Android app's texts. */
+    fun text(name: String): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1)
 
     fun followLocation() = store.followPhone()
 
+    fun stopFollowingLocation() = store.stopFollowingPhone()
+
     fun showNextPlace() = store.showNextPlace()
+
+    fun pickPlace(city: City) = store.pickCity(city.place)
+
+    /** Changes [favorite], or adds one. */
+    fun saveFavorite(
+        favorite: Favorite?,
+        name: String,
+        city: City,
+    ) = store.saveFavorite(name, city, favorite?.id)
+
+    fun removeFavorite(favorite: Favorite) = store.removeFavorite(favorite.id)
+
+    /** Null when it could not be searched. */
+    fun search(text: String): List<City>? =
+        try {
+            findCitiesOrAddresses(text, ::httpGet) { findAddresses(context, it) }
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
 
     /** Takes in where the Mac is. False when that place has no name yet, or no weather: trying again may help. */
     fun moveTo(
@@ -100,32 +114,43 @@ class WeatherApp(
         }
 
     /** False when some of it could not be fetched. */
-    fun refresh(): Boolean = WeatherUpdater.refresh(context).also { WarningUpdater.refresh(context) }
+    fun refreshWeather(): Boolean = WeatherUpdater.refresh(context)
+
+    /** Apart, because in some countries they take long. */
+    fun refreshWarnings() {
+        WarningUpdater.refresh(context)
+    }
+
+    /** What the settings show, in the order of the Android app's. */
+    fun settings(): List<SettingsSection> = SettingsForm(context, store).sections()
 
     /** Null without any weather. */
-    fun summary(isNight: Boolean): Summary? {
+    fun summary(
+        time: Double,
+        isNight: Boolean,
+    ): Summary? {
         val context = contextFor(density = 2f, isNight)
-        val now = clock()
+        val now = instantOf(time)
         val forecast = store.shownForecast?.takeIf { it.covers(now) } ?: return null
         val weather = forecast.weatherAt(now)
         val layers = store.look.icons.layersOf(context, weather.condition, weather.currentMoon(now))
-        val size = 2 * MENU_ICON
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(MENU_ICON, MENU_ICON, Bitmap.Config.ARGB_8888)
         iconOf(context, layers, isOnLight = !isNight).run {
-            setBounds(0, 0, size, size)
+            setBounds(0, 0, MENU_ICON, MENU_ICON)
             draw(Canvas(bitmap))
         }
         val temperature = context.getString(R.string.degrees, store.temperatureUnit.degrees(weather.temperature))
         val description = "${forecast.placeName}, ${context.getText(weather.condition.label)}"
-        return Summary(pngOf(bitmap), temperature, description)
+        return Summary(bitmap.toPng(), temperature, description)
     }
 
     /**
-     * The widget, [width] and [height] dp large, with [scale] pixels for each. [firstDay] and [firstHour] say what its
-     * lines begin with: see [Start].
+     * The widget as it is at a [time], [width] and [height] dp large, with [scale] pixels for each. [firstDay] and
+     * [firstHour] say what its lines begin with: see [Start].
      */
     @OptIn(NativeRuntimeApi::class)
     fun draw(
+        time: Double,
         width: Double,
         height: Double,
         scale: Double,
@@ -135,19 +160,24 @@ class WeatherApp(
         part: Part,
     ): Picture {
         val context = contextFor(scale.toFloat(), isNight)
+        val showsHours = height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS
         val views =
-            viewsFrom(
+            WidgetDrawing.draw(
                 context,
+                instantOf(time),
                 Start(firstDay, firstHour),
-                showsHours =
-                    height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS,
-            )
+                showsHours = showsHours,
+            ) { arrow, next ->
+                setClick(arrow, "turn/${next.day}/${next.hour}")
+            }
+        views.setClick(R.id.next_place, "next_place")
+        views.setClick(R.id.refresh, "refresh")
+        views.setClick(R.id.open_settings, "settings")
         val root = views.inflate(context)
         if (part != Part.ALL) {
             root.children.retainAll { (it.id == R.id.background_layers) == (part == Part.BACKGROUND) }
         }
-        val bitmap =
-            Bitmap.createBitmap((width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap((width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ARGB_8888)
         root.layOut(bitmap.width.toFloat(), bitmap.height.toFloat())
         root.draw(Canvas(bitmap))
         val clicks =
@@ -161,42 +191,16 @@ class WeatherApp(
                     click.place.height / bitmap.height.toDouble(),
                 )
             }
-        val picture = Picture(pngOf(bitmap), clicks, root.texts().joinToString(", "))
+        val picture = Picture(bitmap.toPng(), clicks, root.texts().joinToString(", "))
         // Apple stops a widget that uses more than about 30 MB.
         GC.collect()
         return picture
     }
 
-    private fun viewsFrom(
-        context: Context,
-        start: Start,
-        showsHours: Boolean,
-    ): RemoteViews {
-        val views =
-            WidgetDrawing.draw(context, clock(), start, showsHours = showsHours) { arrow, next ->
-                setClick(arrow, "turn/${next.day}/${next.hour}")
-            }
-        views.setClick(R.id.next_place, "next_place")
-        views.setClick(R.id.refresh, "refresh")
-        views.setClick(R.id.open_settings, "settings")
-        return views
-    }
-
-    private fun pngOf(bitmap: Bitmap): NSData {
-        val png = checkNotNull(CFDataCreateMutable(null, 0))
-
-        @Suppress("UNCHECKED_CAST")
-        val type = CFBridgingRetain("public.png") as CFStringRef?
-        val file = CGImageDestinationCreateWithData(png, type, 1u, null)
-        bitmap.withImage { CGImageDestinationAddImage(file, it, null) }
-        check(CGImageDestinationFinalize(file)) { "Could not write the picture" }
-        CFRelease(file)
-        CFRelease(type)
-        return CFBridgingRelease(png) as NSData
-    }
-
-    companion object {
-        /** In dp, as large as the menu bar's other icons look. */
-        private const val MENU_ICON = 20
+    private companion object {
+        /** In pixels, two for each point: as large as the menu bar's other icons look. */
+        const val MENU_ICON = 40
     }
 }
+
+private fun instantOf(time: Double) = Instant.ofEpochMilli((time * 1000).toLong())

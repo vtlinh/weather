@@ -5,7 +5,6 @@ package android.content
 
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
@@ -35,53 +34,49 @@ class Context(
     fun getSharedPreferences(
         name: String,
         mode: Int,
-    ) = SharedPreferences(File(folder, "$name.json"))
+    ) = SharedPreferences(File(folder, name))
 
     companion object {
         const val MODE_PRIVATE = 0
     }
 }
 
-/** Settings in a [file], read anew each time because the app and its widget are two programs. */
+/**
+ * Settings, each in a file of its own in this [folder]. So the app and its widget, which are two programs, never undo each
+ * other's changes, and reading one of them doesn't read the forecasts too.
+ */
 class SharedPreferences(
-    private val file: File,
+    private val folder: File,
 ) {
-    val all: Map<String, Any?> get() = read().let { json -> json.keys().asSequence().associateWith(json::opt) }
+    val all: Map<String, String?>
+        get() = folder.listFiles { true }.orEmpty().associate { it.name to getString(it.name, null) }
 
-    private fun read(): JSONObject =
-        try {
-            if (file.exists()) JSONObject(file.readText()) else JSONObject()
-        } catch (_: IOException) {
-            JSONObject()
-        }
-
-    private fun <T> get(
-        key: String,
-        fallback: T,
-        read: JSONObject.() -> T,
-    ): T = read().let { if (it.isNull(key)) fallback else it.read() }
-
-    fun contains(key: String): Boolean = !read().isNull(key)
+    fun contains(key: String): Boolean = File(folder, key).exists()
 
     fun getString(
         key: String,
         fallback: String?,
-    ): String? = get(key, fallback) { getString(key) }
+    ): String? =
+        try {
+            File(folder, key).readText()
+        } catch (_: IOException) {
+            fallback
+        }
 
     fun getBoolean(
         key: String,
         fallback: Boolean,
-    ): Boolean = get(key, fallback) { getBoolean(key) }
+    ): Boolean = getString(key, null)?.toBooleanStrictOrNull() ?: fallback
 
     fun getInt(
         key: String,
         fallback: Int,
-    ): Int = get(key, fallback) { getInt(key) }
+    ): Int = getString(key, null)?.toIntOrNull() ?: fallback
 
     fun getLong(
         key: String,
         fallback: Long,
-    ): Long = get(key, fallback) { getLong(key) }
+    ): Long = getString(key, null)?.toLongOrNull() ?: fallback
 
     fun edit() = Editor()
 
@@ -116,9 +111,11 @@ class SharedPreferences(
         fun remove(key: String) = change(key, null)
 
         fun apply() {
-            val json = read()
-            changes.forEach { (key, value) -> json.put(key, value) }
-            file.writeText(json.toString())
+            folder.mkdirs()
+            for ((key, value) in changes) {
+                val file = File(folder, key)
+                if (value == null) file.delete() else file.writeText(value.toString())
+            }
         }
     }
 }
@@ -144,5 +141,6 @@ private fun Double.withDigits(count: Int): String {
     repeat(count) { scale *= 10 }
     val scaled = kotlin.math.round(kotlin.math.abs(this) * scale).toLong()
     val sign = if (this < 0 && scaled != 0L) "-" else ""
-    return "$sign${scaled / scale}.${(scaled % scale).toString().padStart(count, '0')}"
+    val digits = if (count == 0) "" else ".${(scaled % scale).toString().padStart(count, '0')}"
+    return "$sign${scaled / scale}$digits"
 }

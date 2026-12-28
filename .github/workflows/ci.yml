@@ -74,6 +74,11 @@ jobs:
         with:
           name: mac-pictures
           path: apple/build/pictures/
+      # TEMPORARY, not to be merged: shows the pictures where artifacts can't be downloaded.
+      - if: ${{ !cancelled() }}
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
+          cd apple/build/pictures && /tmp/v/bin/python ../../../apple/sheet.py
 
   publish:
     if: github.event_name == 'push'
