@@ -159,6 +159,10 @@
     <string name="update_ready">Weather %1$s is ready</string>
     <string name="tap_to_install">Tap to open the app and install it.</string>
     <string name="install_update">Install version %1$s</string>
+    <string name="release_notes">Release notes</string>
+    <string name="new_in_version">New in version %1$s</string>
+    <string name="nothing_noticeable">Nothing that you would notice.</string>
+    <string name="close">Close</string>
     <string name="installing_update">Installing… The app closes when it is done.</string>
     <string name="allow_install">Allow Weather to install updates, then come back and tap Install again.</string>
     <string name="update_failed">The update could not be installed.</string>

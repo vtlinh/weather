@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -38,6 +39,28 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
+    /**
+     * What the update that is ready changes or, without one, what has changed in this app so far. Newest first, each
+     * in one sentence.
+     */
+    val releaseNotes: List<String>
+        get() {
+            val inThisApp =
+                context.assets
+                    .open("changes.txt")
+                    .bufferedReader()
+                    .use { it.readLines() }
+            val notes = if (readyVersion == null) inThisApp else changesInNewest - inThisApp.toSet()
+            return notes.map { it.replace(PULL_REQUEST, "") }
+        }
+
+    /** Every change up to the newest build that [check] found, those in this app included. */
+    private val changesInNewest: List<String>
+        get() {
+            val changes = JSONArray(preferences.getString(CHANGES, "[]"))
+            return List(changes.length(), changes::getString)
+        }
+
     private val triedBuild: Long
         get() = preferences.getLong(TRIED_BUILD, 0)
 
@@ -55,10 +78,15 @@ class Updater(
             val lastCheck = Instant.ofEpochMilli(preferences.getLong("checked", 0))
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
             try {
-                val newest = JSONObject(get("$RELEASE/version.json")).getLong("versionCode")
+                val release = JSONObject(get("$RELEASE/version.json"))
+                val newest = release.getLong("versionCode")
                 if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
                 if (newest != triedBuild) forgetFailure()
-                preferences.edit().putLong("checked", now.toEpochMilli()).apply()
+                preferences
+                    .edit()
+                    .putLong("checked", now.toEpochMilli())
+                    .putString(CHANGES, release.optJSONArray("changes")?.toString())
+                    .apply()
                 val ready = readyVersion
                 when {
                     ready == null -> forgetReady()
@@ -168,10 +196,16 @@ class Updater(
             context,
             title = context.getString(R.string.update_ready, version),
             text = context.getString(R.string.tap_to_install),
+            details = releaseNotes.takeIf { it.isNotEmpty() }?.let(::bulleted),
         )
     }
 
     private companion object {
+        const val CHANGES = "changes"
+
+        /** What GitHub adds to a title when it merges. */
+        val PULL_REQUEST = Regex(""" \(#\d+\)$""")
+
         const val FAILURE = "failure"
         const val TRIED_BUILD = "tried"
         const val SESSION = "session"
@@ -180,3 +214,5 @@ class Updater(
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"
     }
 }
+
+fun bulleted(lines: List<String>): String = lines.joinToString("\n") { "• $it" }

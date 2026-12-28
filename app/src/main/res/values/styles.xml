@@ -18,8 +18,9 @@
         <item name="android:textColor">@color/button_on_accent</item>
     </style>
 
-    <style name="DialogButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+    <style name="TextButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">
         <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/accent</item>
     </style>
 
     <style name="Switch" parent="@android:style/Widget.Material.CompoundButton.Switch">
