@@ -30,6 +30,7 @@ class FeatureRequestActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_feature_request)
+        findViewById<View>(R.id.back).setOnClickListener { finish() }
         findViewById<View>(R.id.add_screenshots).setOnClickListener { pickScreenshots() }
         findViewById<View>(R.id.send).setOnClickListener { send() }
         text.onTextChange { showWhatCanBeDone() }
@@ -79,8 +80,9 @@ class FeatureRequestActivity : Activity() {
         work.execute {
             val thumbnail =
                 try {
-                    val side = resources.getDimensionPixelSize(R.dimen.screenshot)
-                    contentResolver.readPicture(screenshot, side, side)
+                    val height = resources.getDimensionPixelSize(R.dimen.screenshot_height)
+                    // Its shorter side fills the frame, and the rest of a long one is cut off.
+                    contentResolver.readPicture(screenshot, height, height * 10)
                 } catch (_: IOException) {
                     null
                 }
@@ -113,7 +115,8 @@ class FeatureRequestActivity : Activity() {
     }
 
     private fun showWhatCanBeDone() {
-        findViewById<View>(R.id.add_screenshots).isEnabled = screenshots.size < FeatureRequest.MAX_SCREENSHOTS
+        val fitsMore = screenshots.size < FeatureRequest.MAX_SCREENSHOTS
+        findViewById<View>(R.id.add_screenshots).visibility = if (fitsMore) View.VISIBLE else View.GONE
         findViewById<View>(R.id.send).isEnabled = !isSending && text.text.isNotBlank()
     }
 

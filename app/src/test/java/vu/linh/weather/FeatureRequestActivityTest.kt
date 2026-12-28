@@ -61,6 +61,8 @@ class FeatureRequestActivityTest {
 
     private fun checkForm(screenshot: String) {
         val activity = open()
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("$screenshot-empty")
         activity.type("Show the tides next to the wind, for days at the beach.")
         activity.pick(List(3) { picture("screen$it", 1080, 2400) })
         val screen = activity.window.decorView
@@ -136,11 +138,11 @@ class FeatureRequestActivityTest {
         activity.pick(pictures)
         assertEquals(activity.getString(R.string.too_many_screenshots), activity.status())
         assertEquals(3, activity.findViewById<ViewGroup>(R.id.screenshots).childCount)
-        assertFalse(activity.findViewById<View>(R.id.add_screenshots).isEnabled)
+        assertFalse(activity.findViewById<View>(R.id.add_screenshots).isShown)
 
         activity.findViewById<View>(R.id.remove_screenshot).performClick()
         assertEquals(2, activity.findViewById<ViewGroup>(R.id.screenshots).childCount)
-        assertTrue(activity.findViewById<View>(R.id.add_screenshots).isEnabled)
+        assertTrue(activity.findViewById<View>(R.id.add_screenshots).isShown)
     }
 
     @Test

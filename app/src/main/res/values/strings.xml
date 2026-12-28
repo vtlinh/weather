@@ -181,10 +181,10 @@
     <string name="feature_request">Feature Request</string>
     <string name="add_screenshots">Add screenshots</string>
     <string name="screenshot">Screenshot</string>
-    <string name="remove_sign">✕</string>
     <string name="remove_screenshot">Remove this screenshot</string>
     <string name="too_many_screenshots">Up to 3 screenshots</string>
     <string name="screenshot_not_opened">Could not open a picture</string>
+    <string name="back">Back</string>
     <string name="send">Send</string>
     <string name="sending">Sending…</string>
     <string name="request_sent">Sent</string>

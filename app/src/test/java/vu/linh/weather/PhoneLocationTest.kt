@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.Looper
 import android.os.SystemClock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -153,6 +154,10 @@ class PhoneLocationTest {
             manager.simulateLocation(locationAt(spot, LocationManager.GPS_PROVIDER))
             shadowOf(Looper.getMainLooper()).idle()
         }
+        val old = locationAt(london, LocationManager.GPS_PROVIDER)
+        old.elapsedRealtimeNanos -= Duration.ofDays(3).toNanos()
+        assertFalse("from days ago", PhoneLocation(context).believe(old))
+        assertEquals(Spot(newYork.first, newYork.second), store.sureSpot)
         hear(newark)
         assertEquals(Spot(newark.first, newark.second), store.sureSpot)
         assertEquals("near enough for the next turn", 0, jobs.allPendingJobs.size)

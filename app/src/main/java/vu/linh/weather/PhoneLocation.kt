@@ -68,8 +68,12 @@ class PhoneLocation(
         return (sure ?: lastSure ?: guess)?.named()
     }
 
-    /** Takes in where GPS found the phone for another app. True when the last place is far from there. */
+    /**
+     * Takes in where GPS found the phone for another app. True when the last place is far from there. Android begins
+     * with the last position it has, which can be from days ago.
+     */
     fun believe(gps: Location): Boolean {
+        if (!isRecent(gps)) return false
         val sure = gps.toSpot()
         store.sureSpot = sure
         return store.place?.let { it.spot.metersTo(sure) >= NEAR } ?: true
