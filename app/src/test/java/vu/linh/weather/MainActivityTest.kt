@@ -587,13 +587,18 @@ class MainActivityTest {
     @Test
     fun `remembers what the timeline shows, which is everything at first`() {
         val activity = offlineActivity().setup().get()
-        for (id in listOf(R.id.temperature_line, R.id.sun_times)) {
+        // The last one first, because without the line there is no choice of its colors and of the icons.
+        for (id in listOf(R.id.sun_times, R.id.hour_icons, R.id.line_colors, R.id.temperature_line)) {
             val switch = activity.findViewById<Switch>(id)
-            assertTrue(switch.isChecked)
+            assertTrue(switch.isShown && switch.isChecked)
             switch.performClick()
         }
         assertFalse(WeatherStore(activity).showsTemperatureLine)
         assertFalse(WeatherStore(activity).showsSunTimes)
+        assertFalse(WeatherStore(activity).showsHourIcons)
+        assertFalse(WeatherStore(activity).colorsLineByWeather)
+        assertFalse(activity.findViewById<View>(R.id.hour_icons).isShown)
+        assertFalse(activity.findViewById<View>(R.id.line_colors).isShown)
     }
 
     @Test

@@ -316,20 +316,117 @@ class WeatherWidgetTest {
                     .removeSuffix("°")
                     .toInt()
 
-            // The line passes through the middle of every dot.
-            val line = widget.findViewById<ImageView>(R.id.curve)
-            val picture = (line.drawable as BitmapDrawable).bitmap
-            for (column in hours) {
-                val x = (column.left + column.width / 2) * picture.width / line.width
-                val drawn = (0 until picture.height).filter { Color.alpha(picture.getPixel(x, it)) > 128 }
-                val y = line.top + (drawn.average() + 0.5) * line.height / picture.height
-                assertEquals("${degreesOf(column)}", column.middleOf(R.id.dot).toDouble(), y, 3.0)
-            }
+            widget.assertLineThroughDotsOf(hours)
             for ((one, other) in hours.zipWithNext()) {
                 val rise = one.middleOf(R.id.dot) - other.middleOf(R.id.dot)
                 assertEquals(degreesOf(other).compareTo(degreesOf(one)), rise.compareTo(0f))
             }
         }
+    }
+
+    /** That the line passes through the middle of the dot in each of [hours]. */
+    private fun View.assertLineThroughDotsOf(hours: List<View>) {
+        val line = findViewById<ImageView>(R.id.curve)
+        val picture = (line.drawable as BitmapDrawable).bitmap
+        for (column in hours) {
+            val x = (column.left + column.width / 2) * picture.width / line.width
+            val drawn = (0 until picture.height).filter { Color.alpha(picture.getPixel(x, it)) > 128 }
+            val y = line.top + (drawn.average() + 0.5) * line.height / picture.height
+            assertEquals("${column.textsIn(R.id.temperatures)}", column.middleOf(R.id.dot).toDouble(), y, 3.0)
+        }
+    }
+
+    @Test
+    fun `colors the line by the weather of each hour`() {
+        store.hoursShown = 12
+        store.showsSunTimes = false
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+        // The code and the chance of rain or snow, from the second hour on, the first one shown.
+        val forecast =
+            listOf(
+                Triple(0, 0, Condition.CLEAR),
+                Triple(2, 0, Condition.PARTLY_CLOUDY),
+                Triple(3, 0, Condition.CLOUDY),
+                Triple(61, 40, Condition.LIGHT_RAIN),
+                Triple(63, 90, Condition.RAIN),
+                Triple(95, 90, Condition.THUNDERSTORM),
+                Triple(45, 0, Condition.FOG),
+                Triple(71, 90, Condition.SNOW),
+                Triple(0, 60, Condition.POSSIBLE_RAIN),
+                Triple(0, 0, Condition.CLEAR),
+                Triple(0, 0, Condition.CLEAR),
+                Triple(63, 90, Condition.RAIN),
+            )
+        forecast.forEachIndexed { index, (code, chance) ->
+            hourly.getJSONArray("weather_code").put(1 + index, code)
+            hourly.getJSONArray("precipitation").put(1 + index, if (chance > 0) 1.0 else 0.0)
+            hourly.getJSONArray("precipitation_probability").put(1 + index, chance)
+        }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
+            store.look = WidgetLook(theme)
+            forecast.chunked(6).forEachIndexed { page, hours ->
+                val name = "widget-line-colors-${theme.name.lowercase()}-$page"
+                val widget = draw(384f, 220f, name, start = Start(hour = page * 6))
+                val columns = widget.findViewById<ViewGroup>(R.id.hours).columns()
+                val line = widget.findViewById<ImageView>(R.id.curve)
+                val picture = (line.drawable as BitmapDrawable).bitmap
+                for ((column, hour) in columns.zip(hours)) {
+                    val (_, chance, condition) = hour
+                    val x = (column.left + column.width / 2) * picture.width / line.width
+                    // The edges of the line are see-through.
+                    val drawn = (0 until picture.height).map { picture.getPixel(x, it) }.maxBy(Color::alpha)
+                    val color = condition.lineColor(chance).run { if (theme == WidgetTheme.LIGHT) light else dark }
+                    for (part in listOf(Color::red, Color::green, Color::blue)) {
+                        assertEquals("$name $condition", part(color).toFloat(), part(drawn).toFloat(), 8f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the color of the line is more intense the higher the chance of rain`() {
+        fun saturation(color: Int) = FloatArray(3).also { Color.colorToHSV(color, it) }[1]
+        for (condition in listOf(Condition.RAIN, Condition.SNOW, Condition.THUNDERSTORM)) {
+            val colors = listOf(10, 30, 50, 70, 90, null).map(condition::lineColor)
+            for (shown in listOf(colors.map(LineColor::dark), colors.map(LineColor::light))) {
+                val saturations = shown.map(::saturation)
+                assertEquals("$condition", saturations.sorted(), saturations)
+                assertEquals("$condition", saturations.size, saturations.distinct().size)
+            }
+        }
+    }
+
+    @Test
+    fun `leaves out the icons of the hours only when the line has the colors of the weather`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 24
+        store.showsHourIcons = false
+        for (showsChance in listOf(true, false)) {
+            store.showsChanceOfRain = showsChance
+            for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
+                store.look = WidgetLook(theme)
+                val chance = if (showsChance) "chance" else "no-chance"
+                val name = "widget-no-hour-icons-${theme.name.lowercase()}-$chance"
+                val widget = draw(384f, 220f, name, start = Start(hour = 4))
+                widget.assertNothingClipped(name)
+                val hours = widget.findViewById<ViewGroup>(R.id.hours)
+                assertEquals(emptyList<CharSequence>(), hours.icons())
+                assertEquals(
+                    "2 PM, Clear",
+                    hours
+                        .columns()
+                        .first()
+                        .findViewById<View>(R.id.time)
+                        .contentDescription,
+                )
+                widget.assertLineThroughDotsOf(hours.columns().filterIndexed { index, _ -> index != 3 })
+            }
+        }
+        store.colorsLineByWeather = false
+        assertTrue(draw(384f, 220f, "widget-plain-line").findViewById<ViewGroup>(R.id.hours).icons().isNotEmpty())
     }
 
     @Test

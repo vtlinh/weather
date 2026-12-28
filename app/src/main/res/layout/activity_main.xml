@@ -226,6 +226,18 @@
                     android:text="@string/temperature_line" />
 
                 <Switch
+                    android:id="@+id/line_colors"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/line_colors" />
+
+                <Switch
+                    android:id="@+id/hour_icons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/hour_icons" />
+
+                <Switch
                     android:id="@+id/sun_times"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

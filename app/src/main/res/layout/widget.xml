@@ -376,7 +376,13 @@
                         <FrameLayout
                             android:layout_width="match_parent"
                             android:layout_height="0dp"
-                            android:layout_weight="48" />
+                            android:layout_weight="26" />
+
+                        <FrameLayout
+                            android:id="@+id/curve_icon_room"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="22" />
 
                         <FrameLayout
                             android:id="@+id/curve_chance_room"
