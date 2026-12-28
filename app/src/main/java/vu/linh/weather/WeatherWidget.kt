@@ -387,16 +387,11 @@ class WeatherWidget : AppWidgetProvider() {
                 column.setVisible(R.id.icon, hasIcons)
                 when (moment) {
                     is SunEvent -> {
-                        column.showSun(context, look, moment)
+                        column.showSun(context, look, moment, hasIcons)
                     }
 
                     is Hour -> {
-                        column.showHour(context, look, moment, weather, unit)
-                        if (!hasIcons) {
-                            // For someone who can't see the line's color.
-                            val label = context.getText(weather.shownDuring(moment).label)
-                            column.setContentDescription(R.id.time, "${moment.time.hourText(context)}, $label")
-                        }
+                        column.showHour(context, look, moment, weather, unit, hasIcons)
                         if (hasLine) {
                             column.setVisible(R.id.dot, true)
                             column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
@@ -556,9 +551,17 @@ class WeatherWidget : AppWidgetProvider() {
             hour: Hour,
             weather: Weather,
             unit: TemperatureUnit,
+            hasIcon: Boolean,
         ) {
-            look.setText(context, this, R.id.time, hour.time.hourText(context))
-            look.setIcon(context, this, R.id.icon, weather.shownDuring(hour), weather.moonDuring(hour))
+            val time = hour.time.hourText(context)
+            look.setText(context, this, R.id.time, time)
+            val condition = weather.shownDuring(hour)
+            if (hasIcon) {
+                look.setIcon(context, this, R.id.icon, condition, weather.moonDuring(hour))
+            } else {
+                // For someone who can't see the line's color.
+                setContentDescription(R.id.time, "$time, ${context.getText(condition.label)}")
+            }
             look.setText(
                 context,
                 this,
@@ -571,9 +574,10 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             look: WidgetLook,
             event: SunEvent,
+            hasIcon: Boolean,
         ) {
             look.setText(context, this, R.id.time, event.time.toLocalTime().minuteText(context))
-            look.setSunIcon(context, this, R.id.icon, event.isSunrise)
+            if (hasIcon) look.setSunIcon(context, this, R.id.icon, event.isSunrise)
             val label = if (event.isSunrise) R.string.sunrise_label else R.string.sunset_label
             look.setText(context, this, R.id.chance, context.getText(label))
             look.paintTexts(context, this, R.color.widget_day, R.color.widget_day_light, R.id.chance)
