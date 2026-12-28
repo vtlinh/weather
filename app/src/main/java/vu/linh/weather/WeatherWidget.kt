@@ -132,8 +132,8 @@ class WeatherWidget : AppWidgetProvider() {
             mapOf(R.id.lower_by_8 to 8, R.id.lower_by_4 to 4, R.id.lower_by_2 to 2, R.id.lower_by_1 to 1)
 
         /** In dp, of the line through the temperatures. Without icons only its color tells the weather. */
-        private const val LINE_THICKNESS = 1.5f
-        private const val LINE_THICKNESS_WITHOUT_ICONS = 3f
+        private const val LINE_THICKNESS = 2f
+        private const val LINE_THICKNESS_WITHOUT_ICONS = 3.5f
 
         /** Without the line, what widget_hour.xml shares out to a temperature, for 16 of them, and what lies above it. */
         private const val TEMPERATURE_WEIGHTS_WITHOUT_LINE = 24f
@@ -391,14 +391,21 @@ class WeatherWidget : AppWidgetProvider() {
             val hasLine = store.showsTemperatureLine && shown.any { it is Hour }
             val isColored = hasLine && store.colorsLineByWeather
             val hasIcons = store.showsHourIcons || !isColored
-            val plain = LineColor(context.getColor(R.color.widget_curve), context.getColor(R.color.widget_curve_light))
+            val colors = store.lineColors
             val gaps = if (shown.size == 1) 0 else gapsFor(HOURS_WIDTH, shown.size, shown.size - 1)
             val curve =
                 TemperatureCurve(
                     shown.map { moment ->
                         (moment as? Hour)?.let {
-                            val color = if (isColored) weather.shownDuring(it).lineColor(it.chanceOfRain) else plain
-                            TemperatureCurve.Point(unit.degrees(it.temperature), color)
+                            val degrees = unit.degrees(it.temperature)
+                            if (isColored) {
+                                val condition = weather.shownDuring(it)
+                                val color = colors.getValue(LineColor.of(condition, it.isDay))
+                                val strength = LineColor.strengthOf(condition, it.chanceOfRain)
+                                TemperatureCurve.Point(degrees, color, strength)
+                            } else {
+                                TemperatureCurve.Point(degrees, context.getColor(R.color.widget_curve))
+                            }
                         }
                     },
                 )

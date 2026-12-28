@@ -378,26 +378,46 @@ class WeatherWidgetTest {
                 for ((column, hour) in columns.zip(hours)) {
                     val (_, chance, condition) = hour
                     val x = (column.left + column.width / 2) * picture.width / line.width
-                    // The edges of the line are see-through.
-                    val drawn = (0 until picture.height).map { picture.getPixel(x, it) }.maxBy(Color::alpha)
-                    val color = condition.lineColor(chance).run { if (theme == WidgetTheme.LIGHT) light else dark }
+                    val drawn = (0 until picture.height).map { picture.getPixel(x, it) }.filter { Color.alpha(it) > 64 }
+                    val middle = drawn[drawn.size / 2]
+                    val isDay = hourly.getJSONArray("is_day").getInt(1 + page * 6 + columns.indexOf(column)) == 1
+                    val color = store.lineColors.getValue(LineColor.of(condition, isDay))
                     for (part in listOf(Color::red, Color::green, Color::blue)) {
-                        assertEquals("$name $condition", part(color).toFloat(), part(drawn).toFloat(), 8f)
+                        assertEquals("$name $condition", part(color).toFloat(), part(middle).toFloat(), 14f)
                     }
+                    val strength = LineColor.strengthOf(condition, chance)
+                    assertEquals("$name $condition", strength * 255, Color.alpha(middle).toFloat(), 8f)
                 }
             }
         }
     }
 
     @Test
-    fun `the color of the line is more intense the higher the chance of rain`() {
-        fun saturation(color: Int) = FloatArray(3).also { Color.colorToHSV(color, it) }[1]
-        for (condition in listOf(Condition.RAIN, Condition.SNOW, Condition.THUNDERSTORM)) {
-            val colors = listOf(10, 30, 50, 70, 90, null).map(condition::lineColor)
-            for (shown in listOf(colors.map(LineColor::dark), colors.map(LineColor::light))) {
-                val saturations = shown.map(::saturation)
-                assertEquals("$condition", saturations.sorted(), saturations)
-                assertEquals("$condition", saturations.size, saturations.distinct().size)
+    fun `the color of the line is stronger the higher the chance of rain`() {
+        for (condition in listOf(Condition.POSSIBLE_RAIN, Condition.RAIN, Condition.SNOW, Condition.THUNDERSTORM)) {
+            val strengths = listOf(10, 30, 50, 70, 90, null).map { LineColor.strengthOf(condition, it) }
+            assertEquals("$condition", strengths.sorted().distinct(), strengths)
+        }
+        assertEquals(1f, LineColor.strengthOf(Condition.CLEAR, 10))
+    }
+
+    @Test
+    fun `a line of any color is easy to see on every background`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hoursShown = 6
+        for (color in LineColor.entries.map(LineColor::standard) + listOf(Color.BLACK, Color.RED, Color.GREEN)) {
+            store.lineColors = LineColor.entries.associateWith { color }
+            for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
+                store.look = WidgetLook(theme)
+                val name = "widget-line-${Integer.toHexString(color)}-${theme.name.lowercase()}"
+                val line = draw(384f, 220f, name).findViewById<ImageView>(R.id.curve)
+                val picture = (line.drawable as BitmapDrawable).bitmap
+                val drawn = (0 until picture.height).map { picture.getPixel(picture.width / 2, it) }
+                for (background in BackgroundColor.entries) {
+                    val behind = if (theme == WidgetTheme.LIGHT) background.light else background.dark
+                    val contrast = drawn.filter { Color.alpha(it) > 200 }.maxOf { contrast(it, behind) }
+                    assertTrue("$name on $background: $contrast", contrast >= 3)
+                }
             }
         }
     }

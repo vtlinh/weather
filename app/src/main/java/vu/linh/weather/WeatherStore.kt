@@ -268,6 +268,22 @@ class WeatherStore(
         get() = preferences.getBoolean("colors_line_by_weather", true)
         set(value) = preferences.edit().putBoolean("colors_line_by_weather", value).apply()
 
+    /** The color of each kind of weather in that curve. What isn't in a new map gets its standard one back. */
+    var lineColors: Map<LineColor, Int>
+        get() = LineColor.entries.associateWith { preferences.getInt("line_color_${it.name}", it.standard) }
+        set(value) {
+            val editor = preferences.edit()
+            for (kind in LineColor.entries) {
+                val color = value[kind]?.takeIf { it != kind.standard }
+                if (color == null) {
+                    editor.remove("line_color_${kind.name}")
+                } else {
+                    editor.putInt("line_color_${kind.name}", color)
+                }
+            }
+            editor.apply()
+        }
+
     /** Whether the hours have weather icons. They do in any case when no colored curve shows the weather. */
     var showsHourIcons: Boolean
         get() = preferences.getBoolean("shows_hour_icons", true)

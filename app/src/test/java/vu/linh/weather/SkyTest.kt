@@ -136,14 +136,6 @@ class SkyTest {
         }
     }
 
-    private fun contrast(
-        one: Int,
-        other: Int,
-    ): Float {
-        val (dark, light) = listOf(Color.luminance(one), Color.luminance(other)).sorted()
-        return (light + 0.05f) / (dark + 0.05f)
-    }
-
     /** The middle of the layer, which is where the widget shows it, that far into its movement. */
     private fun ProgressBar.pictureAt(level: Int): Bitmap {
         indeterminateDrawable.level = level
