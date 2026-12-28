@@ -296,6 +296,16 @@ class WeatherStore(
         get() = preferences.getBoolean("shows_sun_times", true)
         set(value) = preferences.edit().putBoolean("shows_sun_times", value).apply()
 
+    /** Whether the widget has a button that gets new weather at once. */
+    var showsRefreshButton: Boolean
+        get() = preferences.getBoolean("shows_refresh_button", false)
+        set(value) = preferences.edit().putBoolean("shows_refresh_button", value).apply()
+
+    /** Whether the widget has a button that opens the app. */
+    var showsSettingsButton: Boolean
+        get() = preferences.getBoolean("shows_settings_button", false)
+        set(value) = preferences.edit().putBoolean("shows_settings_button", value).apply()
+
     var look: WidgetLook
         get() =
             WidgetLook(

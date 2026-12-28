@@ -775,6 +775,30 @@ class MainActivityTest {
     }
 
     @Test
+    fun `the widget has its buttons only when chosen, and refreshes here, too`() {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        val activity = offlineActivity().setup().get()
+        for ((id, button) in listOf(
+            R.id.refresh_button to R.id.refresh,
+            R.id.settings_button to R.id.open_settings,
+        )) {
+            assertFalse(activity.findViewById<View>(button).isShown)
+            activity.findViewById<Switch>(id).performClick()
+            assertTrue(activity.findViewById<View>(button).isShown)
+        }
+        assertTrue(store.showsRefreshButton && store.showsSettingsButton)
+
+        val answers = LinkedBlockingQueue<Boolean>()
+        activity.getWeather = answers::take
+        activity.findViewById<View>(R.id.refresh).performClick()
+        assertNotNull("turns", activity.findViewById<View>(R.id.refresh_movement))
+        answers.put(true)
+        waitUntil { activity.findViewById<View>(R.id.refresh_movement) == null }
+    }
+
+    @Test
     fun `remembers what the timeline shows, which is everything at first`() {
         val activity = offlineActivity().setup().get()
         // The last one first, because without the line there is no choice of its colors and of the icons.
