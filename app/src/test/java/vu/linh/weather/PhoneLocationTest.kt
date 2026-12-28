@@ -150,7 +150,7 @@ class PhoneLocationTest {
         assertEquals(1, gpsAsked)
         assertEquals(newark, find(guess = newark, gps = null))
         assertEquals("not at every turn", 0, gpsAsked)
-        store.askedGpsAt = Instant.EPOCH
+        store.askedGpsAt = Instant.now() + Duration.ofDays(300)
         assertEquals(london, find(guess = newark, gps = london))
     }
 
@@ -176,6 +176,11 @@ class PhoneLocationTest {
                 if (longitude < coast) emptyList() else listOf(if (latitude > 40.2) north else near)
             }
         assertEquals(PlaceName("Near, Portugal", "PT"), name)
+        val inland = town("Inland", 40.0 to -8.4)
+        assertNull(
+            "91 km away",
+            closestTown(ship.first, ship.second) { _, longitude -> listOfNotNull(inland.takeIf { longitude > coast }) },
+        )
         var asked = 0
         val farthest = mutableListOf<Float>()
         assertNull(

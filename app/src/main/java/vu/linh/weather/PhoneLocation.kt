@@ -76,8 +76,10 @@ class PhoneLocation(
     private fun isNearSure(spot: Spot): Boolean = store.sureSpot?.let { it.spot.metersTo(spot) < NEAR } ?: false
 
     /** Whether GPS last found the phone long ago. Where it sees nothing, it isn't asked at every turn: that costs battery. */
-    private fun isGpsDue(): Boolean =
-        listOfNotNull(store.sureSpot?.at, store.askedGpsAt).all { it + SURE_FOR <= Instant.now() }
+    private fun isGpsDue(): Boolean {
+        val now = Instant.now()
+        return listOfNotNull(store.sureSpot?.at, store.askedGpsAt).none { it in now - SURE_FOR..now }
+    }
 
     /**
      * Takes in where GPS found the phone, also for another app, unless something newer is known. Never a guess, or many
@@ -226,14 +228,20 @@ fun closestTown(
             }
         addresses
             .filter { it.hasLatitude() && it.hasLongitude() }
-            .sortedBy { metersBetween(latitude, longitude, it.latitude, it.longitude) }
-            .firstNotNullOfOrNull { placeName(listOf(it)) }
+            .map { it to metersBetween(latitude, longitude, it.latitude, it.longitude) }
+            // Its center can be farther away than the position that led to it.
+            .filter { (_, distance) -> distance <= FIFTY_MILES }
+            .sortedBy { (_, distance) -> distance }
+            .firstNotNullOfOrNull { (address, _) -> placeName(listOf(address)) }
             ?.let { return it }
     }
     return null
 }
 
 private const val KILOMETERS_PER_DEGREE = 111.2
+
+/** In meters. */
+private const val FIFTY_MILES = 80_467f
 
 /** Null when the phone can't say, as without internet. */
 private fun addressesAt(
