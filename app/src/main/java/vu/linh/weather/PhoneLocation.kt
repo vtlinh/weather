@@ -84,9 +84,11 @@ class PhoneLocation(
      * small moves would lead anywhere without GPS. True when the last place is far from there.
      */
     fun believe(gps: Location): Boolean {
+        val now = Instant.now()
         // Not the location's own time, which some phones get wrong by years.
-        val at = Instant.now() - age(gps)
-        if (store.sureSpot.let { it != null && it.at > at }) return false
+        val at = now - age(gps)
+        // One from the future is from before the phone's clock was set back.
+        if (store.sureSpot?.let { it.at > at && it.at <= now } == true) return false
         val spot = gps.toSpot()
         store.sureSpot = SureSpot(spot, at)
         return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
@@ -166,8 +168,9 @@ class PhoneLocation(
     /** An older one may be from another city, which is worse than the place already saved. */
     private fun isRecent(location: Location): Boolean = age(location) < Duration.ofHours(1)
 
+    /** Never negative, though an emulator counts from another start than Android. */
     private fun age(location: Location): Duration =
-        Duration.ofNanos(SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos)
+        Duration.ofNanos((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos).coerceAtLeast(0))
 
     private fun nameOf(spot: Spot): PlaceName? =
         nameFromPhone(context, spot.latitude, spot.longitude)

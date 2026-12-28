@@ -1,2 +1,3 @@
 The widget stays with your latest known place when your phone can't find you
 Out at sea, the widget shows the closest town
+Days and hours without a chance of rain no longer show 0%

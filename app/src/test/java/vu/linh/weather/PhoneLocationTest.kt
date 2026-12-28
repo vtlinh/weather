@@ -134,6 +134,11 @@ class PhoneLocationTest {
         assertEquals("older", newYork, find(guess = null, gps = null))
         lastKnown(hoursAgo = 20)
         assertEquals(london, find(guess = newYork, gps = null))
+        store.sureSpot = SureSpot(Spot(newYork.first, newYork.second), hoursAgo(-30))
+        assertEquals("saved while the clock was wrong", london, find(guess = null, gps = null))
+        lastKnown(hoursAgo = -30)
+        find(guess = null, gps = null)
+        assertFalse("never in the future", store.sureSpot!!.at > Instant.now())
         assertEquals(london, find(guess = null, gps = null))
     }
 
