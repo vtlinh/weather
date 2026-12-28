@@ -40,6 +40,12 @@ data class Spot(
     val longitude: Double,
 )
 
+/** Where GPS found the phone, and when. */
+data class SureSpot(
+    val spot: Spot,
+    val at: Instant,
+)
+
 /** What the app remembers: the places the person wants, and the last forecast fetched for each. */
 class WeatherStore(
     context: Context,
@@ -359,16 +365,28 @@ class WeatherStore(
         if (places.none { it.favoriteId == favoriteShown }) favoriteShown = null
     }
 
-    /** Where GPS last said that the phone is. */
-    var sureSpot: Spot?
+    /** Where GPS last said that the phone is. Earlier versions didn't save when, which counts as long ago. */
+    var sureSpot: SureSpot?
         get() {
             val json = JSONObject(preferences.getString("sure_spot", null) ?: return null)
-            return Spot(json.getDouble("latitude"), json.getDouble("longitude"))
+            val spot = Spot(json.getDouble("latitude"), json.getDouble("longitude"))
+            return SureSpot(spot, Instant.ofEpochMilli(json.optLong("time")))
         }
         set(value) {
-            val json = value?.let { JSONObject().put("latitude", it.latitude).put("longitude", it.longitude) }
+            val json =
+                value?.let { (spot, at) ->
+                    JSONObject()
+                        .put("latitude", spot.latitude)
+                        .put("longitude", spot.longitude)
+                        .put("time", at.toEpochMilli())
+                }
             preferences.edit().putString("sure_spot", json?.toString()).apply()
         }
+
+    /** When GPS was last asked, whether it answered or not. */
+    var askedGpsAt: Instant
+        get() = Instant.ofEpochMilli(preferences.getLong("asked_gps", 0))
+        set(value) = preferences.edit().putLong("asked_gps", value.toEpochMilli()).apply()
 
     /** When the phone last knew anything of where it is, or was asked while the app was open. */
     var askedPhoneAt: Instant

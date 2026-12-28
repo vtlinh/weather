@@ -138,7 +138,7 @@ class DayActivity : Activity() {
                 addRow(
                     time = hour.time.hourText(this),
                     temperature = getString(R.string.degrees, unit.degrees(hour.temperature)),
-                    chance = hour.chanceOfRain?.let { getString(R.string.percent, it) },
+                    chance = chanceText(this, hour.chanceOfRain),
                     gusts = hour.gusts?.let { unit.speedText(this, it) },
                     uv = hour.uvIndex?.roundToInt()?.toString(),
                 )

@@ -193,7 +193,8 @@ function lineOf(name, all, first) {
   return { shown, xs, earlier, later, from, to, room: 4 * unit - 3 };
 }
 
-const percent = (chance) => (chance === null ? "" : `${chance}%`);
+/** Nothing for 0%, or when it isn't known. */
+const percent = (chance) => (chance ? `${chance}%` : "");
 
 function current({ now, highlights }) {
   const degrees = `${now.temperature}°`;
@@ -237,7 +238,7 @@ function moments({ shown, xs, room, from, to }) {
     }
     const y = heightOf(moment.temperature);
     dots.push([x, y + 3, lineAt(moment)]);
-    const chance = moment.chance === null ? "" : `☂\uFE0E ${percent(moment.chance)}`;
+    const chance = moment.chance ? `☂\uFE0E ${percent(moment.chance)}` : "";
     return top + icon(moment, x, 144, 22) + text(chance, x, 166, 13, { room, name: "chance" }) +
       text(`${moment.temperature}°`, x, y + 6, 16, { room });
   });

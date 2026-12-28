@@ -47,7 +47,7 @@ object WeatherUpdater {
     /**
      * Looks where the phone is, when the person wants its weather, and fetches that if it is somewhere else. Blocking,
      * for more than a minute when GPS has to be asked and sees nothing. False when no place is known yet, or the new one
-     * has no forecast: trying again may help. One at a time, too.
+     * has no forecast, which keeps the last one: trying again may help. One at a time, too.
      */
     fun followPhone(
         context: Context,
@@ -75,9 +75,16 @@ object WeatherUpdater {
         if (!store.followsPhone) return true
         val last = store.place
         if (found == null) return last != null
-        store.savePhonePlace(found)
         val isElsewhere = last == null || last.name != found.name || last.metersTo(found) > WeatherStore.SAME_WEATHER
-        return !isElsewhere || refresh(context, get)
+        val fetched = if (isElsewhere) fetch(found, get) else null
+        // The last place with its weather is worth more than a new one without, as at sea.
+        if (isElsewhere && fetched == null && last != null) return false
+        // The person may have picked a city meanwhile.
+        if (!store.followsPhone) return true
+        store.savePhonePlace(found)
+        if (fetched != null) store.saveForecast(fetched)
+        if (isElsewhere) WeatherWidget.redrawAll(context)
+        return !isElsewhere || fetched != null
     }
 
     private fun fetch(
