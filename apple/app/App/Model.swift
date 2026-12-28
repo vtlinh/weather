@@ -1,0 +1,146 @@
+import CoreLocation
+import Network
+import SwiftUI
+import WidgetKit
+
+/// Keeps the weather new, and tells all that shows it.
+@MainActor
+final class Model: NSObject, ObservableObject {
+    static let shared = Model()
+
+    /// Goes up whenever there may be something else to show.
+    @Published private(set) var version = 0
+    @Published private(set) var isRefreshing = false
+
+    /// How the last thing the person asked for went.
+    @Published var status: String?
+
+    /// What asks the internet, one after the other.
+    private let queue = DispatchQueue(label: "vu.linh.weather", qos: .utility)
+    private let network = NWPathMonitor()
+    private let locations = CLLocationManager()
+
+    /// After a failure, not before this.
+    private var retryAt = Date.distantPast
+    private static let retryAfter: TimeInterval = 5 * 60
+
+    func start() {
+        locations.delegate = self
+        locations.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        network.pathUpdateHandler = { path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in self.wakeUp() }
+        }
+        network.start(queue: .main)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { _ in Task { @MainActor in self.wakeUp() } }
+        var token: Int32 = 0
+        notify_register_dispatch("vu.linh.weather.changed", &token, .main) { _ in
+            Task { @MainActor in self.version += 1 }
+        }
+        // The hour, or how old the weather is, may be another one.
+        let timer = Timer(timeInterval: 60, repeats: true) { _ in
+            Task { @MainActor in
+                self.version += 1
+                self.refreshIfDue()
+            }
+        }
+        timer.tolerance = 10
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func wakeUp() {
+        retryAt = .distantPast
+        locate()
+        refreshIfDue()
+    }
+
+    /// Shows what is new now, in the widgets too.
+    func changed() {
+        version += 1
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Runs `work` away from what the person sees, and then `show` with its result.
+    func run<T>(_ work: @escaping () -> T, then show: @escaping @MainActor (T) -> Void) {
+        queue.async {
+            let result = work()
+            Task { @MainActor in show(result) }
+        }
+    }
+
+    func refreshIfDue() {
+        if weather.hasPlace && weather.isRefreshDue && Date() >= retryAt { refresh() }
+    }
+
+    /// With `isAsked`, says how it went.
+    func refresh(isAsked: Bool = false) {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        status = nil
+        run({ weather.refreshWeather() }) { isRefreshed in
+            self.isRefreshing = false
+            self.retryAt = isRefreshed ? .distantPast : Date() + Self.retryAfter
+            if isAsked { self.status = weather.text(name: isRefreshed ? "weather_refreshed" : "showing_saved_weather") }
+            self.changed()
+            self.run({ weather.refreshWarnings() }) { self.changed() }
+        }
+    }
+
+    /// After the person changed a setting or a place.
+    func changedByPerson() {
+        retryAt = .distantPast
+        changed()
+        refreshIfDue()
+    }
+}
+
+// Where the Mac is.
+extension Model: CLLocationManagerDelegate {
+    func followLocation() {
+        weather.followLocation()
+        changedByPerson()
+        if locations.authorizationStatus == .notDetermined {
+            locations.requestWhenInUseAuthorization()
+        } else {
+            locate()
+        }
+    }
+
+    func stopFollowingLocation() {
+        locations.stopMonitoringSignificantLocationChanges()
+        weather.stopFollowingLocation()
+        changedByPerson()
+    }
+
+    private func locate() {
+        guard weather.followsLocation else { return }
+        switch locations.authorizationStatus {
+        case .authorizedAlways:
+            locations.startMonitoringSignificantLocationChanges()
+            locations.requestLocation()
+        case .notDetermined: locations.requestWhenInUseAuthorization()
+        default: status = weather.text(name: "location_denied")
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in self.locate() }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations found: [CLLocation]) {
+        guard let place = found.last?.coordinate else { return }
+        Task { @MainActor in
+            // Turned off meanwhile.
+            guard weather.followsLocation else { return }
+            self.run({ weather.moveTo(latitude: place.latitude, longitude: place.longitude) }) { _ in self.changed() }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in
+            if !weather.hasPlace { self.status = weather.text(name: "location_not_found") }
+        }
+    }
+}

@@ -8,6 +8,7 @@ import org.json.JSONException
 import platform.Foundation.NSData
 import java.io.File
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
@@ -69,6 +70,9 @@ class WeatherApp(
     val hasPlace: Boolean get() = store.place != null
     val followsLocation: Boolean get() = store.followsPhone
     val isRefreshDue: Boolean get() = store.isRefreshDue()
+
+    /** So late that whoever refreshes it seems not to run. */
+    val isRefreshOverdue: Boolean get() = store.isRefreshDue(late = Duration.ofHours(1))
     val favorites: List<Favorite> get() = store.favorites
 
     /** In dp, how high the widget is meant to be. */
@@ -76,6 +80,12 @@ class WeatherApp(
 
     /** One of the Android app's texts. */
     fun text(name: String): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1)
+
+    /** One that has a place for a [value]. */
+    fun text(
+        name: String,
+        value: String,
+    ): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1, value)
 
     fun followLocation() = store.followPhone()
 
@@ -178,8 +188,10 @@ class WeatherApp(
             root.children.retainAll { (it.id == R.id.background_layers) == (part == Part.BACKGROUND) }
         }
         val bitmap = Bitmap.createBitmap((width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ARGB_8888)
-        root.layOut(bitmap.width.toFloat(), bitmap.height.toFloat())
-        root.draw(Canvas(bitmap))
+        // The desktop rounds the corners itself, so those of the background are left out.
+        val cut = if (part == Part.BACKGROUND) context.resources.sizeOf("@dimen/widget_corner") * scale.toFloat() else 0f
+        root.layOut(bitmap.width + 2 * cut, bitmap.height + 2 * cut)
+        root.draw(Canvas(bitmap).apply { translate(-cut, -cut) })
         val clicks =
             root.clicks().map { click ->
                 ClickArea(

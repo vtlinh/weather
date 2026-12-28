@@ -69,6 +69,12 @@ jobs:
           key: konan-${{ hashFiles('apple/build.gradle.kts') }}
       - name: Test
         run: ./gradlew -p apple macosArm64Test
+      - name: Build
+        run: |
+          brew install --quiet xcodegen
+          apple/build.sh "$GITHUB_RUN_NUMBER"
+      - if: ${{ !cancelled() }}
+        run: apple/try.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

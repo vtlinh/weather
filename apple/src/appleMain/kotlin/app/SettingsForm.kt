@@ -5,7 +5,7 @@ import org.w3c.dom.Element
 
 /** What kind of control a [SettingsRow] is. */
 enum class Control {
-    SWITCH,
+    ON_OFF,
     CHOICE,
 
     /** For many choices, where each one's text says what the row is about. */
@@ -91,7 +91,7 @@ internal class SettingsForm(
     private fun rowOf(setting: Setting): SettingsRow {
         val control =
             when {
-                setting.choices.isEmpty() -> Control.SWITCH
+                setting.choices.isEmpty() -> Control.ON_OFF
                 setting.id == R.id.transparency -> Control.SLIDER
                 else -> Control.CHOICE
             }
