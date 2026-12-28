@@ -1,0 +1,1 @@
+A low widget leaves out the hours, so everything stays large enough to read

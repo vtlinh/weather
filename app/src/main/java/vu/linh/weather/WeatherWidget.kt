@@ -17,6 +17,7 @@ import android.text.Spanned
 import android.text.format.DateFormat
 import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
+import android.util.SizeF
 import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
@@ -98,6 +99,9 @@ class WeatherWidget : AppWidgetProvider() {
         /** In dp, the height widget.xml is drawn for, and what the hours add. */
         private const val DESIGN_HEIGHT = 118f
         private const val HOURS_LINE_HEIGHT = 102f
+
+        /** In dp. In a lower widget, a line of hours would leave everything too small to read. */
+        private const val MIN_HEIGHT_WITH_HOURS = 150f
 
         /** The weights that widget.xml shares out to a line of days, for 58 of them: more of its height with a chance of rain. */
         private const val DAYS_WEIGHTS = 90f
@@ -206,18 +210,41 @@ class WeatherWidget : AppWidgetProvider() {
             id: Int,
             start: Start = Start(),
             isRefreshing: Boolean = false,
-        ) {
-            val views =
-                draw(
-                    context,
-                    start = start,
-                    isRefreshing = isRefreshing,
-                ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
-            views.setOnClickPendingIntent(android.R.id.background, openApp(context))
-            views.setOnClickPendingIntent(R.id.next_place, broadcast(context, NEXT_PLACE))
-            views.setOnClickPendingIntent(R.id.refresh, broadcast(context, REFRESH))
-            views.setOnClickPendingIntent(R.id.open_settings, openApp(context))
-            manager.updateAppWidget(id, views)
+        ) = manager.updateAppWidget(id, drawForLauncher(context, id, start, isRefreshing))
+
+        /**
+         * What the launcher gets: the widget [id] with its hours, and without them for where it is too low. The launcher
+         * chooses by the space the widget really has, which can differ from the size it reports to the app.
+         */
+        fun drawForLauncher(
+            context: Context,
+            id: Int,
+            start: Start = Start(),
+            isRefreshing: Boolean = false,
+        ): RemoteViews {
+            fun drawn(showsHours: Boolean): RemoteViews {
+                val views =
+                    draw(
+                        context,
+                        start = start,
+                        isRefreshing = isRefreshing,
+                        showsHours = showsHours,
+                    ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
+                views.setOnClickPendingIntent(android.R.id.background, openApp(context))
+                views.setOnClickPendingIntent(R.id.next_place, broadcast(context, NEXT_PLACE))
+                views.setOnClickPendingIntent(R.id.refresh, broadcast(context, REFRESH))
+                views.setOnClickPendingIntent(R.id.open_settings, openApp(context))
+                return views
+            }
+            val withoutHours = drawn(showsHours = false)
+            if (WeatherStore(context).hoursShown == 0) return withoutHours
+            // The launcher takes the largest that fits. Any width does.
+            return RemoteViews(
+                mapOf(
+                    SizeF(1f, 1f) to withoutHours,
+                    SizeF(1f, MIN_HEIGHT_WITH_HOURS) to drawn(showsHours = true),
+                ),
+            )
         }
 
         private fun turnTo(
@@ -239,13 +266,15 @@ class WeatherWidget : AppWidgetProvider() {
         /**
          * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
          *
-         * [start] says which days and hours come first. While [isRefreshing], the refresh button turns. For each arrow shown, [onArrow] gets its view and what it leads to.
+         * [start] says which days and hours come first. While [isRefreshing], the refresh button turns.
+         * Without [showsHours], the line of hours is left out, also if the person wants it. For each arrow shown, [onArrow] gets its view and what it leads to.
          */
         fun draw(
             context: Context,
             now: Instant = Instant.now(),
             start: Start = Start(),
             isRefreshing: Boolean = false,
+            showsHours: Boolean = true,
             onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget)
@@ -283,7 +312,7 @@ class WeatherWidget : AppWidgetProvider() {
             views.setVisible(R.id.weather, hasWeather)
             views.setVisible(R.id.message, !hasWeather)
             val timeline =
-                if (hasWeather) {
+                if (hasWeather && showsHours) {
                     forecast.weather.timelineFrom(
                         now,
                         store.hoursShown,
