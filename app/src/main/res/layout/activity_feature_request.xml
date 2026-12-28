@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="16dp">
+
+        <TextView
+            style="@style/Heading"
+            android:text="@string/feature_request" />
+
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/Help"
+                android:labelFor="@+id/request"
+                android:text="@string/request_help" />
+
+            <EditText
+                android:id="@id/request"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="8dp"
+                android:background="@drawable/field"
+                android:gravity="top"
+                android:hint="@string/request_hint"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLength="4000"
+                android:minLines="5"
+                android:padding="16dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp" />
+
+            <!-- FeatureRequestActivity fills it. -->
+            <LinearLayout
+                android:id="@+id/screenshots"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+            <Button
+                android:id="@+id/add_screenshots"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginVertical="8dp"
+                android:text="@string/add_screenshots" />
+
+            <TextView
+                style="@style/Help"
+                android:text="@string/request_privacy" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/send"
+            style="@style/Button.Main"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/send" />
+
+        <TextView
+            android:id="@+id/request_status"
+            style="@style/Status" />
+    </LinearLayout>
+</ScrollView>

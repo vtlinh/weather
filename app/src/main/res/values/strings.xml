@@ -185,6 +185,21 @@
     <!-- Followed by what Android gave as the reason, in its own words. -->
     <string name="update_failed_because">The update could not be installed. Try again, or download it from weather.linh.vu. Your phone said: %1$s</string>
 
+    <string name="feature_request">Feature Request</string>
+    <string name="request_help">What would you like Weather to do, or what looks wrong? A screenshot often says it best.</string>
+    <string name="request_hint">I would like…</string>
+    <string name="add_screenshots">Add up to 3 screenshots</string>
+    <string name="screenshot">Screenshot</string>
+    <string name="remove_sign">✕</string>
+    <string name="remove_screenshot">Remove this screenshot</string>
+    <string name="too_many_screenshots">Only 3 screenshots fit. The others were left out.</string>
+    <string name="screenshot_not_opened">A picture could not be opened. Choose another one.</string>
+    <string name="request_privacy">Also sent: your phone’s model, Android version, screen, text size and language, this app’s version, and a random number that keeps your requests together. Not your name or location.</string>
+    <string name="send">Send</string>
+    <string name="sending">Sending…</string>
+    <string name="request_sent">Sent. Thank you!</string>
+    <string name="request_not_sent">Could not send it. Check your connection, or try again later.</string>
+
     <string name="clear">Clear</string>
     <string name="partly_cloudy">Partly cloudy</string>
     <string name="cloudy">Cloudy</string>

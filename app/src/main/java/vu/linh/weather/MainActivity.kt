@@ -16,10 +16,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-import android.text.TextWatcher
 import android.text.style.BulletSpan
 import android.text.style.StyleSpan
 import android.view.View
@@ -164,6 +162,9 @@ class MainActivity : Activity() {
             }
         }
         findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
+        findViewById<View>(R.id.feature_request).setOnClickListener {
+            startActivity(Intent(this, FeatureRequestActivity::class.java))
+        }
         findViewById<View>(R.id.website).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${getString(R.string.website)}")))
         }
@@ -653,27 +654,7 @@ class MainActivity : Activity() {
         }
         val saveButton = dialog.show().getButton(AlertDialog.BUTTON_POSITIVE)
         saveButton.isEnabled = address.text.isNotBlank()
-        address.addTextChangedListener(
-            object : TextWatcher {
-                override fun afterTextChanged(text: Editable) {
-                    saveButton.isEnabled = text.isNotBlank()
-                }
-
-                override fun beforeTextChanged(
-                    text: CharSequence,
-                    start: Int,
-                    count: Int,
-                    after: Int,
-                ) = Unit
-
-                override fun onTextChanged(
-                    text: CharSequence,
-                    start: Int,
-                    before: Int,
-                    count: Int,
-                ) = Unit
-            },
-        )
+        address.onTextChange { saveButton.isEnabled = it.isNotBlank() }
     }
 
     private fun changeFavorites(change: () -> Unit) {
@@ -736,13 +717,6 @@ class MainActivity : Activity() {
     }
 
     private fun TextView.say(message: Int?) = show(message?.let(::getText))
-
-    /** Takes room on the screen only while there is a [message]. */
-    private fun TextView.show(message: CharSequence?) {
-        // Before its text, because a screen reader hears only of what is shown.
-        visibility = if (message == null) View.GONE else View.VISIBLE
-        text = message
-    }
 
     /** Runs [work] off the main thread, then [show] with its result unless the screen is gone. */
     private fun <T> Executor.runThenShow(

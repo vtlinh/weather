@@ -494,6 +494,13 @@
             </LinearLayout>
 
             <Button
+                android:id="@+id/feature_request"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/feature_request" />
+
+            <Button
                 android:id="@+id/website"
                 style="@style/TextButton"
                 android:layout_width="wrap_content"
