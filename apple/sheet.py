@@ -29,4 +29,5 @@ sheet("main", "widget*.png everything*.png without*.png", 2, 1)
 sheet("icons", "icons-*.png", 4, 0.5)
 sheet("menu", "menu-*.png", 11, 2)
 sheet("sky", "sky-*.png", 4, 0.5)
-sheet("screen", "screen*.png", 1, 1)
+for n in range(1, 8):
+    sheet(f"screen{n}", f"screen-{n}.png", 1, 1)

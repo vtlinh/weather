@@ -22,10 +22,22 @@ screencapture -x "$shots/screen-2.png"
 open "vu.linh.weather:settings"
 sleep 4
 screencapture -x "$shots/screen-3.png"
+osascript -e 'tell application "System Events" to tell process "Weather" to click button 1 of window 1'
 echo "--- plugin"
 pluginkit -m -v -i vu.linh.weather.widget
 ls /System/Library/CoreServices | grep -i widget
 ls "$data"
+ls -d /System/Library/CoreServices/*idget* /Applications/Xcode.app/Contents/Applications/* /Applications/Xcode.app/Contents/Developer/Applications/*
+osascript -e 'tell application "System Events" to tell process "ControlCenter" to get description of menu bar items of menu bar 1'
+osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")'
+sleep 3
+screencapture -x "$shots/screen-4.png"
+osascript -e 'tell application "System Events" to tell process "NotificationCenter" to get entire contents of window 1' | tr ',' '\n' | tail -30
+osascript -e 'tell application "System Events" to tell process "NotificationCenter" to click (first button of (entire contents of window 1) whose title is "Edit Widgets")'
+sleep 5
+osascript -e 'tell application "System Events" to keystroke "Weather"'
+sleep 4
+screencapture -x "$shots/screen-5.png"
 echo "--- log"
 log show --last 2m --style compact --predicate 'process == "Weather" OR process == "WeatherWidget" OR (process == "chronod" AND eventMessage CONTAINS "linh")' | tail -60
 ls ~/Library/Logs/DiagnosticReports

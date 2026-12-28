@@ -189,7 +189,14 @@ class WeatherApp(
         }
         val bitmap = Bitmap.createBitmap((width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ARGB_8888)
         // The desktop rounds the corners itself, so those of the background are left out.
-        val cut = if (part == Part.BACKGROUND) context.resources.sizeOf("@dimen/widget_corner") * scale.toFloat() else 0f
+        val cut =
+            if (part ==
+                Part.BACKGROUND
+            ) {
+                context.resources.sizeOf("@dimen/widget_corner") * scale.toFloat()
+            } else {
+                0f
+            }
         root.layOut(bitmap.width + 2 * cut, bitmap.height + 2 * cut)
         root.draw(Canvas(bitmap).apply { translate(-cut, -cut) })
         val clicks =

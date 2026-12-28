@@ -33,7 +33,7 @@ class PicturesTest {
         condition: Condition? = null,
     ) {
         val forecast = File("${folder("SAMPLES")}/forecast.json").readText()
-        store.saveForecast(FetchedForecast(PLACE, forecast, SAMPLE_TIME, condition))
+        store.saveForecast(FetchedForecast(PLACE, forecast, now, condition))
         time = now.toEpochMilli() / 1000.0
     }
 

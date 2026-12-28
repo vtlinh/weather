@@ -35,13 +35,18 @@ class Resources(
 
     fun textOf(id: Int): String = plain(valueOf(id))
 
-    /** As Android reads a text: spaces in a row count as one, and a backslash keeps what follows as it is. */
+    /**
+     * As Android reads a text: spaces in a row count as one, and a backslash keeps what follows as it is, or begins the
+     * number of a character.
+     */
     private fun plain(text: String) =
         text
             .trim()
             .replace(SPACES, " ")
-            .replace("\\'", "'")
-            .replace("\\\"", "\"")
+            .replace(ESCAPED) { found ->
+                val number = found.groupValues[2]
+                if (number.isEmpty()) found.groupValues[1] else number.toInt(16).toChar().toString()
+            }
 
     fun getStringArray(id: Int): Array<String> =
         values
@@ -101,6 +106,7 @@ class Resources(
     fun getResourceTypeName(id: Int): String = nameOf(id).substringBefore('/')
 
     private companion object {
+        val ESCAPED = Regex("""\\(u([0-9A-Fa-f]{4})|.)""")
         val SPACES = Regex("\\s+")
         val numbers by lazy { RESOURCE_NAMES.withIndex().associate { (index, name) -> name to index + 1 } }
     }

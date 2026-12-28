@@ -6,6 +6,13 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 
 - Native Kotlin and Android's own views. A widget is drawn by the launcher from `RemoteViews`, so
   only the view classes and attributes those support work in it.
+- The Mac app has the Android app's logic, look, texts and settings, because the owner doesn't want to maintain them twice.
+  So `shared/src` and `app/src/main/res` belong to both, and a change there changes both. The Mac app compiles
+  that code with stand-ins for the parts of Java and Android it uses: see [`shared/README.md`](shared/README.md) before you
+  change it, and [`apple/README.md`](apple/README.md) before you work on the Mac app. A new setting goes into `Setting.kt`
+  and `activity_main.xml`, from which the Mac's settings window is made.
+- The Mac app is signed without an Apple account, which costs money. So its widget reaches the app's folder through an
+  exception in `Widget.entitlements`, and not through a container that both share.
 - The brand (name, purpose, colors) is in `app/src/main/res/values/brand.xml`, its dark colors in
   `values-night/brand.xml`, and the logo in `drawable/logo*.xml`, which `site/icon.svg` repeats. Everything in the app that
   shows the brand reads it from there; `site/index.html` repeats the name and purpose, and `site/icons/` the weather icons. The application id `vu.linh.weather` never changes: Android would treat a
@@ -88,12 +95,16 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 
 ## Checks
 
-Run before calling a task done; the `build` job runs the same:
+Run before calling a task done; the `build` job runs the same, except for the last line, which the `mac` job stands for:
 
 ```sh
 scripts/ktlint.sh        # format; -F fixes
 ./gradlew lintRelease testDebugUnitTest assembleRelease
+./gradlew -p apple compileTestKotlinMacosArm64 compileKotlinIosArm64
 ```
+
+- Only a Mac can run the Mac app. The pull request's `mac` job tests and builds it, and its `mac-pictures` artifact holds what the
+  app draws.
 
 - Gradle needs the Android SDK and `dl.google.com`. Where a cloud session can't reach that host,
   the pull request's `build` job is the check.
