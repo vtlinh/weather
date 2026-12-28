@@ -32,12 +32,22 @@ osascript -e 'tell application "System Events" to tell process "ControlCenter" t
 osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")'
 sleep 3
 screencapture -x "$shots/screen-4.png"
-osascript -e 'tell application "System Events" to tell process "NotificationCenter" to get entire contents of window 1' | tr ',' '\n' | tail -30
-osascript -e 'tell application "System Events" to tell process "NotificationCenter" to click (first button of (entire contents of window 1) whose title is "Edit Widgets")'
+osascript -e 'tell application "System Events" to get name of every process' | tr ',' '\n' | grep -i "notif\|widget\|weather"
+for name in "Notification Center" NotificationCenter; do
+  osascript -e "tell application \"System Events\" to tell process \"$name\" to get entire contents of window 1" | tr ',' '\n' | tail -30
+  osascript -e "tell application \"System Events\" to tell process \"$name\"
+    repeat with e in (entire contents of window 1)
+      try
+        if (name of e) contains \"Edit Widgets\" or (description of e) contains \"Edit Widgets\" then click e
+      end try
+    end repeat
+  end tell"
+done
 sleep 5
-osascript -e 'tell application "System Events" to keystroke "Weather"'
-sleep 4
 screencapture -x "$shots/screen-5.png"
+osascript -e 'tell application "System Events" to keystroke "Weather"'
+sleep 5
+screencapture -x "$shots/screen-6.png"
 echo "--- log"
 log show --last 2m --style compact --predicate 'process == "Weather" OR process == "WeatherWidget" OR (process == "chronod" AND eventMessage CONTAINS "linh")' | tail -60
 ls ~/Library/Logs/DiagnosticReports

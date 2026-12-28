@@ -37,7 +37,7 @@ struct Start: Codable {
 
 extension WeatherApp {
     func picture(
-        at time: Date = Date(), size: CGSize, scale: CGFloat, isNight: Bool, start: Start = Start(), part: Part = .all
+        at time: Foundation.Date = Foundation.Date(), size: CGSize, scale: CGFloat, isNight: Bool, start: Start = Start(), part: Part = .all
     ) -> Picture {
         draw(
             time: time.timeIntervalSince1970,

@@ -2,6 +2,7 @@ import CoreLocation
 import Network
 import SwiftUI
 import WidgetKit
+import notify
 
 /// Keeps the weather new, and tells all that shows it.
 @MainActor
