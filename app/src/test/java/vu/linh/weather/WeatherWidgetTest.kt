@@ -1058,9 +1058,7 @@ class WeatherWidgetTest {
         val job = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
         assertTrue(job.isExpedited)
         assertFalse(job.isPeriodic)
-
-        WeatherWidget.redrawAll(context, isRefreshing = true)
-        assertTrue(view().findViewById<View>(R.id.refresh_movement) != null)
+        assertTrue("turns at once", view().findViewById<View>(R.id.refresh_movement) != null)
         WeatherWidget.redrawAll(context)
         assertTrue(view().findViewById<View>(R.id.refresh_movement) == null)
 
