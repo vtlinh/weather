@@ -231,6 +231,11 @@ class WeatherUpdaterTest {
         assertFalse(stop(repeating))
         assertNotNull(scheduler.getPendingJob(once.id))
         assertTrue(stop(once))
+        scheduler.cancel(once.id)
+        RefreshJob.startAsked(context)
+        val asked = jobs().single { it.isExpedited }
+        assertFalse("nobody waits for it anymore", stop(asked))
+        assertNotNull(scheduler.getPendingJob(once.id))
         RefreshJob.stop(context)
         assertFalse("no widget is left", stop(repeating))
         assertEquals(emptyList<JobInfo>(), jobs())

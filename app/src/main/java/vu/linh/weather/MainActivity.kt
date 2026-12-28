@@ -135,6 +135,8 @@ class MainActivity : Activity() {
         turnOnOrOff(R.id.hour_icons, store::showsHourIcons)
         showLineChoices()
         turnOnOrOff(R.id.sun_times, store::showsSunTimes)
+        turnOnOrOff(R.id.refresh_button, store::showsRefreshButton)
+        turnOnOrOff(R.id.settings_button, store::showsSettingsButton)
 
         findViewById<View>(R.id.add_favorite).setOnClickListener { askForFavorite() }
         showFavorites()
@@ -522,7 +524,10 @@ class MainActivity : Activity() {
         preview.layoutParams =
             preview.layoutParams.apply { this.height = (height * resources.displayMetrics.density).toInt() }
         val arrows = mutableMapOf<Int, Start>()
-        val widget = WeatherWidget.draw(this, start = start) { arrow, next -> arrows[arrow] = next }
+        val widget =
+            WeatherWidget.draw(this, start = start, isRefreshing = refreshesRunning > 0) { arrow, next ->
+                arrows[arrow] = next
+            }
         preview.addView(widget.apply(this, preview))
         for ((arrow, next) in arrows) {
             preview.findViewById<View>(arrow).setOnClickListener {
@@ -530,6 +535,8 @@ class MainActivity : Activity() {
                 showWeather()
             }
         }
+        // The settings button needs nothing here, where the settings are.
+        preview.findViewById<View>(R.id.refresh).setOnClickListener { if (refreshesRunning == 0) refresh() }
         // Shown only when there is another.
         preview.findViewById<View>(R.id.next_place).setOnClickListener {
             store.showNextPlace()

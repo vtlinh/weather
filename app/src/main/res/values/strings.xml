@@ -105,6 +105,9 @@
     <string name="line_colors">Color line by weather</string>
     <string name="hour_icons">Show hourly weather icons</string>
     <string name="sun_times">Show sunrise and sunset between hours</string>
+    <string name="refresh_button">Show refresh button</string>
+    <string name="settings_button">Show settings button</string>
+    <string name="settings">Settings</string>
     <string name="widget_theme">Widget theme</string>
     <!-- In the order of WidgetTheme. -->
     <string-array name="theme_choices">

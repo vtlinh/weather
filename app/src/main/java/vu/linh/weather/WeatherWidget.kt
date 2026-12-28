@@ -61,6 +61,7 @@ class WeatherWidget : AppWidgetProvider() {
     ) {
         if (intent.action == NEXT_HOUR) RefreshJob.startIfOverdue(context)
         if (intent.action == NEXT_HOUR || intent.action == RainAlert.DUE) return redrawAll(context)
+        if (intent.action == REFRESH) return RefreshJob.startAsked(context)
         if (intent.action == NEXT_PLACE) {
             WeatherStore(context).showNextPlace()
             RefreshJob.startIfOverdue(context)
@@ -84,6 +85,9 @@ class WeatherWidget : AppWidgetProvider() {
 
         /** Sent by a tap on the place's name, when there are others. */
         private const val NEXT_PLACE = "vu.linh.weather.NEXT_PLACE"
+
+        /** Sent by the refresh button. */
+        private const val REFRESH = "vu.linh.weather.REFRESH"
 
         /** Sent by an alarm, to move on to the next hour, also without new weather. */
         private const val NEXT_HOUR = "vu.linh.weather.NEXT_HOUR"
@@ -142,10 +146,14 @@ class WeatherWidget : AppWidgetProvider() {
         /** How late a refresh can be before the widget says when the weather is from. */
         private val REFRESH_MARGIN = Duration.ofHours(2)
 
-        fun redrawAll(context: Context) {
+        /** With [isRefreshing], the refresh button turns until the next time. */
+        fun redrawAll(
+            context: Context,
+            isRefreshing: Boolean = false,
+        ) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
-            if (ids.isNotEmpty()) showNews(context, manager, ids)
+            if (ids.isNotEmpty()) showNews(context, manager, ids, isRefreshing)
         }
 
         /** Shows the hour or the forecast that is new, and tells of the rain that is due with it and of new warnings. */
@@ -153,9 +161,10 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             manager: AppWidgetManager,
             ids: IntArray,
+            isRefreshing: Boolean = false,
         ) {
             redrawNextHour(context)
-            ids.forEach { redraw(context, manager, it) }
+            ids.forEach { redraw(context, manager, it, isRefreshing = isRefreshing) }
             RainAlert.update(context)
             WarningAlert.update(context)
         }
@@ -193,14 +202,18 @@ class WeatherWidget : AppWidgetProvider() {
             manager: AppWidgetManager,
             id: Int,
             start: Start = Start(),
+            isRefreshing: Boolean = false,
         ) {
             val views =
                 draw(
                     context,
                     start = start,
+                    isRefreshing = isRefreshing,
                 ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
             views.setOnClickPendingIntent(android.R.id.background, openApp(context))
             views.setOnClickPendingIntent(R.id.next_place, broadcast(context, NEXT_PLACE))
+            views.setOnClickPendingIntent(R.id.refresh, broadcast(context, REFRESH))
+            views.setOnClickPendingIntent(R.id.open_settings, openApp(context))
             manager.updateAppWidget(id, views)
         }
 
@@ -223,12 +236,13 @@ class WeatherWidget : AppWidgetProvider() {
         /**
          * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
          *
-         * [start] says which days and hours come first. For each arrow shown, [onArrow] gets its view and what it leads to.
+         * [start] says which days and hours come first. While [isRefreshing], the refresh button turns. For each arrow shown, [onArrow] gets its view and what it leads to.
          */
         fun draw(
             context: Context,
             now: Instant = Instant.now(),
             start: Start = Start(),
+            isRefreshing: Boolean = false,
             onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget)
@@ -254,13 +268,14 @@ class WeatherWidget : AppWidgetProvider() {
                     R.color.widget_day_light,
                 )
             }
+            showButtons(context, store, look, views, isRefreshing)
             val forecast = store.shownForecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
             val hasWeather = forecast != null && days.isNotEmpty()
             look.paintBackground(context, views, if (hasWeather) forecast.weatherAt(now) else null, now)
             // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
             val hasOtherPlaces = store.places.size > 1
-            views.setVisible(R.id.next_place_layer, hasOtherPlaces)
+            views.setVisible(R.id.next_place, hasOtherPlaces)
             views.setVisible(R.id.top, hasWeather || hasOtherPlaces)
             views.setVisible(R.id.weather, hasWeather)
             views.setVisible(R.id.message, !hasWeather)
@@ -276,7 +291,7 @@ class WeatherWidget : AppWidgetProvider() {
                     emptyList()
                 }
             views.setVisible(R.id.hours_line, timeline.isNotEmpty())
-            views.setVisible(R.id.next_place_layer_hours, timeline.isNotEmpty())
+            views.setVisible(R.id.top_buttons_hours, timeline.isNotEmpty())
             val shown = store.shown
 
             fun showPlace(name: String) {
@@ -373,6 +388,41 @@ class WeatherWidget : AppWidgetProvider() {
             showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
             showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
             return views
+        }
+
+        private fun showButtons(
+            context: Context,
+            store: WeatherStore,
+            look: WidgetLook,
+            views: RemoteViews,
+            isRefreshing: Boolean,
+        ) {
+            fun paint(
+                button: RemoteViews,
+                sign: Int,
+                picture: Int,
+            ) = look.paintImage(
+                context,
+                button,
+                sign,
+                { Icon.createWithResource(context, picture) },
+                R.color.widget_day,
+                R.color.widget_day_light,
+            )
+            views.setVisible(R.id.refresh, store.showsRefreshButton)
+            views.setVisible(R.id.refresh_room, store.showsRefreshButton)
+            views.removeAllViews(R.id.refresh_box)
+            if (store.showsRefreshButton) {
+                val layout = if (isRefreshing) R.layout.refresh_turning else R.layout.refresh_still
+                val sign = RemoteViews(context.packageName, layout)
+                paint(sign, R.id.refresh_sign, R.drawable.refresh)
+                // Begins at once, and not only after the first round.
+                if (isRefreshing) sign.setDisplayedChild(R.id.refresh_movement, 0)
+                views.addView(R.id.refresh_box, sign)
+            }
+            views.setVisible(R.id.open_settings, store.showsSettingsButton)
+            views.setVisible(R.id.settings_room, store.showsSettingsButton)
+            if (store.showsSettingsButton) paint(views, R.id.settings_sign, R.drawable.settings)
         }
 
         /** Fills the line of hours with [shown]. */

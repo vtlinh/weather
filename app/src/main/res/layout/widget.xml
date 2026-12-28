@@ -107,6 +107,19 @@
                     android:layout_weight="24"
                     android:clipChildren="false" />
             </LinearLayout>
+
+            <!-- They keep the texts off the buttons, which lie over this line. -->
+            <FrameLayout
+                android:id="@+id/refresh_room"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/settings_room"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView
@@ -442,33 +455,91 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Over the place's name and a little below it, to be easy to hit. It ends above the icons of the current weather
-         and above the days, which have taps of their own. Only there while there is more than one place. -->
+    <!-- Over the first line and a little below it, to be easy to hit. It ends above the icons of the current weather and
+         above the days, which have taps of their own. The buttons end 18dp from the side, like everything else. -->
     <LinearLayout
-        android:id="@+id/next_place_layer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:visibility="gone">
+        android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="37"
             android:baselineAligned="false"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingEnd="14dp">
 
             <FrameLayout
                 android:id="@+id/next_place"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="62"
-                android:contentDescription="@string/next_place" />
+                android:contentDescription="@string/next_place"
+                android:visibility="gone" />
 
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="38" />
+
+            <LinearLayout
+                android:id="@+id/refresh"
+                android:layout_width="48dp"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/refresh_now"
+                android:orientation="vertical"
+                android:paddingEnd="4dp"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="11" />
+
+                <FrameLayout
+                    android:id="@+id/refresh_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="17"
+                    android:clipChildren="false" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="9" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/open_settings"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/settings"
+                android:orientation="vertical"
+                android:paddingEnd="4dp"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="11" />
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="17">
+
+                    <ImageView
+                        android:id="@+id/settings_sign"
+                        style="@style/WidgetButtonSign"
+                        android:contentDescription="@null" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="9" />
+            </LinearLayout>
         </LinearLayout>
 
         <FrameLayout
@@ -477,7 +548,7 @@
             android:layout_weight="81" />
 
         <FrameLayout
-            android:id="@+id/next_place_layer_hours"
+            android:id="@+id/top_buttons_hours"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="102"

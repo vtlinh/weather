@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
 import android.os.Looper
 import android.os.Parcel
 import android.view.MotionEvent
@@ -32,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -982,6 +984,98 @@ class WeatherWidgetTest {
                 .city.fullName,
         )
         assertEquals(null, WeatherStore(context).idShownWhenAway)
+    }
+
+    @Test
+    fun `shows the refresh and settings buttons only when chosen, off everything else and easy to hit`() {
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveFavorite("Home", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
+        val home = store.favorites.single().id
+        store.saveForecast(FetchedForecast("Paris, France", sample("forecast.json"), SAMPLE_TIME), home)
+        store.idShownWhenAway = home
+        val without = draw(384f, 220f, "widget-buttons-none")
+        for (button in listOf(R.id.refresh, R.id.open_settings)) {
+            assertFalse(without.findViewById<View>(button).isShownIn(without))
+        }
+
+        val density = context.resources.displayMetrics.density
+        for ((refresh, settings) in listOf(true to false, false to true, true to true)) {
+            store.showsRefreshButton = refresh
+            store.showsSettingsButton = settings
+            for ((width, hours) in listOf(384f to 0, 384f to 12, 300f to 12)) {
+                store.hoursShown = hours
+                val case = "widget-buttons-$refresh-$settings-${width.toInt()}-$hours"
+                val widget = draw(width, if (hours == 0) 118f else 220f, case)
+                widget.assertNothingClipped(case)
+                val signs =
+                    listOf(refresh to R.id.refresh_sign, settings to R.id.settings_sign)
+                        .filter { (isChosen, _) -> isChosen }
+                        .map { (_, sign) -> widget.placeOf(widget.findViewById(sign)) }
+                assertEquals(case, widget.width - 18 * density, signs.last().right.toFloat(), 1.5f)
+                val place = widget.placeOf(widget.findViewById(R.id.place))
+                val beside = widget.placeOf(widget.findViewById(R.id.beside_icon))
+                for (sign in signs) {
+                    assertEquals(case, place.top.toFloat(), sign.top.toFloat(), 1.5f)
+                    assertEquals(case, place.height().toFloat(), sign.width().toFloat(), 1.5f)
+                }
+                assertTrue(case, signs.first().left - beside.right >= 8 * density)
+                val days = widget.placeOf(widget.findViewById<ViewGroup>(R.id.days).columns().first())
+                for (button in listOf(R.id.refresh, R.id.open_settings).map { widget.findViewById<View>(it) }) {
+                    if (!button.isShownIn(widget)) continue
+                    assertTrue(case, widget.placeOf(button).bottom <= days.top)
+                    assertTrue(case, button.width >= 36 * density && button.height >= 36 * density)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the buttons keep to the widget's look`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.showsRefreshButton = true
+        store.showsSettingsButton = true
+        drawLook("widget-buttons-light", WidgetLook(WidgetTheme.LIGHT))
+        val sky = drawLook("widget-buttons-sky", WidgetLook(sky = SkyBackground.STILL, transparency = 50))
+        assertTrue(sky.findViewById<View>(R.id.refresh_sign).width > 0)
+    }
+
+    @Test
+    fun `the refresh button gets new weather and turns meanwhile, and the settings button opens the app`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.showsRefreshButton = true
+        store.showsSettingsButton = true
+        val manager = shadowOf(AppWidgetManager.getInstance(context))
+        val id = manager.createWidget(WeatherWidget::class.java, R.layout.widget)
+        WeatherWidget.redrawAll(context)
+        RefreshJob.stop(context)
+
+        fun view() = manager.getViewFor(id)
+        view().findViewById<View>(R.id.refresh).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val job = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
+        assertTrue(job.isExpedited)
+        assertFalse(job.isPeriodic)
+
+        WeatherWidget.redrawAll(context, isRefreshing = true)
+        assertTrue(view().findViewById<View>(R.id.refresh_movement) != null)
+        WeatherWidget.redrawAll(context)
+        assertTrue(view().findViewById<View>(R.id.refresh_movement) == null)
+
+        view().findViewById<View>(R.id.open_settings).performClick()
+        assertEquals(MainActivity::class.java.name, shadowOf(context).nextStartedActivity.component?.className)
+    }
+
+    @Test
+    fun `without a network the refresh button says so, and the weather comes later`() {
+        shadowOf(context.getSystemService(ConnectivityManager::class.java)).setDefaultNetworkActive(false)
+        shadowOf(context.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
+        RefreshJob.startAsked(context)
+        assertEquals(context.getString(R.string.no_weather), ShadowToast.getTextOfLatestToast())
+        val job = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
+        assertFalse(job.isExpedited)
     }
 
     @Test

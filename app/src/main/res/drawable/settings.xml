@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gear. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10.15,4.84 L10.37,2.24 L13.63,2.24 L13.85,4.84 L15.76,5.62 L17.75,3.94 L20.06,6.25 L18.38,8.24 L19.16,10.15 L21.76,10.37 L21.76,13.63 L19.16,13.85 L18.38,15.76 L20.06,17.75 L17.75,20.06 L15.76,18.38 L13.85,19.16 L13.63,21.76 L10.37,21.76 L10.15,19.16 L8.24,18.38 L6.25,20.06 L3.94,17.75 L5.62,15.76 L4.84,13.85 L2.24,13.63 L2.24,10.37 L4.84,10.15 L5.62,8.24 L3.94,6.25 L6.25,3.94 L8.24,5.62 Z M12,8.8 A3.2,3.2 0 1 1 12,15.2 A3.2,3.2 0 1 1 12,8.8 Z"
+        android:strokeWidth="2"
+        android:strokeColor="#B4BEC9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

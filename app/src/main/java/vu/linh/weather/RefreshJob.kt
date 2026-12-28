@@ -6,6 +6,8 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
+import android.widget.Toast
 import java.time.Duration
 import java.time.Instant
 import kotlin.concurrent.thread
@@ -17,8 +19,15 @@ import kotlin.concurrent.thread
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
+            val isAsked = params.jobId == ASKED
+            if (isAsked) WeatherWidget.redrawAll(applicationContext, isRefreshing = true)
             // First for the place last known: the search for the phone can take longer than Android lets the job run.
             val refreshed = WeatherUpdater.refresh(applicationContext)
+            if (isAsked) {
+                // Also when that gave up without a redraw, or the button would go on turning.
+                WeatherWidget.redrawAll(applicationContext)
+                if (!refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
+            }
             val followed = WeatherUpdater.followPhone(applicationContext)
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             WarningUpdater.refresh(applicationContext)
@@ -33,12 +42,13 @@ class RefreshJob : JobService() {
     /**
      * Has the work of a job that didn't make it tried again, and says whether Android should do so with the same job.
      * It waits twice as long after each time, up to five hours, and a repeating job would skip its turns meanwhile. So
-     * that one keeps its turns, and another tries again.
+     * that one keeps its turns, and another tries again. So it does for one that the person asked for, because they no
+     * longer wait for it.
      */
     private fun triesAgain(params: JobParameters): Boolean {
         // The last widget's removal stops it too, and takes it off the list.
         val isWanted = getSystemService(JobScheduler::class.java).getPendingJob(REFRESH) != null
-        if (params.jobId == REFRESH && isWanted) startNow(this)
+        if (params.jobId != NOW && isWanted) startNow(this)
         return params.jobId == NOW
     }
 
@@ -48,6 +58,7 @@ class RefreshJob : JobService() {
         /** Redrew the widget every hour up to version 1.42, which [WeatherWidget] now does itself. */
         private const val OLD_REDRAW = 2
         private const val REFRESH = 3
+        private const val ASKED = 4
 
         /** Android runs a repeating job at some time in its turn, not at its start. */
         private val OVERDUE_AFTER = Duration.ofMinutes(15)
@@ -79,6 +90,22 @@ class RefreshJob : JobService() {
         private fun startNow(context: Context) {
             context.getSystemService(JobScheduler::class.java).schedule(job(context, NOW).build())
         }
+
+        /** For the button of the widget. Without a network it says so, and the new weather comes once there is one. */
+        fun startAsked(context: Context) {
+            if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) {
+                sayThatItFailed(context)
+                return startNow(context)
+            }
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            val asked = job(context, ASKED)
+            // Android allows an app only so many that run at once.
+            val started = scheduler.schedule(asked.setExpedited(true).build())
+            if (started != JobScheduler.RESULT_SUCCESS) scheduler.schedule(asked.setExpedited(false).build())
+        }
+
+        private fun sayThatItFailed(context: Context) =
+            Toast.makeText(context, R.string.no_weather, Toast.LENGTH_LONG).show()
 
         /** For when Android held the repeating job back, or stopped the app before it was done. */
         fun startIfOverdue(
