@@ -1,0 +1,2 @@
+Shorter texts everywhere in the app
+The app looks for updates whenever you open the settings

@@ -38,7 +38,6 @@ import android.widget.Switch
 import android.widget.TextView
 import org.json.JSONException
 import java.io.IOException
-import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -105,7 +104,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(ACCESS_BACKGROUND_LOCATION), REQUEST_BACKGROUND_LOCATION)
         }
         findViewById<View>(R.id.allow_notifications).setOnClickListener {
-            if (!askForNotifications(REQUEST_NOTIFICATIONS_OR_SETTINGS)) openNotificationSettings()
+            if (!askForNotifications()) openNotificationSettings()
         }
         search.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) searchPlace(search.text.trim().toString())
@@ -154,12 +153,7 @@ class MainActivity : Activity() {
         showFavorites()
 
         findViewById<View>(R.id.update).setOnClickListener {
-            if (updater.readyVersion == null) {
-                checkForUpdate()
-                showReleaseNotes()
-            } else {
-                installUpdate()
-            }
+            if (updater.readyVersion == null) showReleaseNotes() else installUpdate()
         }
         findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
         findViewById<View>(R.id.feature_request).setOnClickListener {
@@ -340,7 +334,7 @@ class MainActivity : Activity() {
         showWeather()
         refreshIfDue()
         showUpdate()
-        updates.runThenShow({ updater.check(atMostEvery = Duration.ofMinutes(10)) }) { showUpdate() }
+        updates.runThenShow({ updater.check() }) { showUpdate() }
     }
 
     private fun showUpdate() {
@@ -349,11 +343,11 @@ class MainActivity : Activity() {
         val action = findViewById<TextView>(R.id.update_action)
         if (ready == null) {
             title.text = getString(R.string.version, updater.installedVersion)
-            action.setText(R.string.check_for_update)
         } else {
             title.setText(R.string.update_available)
             action.text = getString(R.string.install_update, ready)
         }
+        action.visibility = if (ready == null) View.GONE else View.VISIBLE
     }
 
     /** At once with what is known, and then with the newest version if it can be reached. */
@@ -393,26 +387,10 @@ class MainActivity : Activity() {
     private fun showFailedUpdate(reason: String?) =
         updateStatus.show(reason?.let { getString(R.string.update_failed_because, it) })
 
-    private fun checkForUpdate() {
-        // So that the app can say when an update is ready.
-        askForNotifications(REQUEST_NOTIFICATIONS)
-        updateStatus.say(R.string.checking_for_update)
-        updates.runThenShow({ updater.check() }) { worked ->
-            showUpdate()
-            updateStatus.say(
-                when {
-                    !worked -> R.string.update_check_failed
-                    updater.readyVersion == null -> R.string.up_to_date
-                    else -> null
-                },
-            )
-        }
-    }
-
     /** Android asks the person only the first times. False on versions that never do. */
-    private fun askForNotifications(request: Int): Boolean {
+    private fun askForNotifications(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        requestPermissions(arrayOf(POST_NOTIFICATIONS), request)
+        requestPermissions(arrayOf(POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
         return true
     }
 
@@ -464,7 +442,7 @@ class MainActivity : Activity() {
                 followsPhone.isChecked = store.followsPhone
             }
 
-            REQUEST_NOTIFICATIONS_OR_SETTINGS -> {
+            REQUEST_NOTIFICATIONS -> {
                 // Android no longer asks, so the button would do nothing.
                 val isRefusedForGood = !shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
                 if (!mayNotify() && isRefusedForGood) openNotificationSettings()
@@ -597,8 +575,8 @@ class MainActivity : Activity() {
         }
         showRefreshing()
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
-        findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.allow_notifications_group).visibility = if (mayNotify()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.allow_always).visibility = if (canAskForMore) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.allow_notifications).visibility = if (mayNotify()) View.GONE else View.VISIBLE
     }
 
     private fun mayNotify() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
@@ -748,6 +726,5 @@ class MainActivity : Activity() {
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3
-        const val REQUEST_NOTIFICATIONS_OR_SETTINGS = 4
     }
 }

@@ -165,6 +165,22 @@ class MainActivityTest {
     }
 
     @Test
+    fun `looks for an update whenever the settings open`() {
+        val asked = AtomicInteger()
+        for (opened in 1..2) {
+            val screen = offlineActivity()
+            val activity = screen.get()
+            activity.get = {
+                if (!it.endsWith("version.json")) throw IOException("offline")
+                asked.incrementAndGet()
+                versionJson(activity, build = 1, NEWER)
+            }
+            screen.setup()
+            waitUntil { asked.get() == opened }
+        }
+    }
+
+    @Test
     fun `the end of the settings leads to the website`() {
         val activity = offlineActivity().setup().get()
         activity.findViewById<View>(R.id.website).performClick()
@@ -222,7 +238,7 @@ class MainActivityTest {
         Updater(application).install()
         androidAnswers(application, PackageInstaller.STATUS_FAILURE_INVALID, "INSTALL_PARSE_FAILED_NOT_APK")
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals("no longer there to install", "Check for updates", action.text)
+        assertEquals("no longer there to install", View.GONE, action.visibility)
         Updater(application).forgetFailure()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.GONE, reopened.visibility)
@@ -314,14 +330,14 @@ class MainActivityTest {
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun `asks for notifications until they are allowed`() {
         val activity = offlineActivity().setup().get()
-        val group = activity.findViewById<View>(R.id.allow_notifications_group)
+        val button = activity.findViewById<View>(R.id.allow_notifications)
         val notifications = shadowOf(activity.getSystemService(NotificationManager::class.java))
         notifications.setNotificationsEnabled(false)
-        activity.findViewById<View>(R.id.allow_notifications).performClick()
+        button.performClick()
         val request = shadowOf(activity).lastRequestedPermission
         assertEquals(listOf(POST_NOTIFICATIONS), request.requestedPermissions.toList())
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1))
-        assertEquals(View.VISIBLE, group.visibility)
+        assertEquals(View.VISIBLE, button.visibility)
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-allow-notifications")
         val opened = shadowOf(activity).nextStartedActivity
@@ -329,7 +345,7 @@ class MainActivityTest {
         shadowOf(activity).clearNextStartedActivities()
         notifications.setNotificationsEnabled(true)
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(0))
-        assertEquals(View.GONE, group.visibility)
+        assertEquals(View.GONE, button.visibility)
         assertNull(shadowOf(activity).nextStartedActivity)
     }
 
@@ -377,8 +393,8 @@ class MainActivityTest {
                 setStroke(6, Color.CYAN)
             }
         for ((answer, message) in listOf(
-            true to "This is the latest weather.",
-            false to "Could not get the weather. Check your connection.",
+            true to "Up to date",
+            false to "Could not get the weather",
         )) {
             assertTrue(circle.isShown)
             assertFalse(button.isEnabled)
@@ -407,7 +423,7 @@ class MainActivityTest {
         answers.add(false)
         waitUntil { !circle.isShown }
         val status = activity.findViewById<TextView>(R.id.status)
-        assertEquals("Could not get the weather. Check your connection.", status.text)
+        assertEquals("Could not get the weather", status.text)
         button.performClick()
         assertEquals("the old problem is gone", "", status.text)
         answers.add(true)
@@ -461,12 +477,12 @@ class MainActivityTest {
         screen.start().resume().visible()
         val status = activity.findViewById<TextView>(R.id.status)
         val circle = activity.findViewById<View>(R.id.refreshing)
-        waitUntil { status.text == "Checking where the phone is…" }
+        waitUntil { status.text == "Finding your location…" }
         assertFalse("the weather is there", circle.isShown)
         activity.window.decorView.saveScreenshot("app-finding-phone")
         activity.findViewById<View>(R.id.refresh_now).performClick()
         waitUntil { !circle.isShown }
-        assertEquals("This is the latest weather.", activity.findViewById<TextView>(R.id.refresh_status).text)
+        assertEquals("Up to date", activity.findViewById<TextView>(R.id.refresh_status).text)
         answers.add(true)
         waitUntil { status.text.isEmpty() }
         assertEquals(1, searches.get())
@@ -489,7 +505,7 @@ class MainActivityTest {
         }
         screen.start().resume().visible()
         val status = screen.get().findViewById<TextView>(R.id.status)
-        assertEquals("Checking where the phone is…", status.text)
+        assertEquals("Finding your location…", status.text)
         answers.add(true)
         waitUntil { status.text.isEmpty() }
         screen.pause().resume()
@@ -505,7 +521,7 @@ class MainActivityTest {
         screen.get().getWeather = { false }
         screen.start().resume().visible()
         val status = screen.get().findViewById<TextView>(R.id.status)
-        waitUntil { status.text == "Could not get the weather. Check your connection." }
+        waitUntil { status.text == "Could not get the weather" }
         screen.pause()
         store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
         screen.resume()
@@ -794,7 +810,7 @@ class MainActivityTest {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         waitUntil { ShadowDialog.getLatestDialog() !== dialog }
         val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
-        assertEquals("No city or address found.", message.text.toString())
+        assertEquals("Nothing found", message.text.toString())
     }
 
     @Test
