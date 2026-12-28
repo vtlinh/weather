@@ -57,6 +57,37 @@ android {
     }
 }
 
+/** Writes the titles of the pull requests that changed the app, newest first, into the app. */
+abstract class ListChanges : DefaultTask() {
+    @get:Input
+    abstract val titles: Property<String>
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun write() =
+        assets
+            .file("changes.txt")
+            .get()
+            .asFile
+            .writeText(titles.get())
+}
+
+val listChanges =
+    tasks.register<ListChanges>("listChanges") {
+        titles =
+            providers
+                .exec {
+                    workingDir = rootDir
+                    commandLine("git", "log", "--no-merges", "--format=%s", "--", "app/src/main")
+                }.standardOutput.asText
+    }
+
+androidComponents {
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(listChanges, ListChanges::assets) }
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

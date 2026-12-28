@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The app lists what changed, from the titles of all commits.
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -35,10 +38,12 @@ jobs:
           path: |
             app/build/reports/
             app/build/screenshots/
-      # The app compares version.json with itself to find updates.
+      # The app compares version.json with itself to find updates, and what they change.
       - run: |
           cp app/build/outputs/apk/release/app-release.apk weather.apk
-          jq '.elements[0] | {versionCode, versionName}' \
+          unzip -p weather.apk assets/changes.txt > changes.txt
+          jq --rawfile changes changes.txt \
+            '.elements[0] | {versionCode, versionName, changes: ($changes | rtrimstr("\n") | split("\n"))}' \
             app/build/outputs/apk/release/output-metadata.json > version.json
       - uses: actions/upload-artifact@v7
         with:

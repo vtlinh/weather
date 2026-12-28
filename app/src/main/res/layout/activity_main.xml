@@ -436,6 +436,14 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp" />
 
+                <Button
+                    android:id="@+id/release_notes"
+                    style="@style/TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/release_notes" />
+
                 <TextView
                     android:id="@+id/update_status"
                     style="@style/Status" />
