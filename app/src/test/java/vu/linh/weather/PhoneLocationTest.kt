@@ -114,6 +114,9 @@ class PhoneLocationTest {
         store.savePhonePlace(Place("London, United Kingdom", london.first, london.second))
         assertEquals("as an older version saved it", newYork, find(guess = london, gps = null))
         assertEquals(newYork, find(guess = null, gps = null))
+        store.savePhonePlace(Place("New York, NY", newYork.first, newYork.second))
+        store.sureSpot = SureSpot(Spot(newark.first, newark.second), Instant.now().plusMillis(1))
+        assertEquals("newer, however near", newark, find(guess = null, gps = null))
     }
 
     @Test
@@ -150,6 +153,9 @@ class PhoneLocationTest {
         assertEquals(1, gpsAsked)
         assertEquals(newark, find(guess = newark, gps = null))
         assertEquals("not at every turn", 0, gpsAsked)
+        store.askedGpsAt = Instant.EPOCH
+        find(guess = null, gps = null)
+        assertEquals("the app may not have been allowed to ask", Instant.EPOCH, store.askedGpsAt)
         store.askedGpsAt = Instant.now() + Duration.ofDays(300)
         assertEquals(london, find(guess = newark, gps = london))
     }
