@@ -649,8 +649,9 @@ class WeatherWidgetTest {
             event: String,
             severity: Severity,
             inHours: Long,
+            hours: Long = 6,
         ) = SAMPLE_TIME.plus(Duration.ofHours(inHours)).let {
-            Warning(event, severity, it, it.plus(Duration.ofHours(6)), text = "")
+            Warning(event, severity, it, it.plus(Duration.ofHours(hours)), text = "")
         }
 
         fun lineWith(
@@ -669,8 +670,10 @@ class WeatherWidgetTest {
         val flood = warning("Flood Watch", Severity.MODERATE, inHours = -1)
         val storm = warning("Severe Thunderstorm Warning", Severity.SEVERE, inHours = 23)
         assertEquals("⚠ Flood Watch until 2 PM", lineWith("one", flood))
-        assertEquals("too long with its end", "⚠ Severe Thunderstorm Warning +1", lineWith("two", flood, storm))
-        val wind = warning("High Wind", Severity.SEVERE, inHours = 23)
+        assertEquals("one that has not started", "⚠ Severe Thunderstorm Warning +1", lineWith("two", flood, storm))
+        val longName = warning("Severe Thunderstorm Warning", Severity.SEVERE, inHours = -1)
+        assertEquals("too long with its end", "⚠ Severe Thunderstorm Warning", lineWith("long", longName))
+        val wind = warning("High Wind", Severity.SEVERE, inHours = -1, hours = 30)
         assertEquals("⚠ High Wind until 2 PM tomorrow +1", lineWith("tomorrow", flood, wind))
         val heat = warning("Onda de Calor", Severity.SEVERE, inHours = -1)
         assertEquals("⚠ Heat wave until 2 PM", lineWith("translated", heat))

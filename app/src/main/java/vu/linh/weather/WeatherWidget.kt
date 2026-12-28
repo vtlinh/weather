@@ -440,7 +440,10 @@ class WeatherWidget : AppWidgetProvider() {
             return Bitmap.createBitmap(ceil(width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ALPHA_8)
         }
 
-        /** The worst one, when it ends unless that makes the line too long to read, and how many others there are. */
+        /**
+         * The worst one, and how many others there are. It says when that ends, unless it hasn't started, which there
+         * is no room to say, or the line gets too long to read.
+         */
         private fun warningLine(
             context: Context,
             warnings: List<Warning>,
@@ -455,7 +458,8 @@ class WeatherWidget : AppWidgetProvider() {
                 return if (others == 0) line else "$line +$others"
             }
             val line = lineOf(worst.titleUntilEnd(context, now, zone))
-            return if (widthOf(line, HIGHLIGHTS_WEIGHT) <= MAX_WARNING_WIDTH) line else lineOf(worst.title)
+            val saysEnd = worst.start <= now && widthOf(line, HIGHLIGHTS_WEIGHT) <= MAX_WARNING_WIDTH
+            return if (saysEnd) line else lineOf(worst.title)
         }
 
         /** In dp, how high the widget is meant to be. */
