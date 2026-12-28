@@ -12,6 +12,13 @@ import java.util.Locale
 /** "3 PM", or "15:00" on a phone with 24 hours. */
 fun LocalDateTime.hourText(context: Context): String = toLocalTime().text(context, "h a")
 
+/** A chance of rain as [format] writes it. Empty for 0%, or when it isn't known. */
+fun chanceText(
+    context: Context,
+    percent: Int?,
+    format: Int = R.string.percent,
+): String = if (percent == null || percent == 0) "" else context.getString(format, percent)
+
 /** "3:07 PM", or "15:07". */
 fun LocalTime.minuteText(context: Context): String = text(context, "h:mm a")
 

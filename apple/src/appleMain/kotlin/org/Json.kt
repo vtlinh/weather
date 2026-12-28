@@ -89,6 +89,8 @@ class JSONObject private constructor(
 
     fun getLong(key: String): Long = (values[key] as? JsonPrimitive)?.content?.toLongOrNull() ?: getDouble(key).toLong()
 
+    fun optLong(key: String): Long = if (values[key].number() == null) 0 else getLong(key)
+
     fun getBoolean(key: String): Boolean = (values[key] as? JsonPrimitive)?.booleanOrNull ?: wrong(key)
 
     fun getJSONObject(key: String): JSONObject = optJSONObject(key) ?: wrong(key)

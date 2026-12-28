@@ -41,38 +41,54 @@ class PhoneLocation(
      * named or trusted. Blocking.
      *
      * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
-     * or a bus, that can be another country. So it counts only near where GPS last found the phone. GPS often sees
-     * nothing indoors: then the phone is still near where GPS last said, and a guess far from there counts only if GPS
-     * never said anything.
+     * or a bus, that can be another country. So it counts only near where GPS last found the phone, and after a few hours
+     * GPS has to say so again: the networks of a ship can agree with a port it left. GPS often sees nothing indoors: then
+     * the phone is still near where GPS last said, and a guess far from there counts only if GPS never said anything.
      */
     fun find(): Place? {
         if (!isAllowed) return null
+        // Also another app's, however old: it is still the last that is known.
+        lastKnown(LocationManager.GPS_PROVIDER)?.let(::believe)
         val guess = guess()?.toSpot()
-        val lastSure = store.sureSpot
-        val isNearLastSure = guess != null && lastSure != null && lastSure.metersTo(guess) < NEAR
         if (guess != null) store.askedPhoneAt = Instant.now()
-        if (isNearLastSure) return guess.named()
-        val sure = askGps(this)?.toSpot()
+        if (guess != null && isNearSure(guess) && !isGpsDue()) return guess.named()
+        // Without a guess, the app may not be allowed to ask just now, as in the background.
+        if (guess != null) store.askedGpsAt = Instant.now()
+        val sure = askGps(this)
         if (sure != null) {
             store.askedPhoneAt = Instant.now()
-            // Never a guess, or many small moves would lead anywhere without GPS.
-            store.sureSpot = sure
+            believe(sure)
+            return sure.toSpot().named()
         }
-        val isLastPlaceNear = lastSure != null && store.place?.let { it.spot.metersTo(lastSure) < NEAR } ?: false
-        // The last place can be a newer guess near where GPS was sure, so it is kept.
-        if (sure == null && isLastPlaceNear) return null
-        return (sure ?: lastSure ?: guess)?.named()
+        // Another app may have found the phone during that minute, so what GPS last said is read again.
+        if (guess != null && isNearSure(guess)) return guess.named()
+        val lastSure = store.sureSpot ?: return guess?.named()
+        // The last place can be a newer guess near where GPS was sure, and is kept then.
+        val isLastPlaceNewer = store.place?.let { isNearSure(it.spot) } == true && store.phonePlaceAt >= lastSure.at
+        return if (isLastPlaceNewer) null else lastSure.spot.named()
+    }
+
+    private fun isNearSure(spot: Spot): Boolean = store.sureSpot?.let { it.spot.metersTo(spot) < NEAR } ?: false
+
+    /** Whether GPS last found the phone long ago. Where it sees nothing, it isn't asked at every turn: that costs battery. */
+    private fun isGpsDue(): Boolean {
+        val now = Instant.now()
+        return listOfNotNull(store.sureSpot?.at, store.askedGpsAt).none { it in now - SURE_FOR..now }
     }
 
     /**
-     * Takes in where GPS found the phone for another app. True when the last place is far from there. Android begins
-     * with the last position it has, which can be from days ago.
+     * Takes in where GPS found the phone, also for another app, unless something newer is known. Never a guess, or many
+     * small moves would lead anywhere without GPS. True when the last place is far from there.
      */
     fun believe(gps: Location): Boolean {
-        if (!isRecent(gps)) return false
-        val sure = gps.toSpot()
-        store.sureSpot = sure
-        return store.place?.let { it.spot.metersTo(sure) >= NEAR } ?: true
+        val now = Instant.now()
+        // Not the location's own time, which some phones get wrong by years.
+        val at = now - age(gps)
+        // One from the future is from before the phone's clock was set back.
+        if (store.sureSpot?.let { it.at > at && it.at <= now } == true) return false
+        val spot = gps.toSpot()
+        store.sureSpot = SureSpot(spot, at)
+        return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
     }
 
     private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(latitude, longitude)
@@ -88,13 +104,20 @@ class PhoneLocation(
         return locationFrom(LocationManager.GPS_PROVIDER) { awaitGps() }
     }
 
-    @SuppressLint("MissingPermission") // The refusal is handled.
     private fun locationFrom(
         provider: String,
         await: () -> Location?,
     ): Location? =
         try {
-            await() ?: manager.getLastKnownLocation(provider)?.takeIf(::isRecent)
+            await()
+        } catch (_: SecurityException) {
+            null
+        } ?: lastKnown(provider)?.takeIf(::isRecent)
+
+    @SuppressLint("MissingPermission") // The refusal is handled.
+    private fun lastKnown(provider: String): Location? =
+        try {
+            manager.getLastKnownLocation(provider)
         } catch (_: SecurityException) {
             null
         }
@@ -140,11 +163,16 @@ class PhoneLocation(
     private fun Spot.metersTo(other: Spot): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
 
     /** An older one may be from another city, which is worse than the place already saved. */
-    private fun isRecent(location: Location): Boolean =
-        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < TimeUnit.HOURS.toNanos(1)
+    private fun isRecent(location: Location): Boolean = age(location) < Duration.ofHours(1)
+
+    /** Never negative, though an emulator counts from another start than Android. */
+    private fun age(location: Location): Duration =
+        Duration.ofNanos((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos).coerceAtLeast(0))
 
     private companion object {
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
+
+        val SURE_FOR: Duration = Duration.ofHours(3)
     }
 }

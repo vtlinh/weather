@@ -183,6 +183,10 @@ class MainActivityTest {
     @Test
     fun `the end of the settings leads to the website`() {
         val activity = offlineActivity().setup().get()
+        val settings = activity.findViewById<ScrollView>(R.id.settings)
+        settings.scrollTo(0, settings.getChildAt(0).height)
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("settings-end")
         activity.findViewById<View>(R.id.website).performClick()
         assertEquals("https://weather.linh.vu", shadowOf(activity).nextStartedActivity.dataString)
     }

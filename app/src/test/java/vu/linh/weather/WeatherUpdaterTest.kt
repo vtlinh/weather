@@ -199,6 +199,8 @@ class WeatherUpdaterTest {
         assertTrue(follow(NEW_YORK))
         assertEquals(NEW_YORK.name, store.forecast?.placeName)
         assertFalse("offline there", WeatherUpdater.followPhone(context, { throw IOException("offline") }) { paris })
+        assertEquals("the last one with its weather", NEW_YORK, store.place)
+        assertEquals(NEW_YORK.name, store.forecast?.placeName)
     }
 
     @Test

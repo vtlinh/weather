@@ -35,6 +35,10 @@ class Address internal constructor(
     val latitude: Double get() = place.location?.coordinate?.useContents { latitude } ?: 0.0
     val longitude: Double get() = place.location?.coordinate?.useContents { longitude } ?: 0.0
 
+    fun hasLatitude() = place.location != null
+
+    fun hasLongitude() = hasLatitude()
+
     fun getLocality(): String? = place.locality
 
     fun getSubLocality(): String? = place.subLocality

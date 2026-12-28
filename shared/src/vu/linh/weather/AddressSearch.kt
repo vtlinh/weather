@@ -1,10 +1,13 @@
 package vu.linh.weather
 
 import android.content.Context
+import android.location.Address
 import android.location.Geocoder
 import org.json.JSONException
 import java.io.IOException
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val MOST_FOUND = 6
 
@@ -74,7 +77,10 @@ fun placeNameAt(
     context: Context,
     spot: Spot,
     get: (String) -> String,
-): PlaceName? = nameFromPhone(context, spot.latitude, spot.longitude) ?: nameFromWeb(context, spot, get)
+): PlaceName? =
+    nameFromPhone(context, spot.latitude, spot.longitude)
+        ?: closestTown(spot.latitude, spot.longitude) { north, east -> addressesAt(context, north, east) }
+        ?: nameFromWeb(context, spot, get)
 
 private fun nameFromWeb(
     context: Context,
@@ -99,11 +105,56 @@ private fun nameFromPhone(
     context: Context,
     latitude: Double,
     longitude: Double,
-): PlaceName? =
+): PlaceName? = placeName(addressesAt(context, latitude, longitude).orEmpty())
+
+/**
+ * The closest town to a position that has none itself, as off a coast. The phone only names a position, so [addressesAt]
+ * is asked for some around it, farther and farther away. Null when there is no town within 50 miles, or when it can't
+ * say. Blocking.
+ */
+fun closestTown(
+    latitude: Double,
+    longitude: Double,
+    addressesAt: (Double, Double) -> List<Address>?,
+): PlaceName? {
+    for (kilometers in listOf(10, 25, 50, 80)) {
+        val addresses =
+            (0 until 360 step 45).flatMap { direction ->
+                val angle = Math.toRadians(direction.toDouble())
+                val north = kilometers * cos(angle) / KILOMETERS_PER_DEGREE
+                val east = kilometers * sin(angle) / KILOMETERS_PER_DEGREE / cos(Math.toRadians(latitude))
+                addressesAt(latitude + north, longitude + east) ?: return null
+            }
+        addresses
+            .filter { it.hasLatitude() && it.hasLongitude() }
+            .map { it to metersBetween(latitude, longitude, it.latitude, it.longitude) }
+            // Its center can be farther away than the position that led to it.
+            .filter { (_, distance) -> distance <= FIFTY_MILES }
+            .sortedBy { (_, distance) -> distance }
+            .firstNotNullOfOrNull { (address, _) -> placeName(listOf(address)) }
+            ?.let { return it }
+    }
+    return null
+}
+
+private const val KILOMETERS_PER_DEGREE = 111.2
+
+/** In meters. */
+private const val FIFTY_MILES = 80_467f
+
+/** Null when the phone can't say, as without internet. */
+private fun addressesAt(
+    context: Context,
+    latitude: Double,
+    longitude: Double,
+): List<Address>? =
     try {
         // The replacement needs Android 13, and this already runs in the background.
         @Suppress("DEPRECATION")
-        Geocoder(context).getFromLocation(latitude, longitude, 5)?.let(::placeName)
+        Geocoder(context).getFromLocation(latitude, longitude, 5).orEmpty()
     } catch (_: IOException) {
         null
+    } catch (_: IllegalArgumentException) {
+        // Beyond a pole or the date line.
+        emptyList()
     }

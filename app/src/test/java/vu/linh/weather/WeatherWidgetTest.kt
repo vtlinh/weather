@@ -611,7 +611,7 @@ class WeatherWidgetTest {
         widget.assertNothingClipped("everything")
         assertEquals("28°", widget.textsIn(R.id.temperature).single())
         assertEquals("34°27°", widget.textsIn(R.id.temperatures).first())
-        assertEquals(4 + 6, widget.textsIn(R.id.chance).count { it.endsWith("%") })
+        assertEquals("all but the hour with 0%", 4 + 5, widget.textsIn(R.id.chance).count { it.endsWith("%") })
         assertTrue(widget.textsIn(R.id.chance).last().startsWith("☂"))
         draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
         draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
@@ -624,6 +624,20 @@ class WeatherWidgetTest {
         val old = draw(384f, 200f, "widget-everything-old")
         assertEquals("25°", old.textsIn(R.id.temperature).single())
         assertTrue(old.textsIn(R.id.chance).all(String::isEmpty))
+    }
+
+    @Test
+    fun `says nothing of rain at a chance of 0%`() {
+        store.hoursShown = 6
+        store.showsChanceOfRain = true
+        val json = JSONObject(sample("forecast.json"))
+        val chances = json.getJSONObject("hourly").getJSONArray("precipitation_probability")
+        for (hour in 0 until chances.length()) chances.put(hour, if (hour < 24 && hour % 2 == 0) 40 else 0)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        val texts = draw(384f, 220f, "widget-no-rain").textsIn(R.id.chance)
+        assertTrue("$texts", texts.any { it.endsWith("40%") })
+        assertTrue("$texts", texts.any(String::isEmpty))
+        assertTrue("$texts", texts.none { it.endsWith(" 0%") || it == "0%" })
     }
 
     @Test

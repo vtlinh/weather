@@ -4,6 +4,7 @@ import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.app.job.JobScheduler
+import android.location.Address
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
@@ -19,6 +20,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.time.Instant
+import java.util.Locale
 import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
@@ -111,6 +114,97 @@ class PhoneLocationTest {
         store.savePhonePlace(Place("London, United Kingdom", london.first, london.second))
         assertEquals("as an older version saved it", newYork, find(guess = london, gps = null))
         assertEquals(newYork, find(guess = null, gps = null))
+        store.savePhonePlace(Place("New York, NY", newYork.first, newYork.second))
+        store.sureSpot = SureSpot(Spot(newark.first, newark.second), Instant.now().plusMillis(1))
+        assertEquals("newer, however near", newark, find(guess = null, gps = null))
+    }
+
+    @Test
+    fun `goes by the latest that GPS said to any app, however long ago`() {
+        shadowOf(context).grantPermissions(ACCESS_FINE_LOCATION)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        val store = WeatherStore(context)
+
+        fun hoursAgo(hours: Long) = Instant.now() - Duration.ofHours(hours)
+
+        fun lastKnown(hoursAgo: Long) {
+            val location = locationAt(london, LocationManager.GPS_PROVIDER)
+            location.elapsedRealtimeNanos -= Duration.ofHours(hoursAgo).toNanos()
+            manager.setLastKnownLocation(LocationManager.GPS_PROVIDER, location)
+        }
+        store.sureSpot = SureSpot(Spot(newYork.first, newYork.second), hoursAgo(30))
+        lastKnown(hoursAgo = 40)
+        assertEquals("older", newYork, find(guess = null, gps = null))
+        lastKnown(hoursAgo = 20)
+        assertEquals(london, find(guess = newYork, gps = null))
+        store.sureSpot = SureSpot(Spot(newYork.first, newYork.second), hoursAgo(-30))
+        assertEquals("saved while the clock was wrong", london, find(guess = null, gps = null))
+        lastKnown(hoursAgo = -30)
+        find(guess = null, gps = null)
+        assertFalse("never in the future", store.sureSpot!!.at > Instant.now())
+        assertEquals(london, find(guess = null, gps = null))
+    }
+
+    @Test
+    fun `asks GPS again after hours, because the networks of a ship can agree with a port it left`() {
+        val store = WeatherStore(context)
+        store.sureSpot = SureSpot(Spot(newYork.first, newYork.second), Instant.now() - Duration.ofHours(4))
+        assertEquals(newark, find(guess = newark, gps = null))
+        assertEquals(1, gpsAsked)
+        assertEquals(newark, find(guess = newark, gps = null))
+        assertEquals("not at every turn", 0, gpsAsked)
+        store.askedGpsAt = Instant.EPOCH
+        find(guess = null, gps = null)
+        assertEquals("the app may not have been allowed to ask", Instant.EPOCH, store.askedGpsAt)
+        store.askedGpsAt = Instant.now() + Duration.ofDays(300)
+        assertEquals(london, find(guess = newark, gps = london))
+    }
+
+    @Test
+    fun `names the closest town to a position at sea`() {
+        fun town(
+            name: String,
+            at: Pair<Double, Double>,
+        ) = Address(Locale.ENGLISH).apply {
+            locality = name
+            countryName = "Portugal"
+            countryCode = "PT"
+            latitude = at.first
+            longitude = at.second
+        }
+        // The coast runs from north to south, 40 km east of the ship.
+        val ship = 40.0 to -9.47
+        val coast = -9.0
+        val north = town("North", 40.4 to coast)
+        val near = town("Near", 40.05 to coast)
+        val name =
+            closestTown(ship.first, ship.second) { latitude, longitude ->
+                if (longitude < coast) emptyList() else listOf(if (latitude > 40.2) north else near)
+            }
+        assertEquals(PlaceName("Near, Portugal", "PT"), name)
+        val inland = town("Inland", 40.0 to -8.4)
+        assertNull(
+            "91 km away",
+            closestTown(ship.first, ship.second) { _, longitude -> listOfNotNull(inland.takeIf { longitude > coast }) },
+        )
+        var asked = 0
+        val farthest = mutableListOf<Float>()
+        assertNull(
+            "far out",
+            closestTown(ship.first, ship.second) { latitude, longitude ->
+                farthest += metersBetween(ship.first, ship.second, latitude, longitude)
+                emptyList()
+            },
+        )
+        assertEquals("50 miles", 80_000f, farthest.max(), 500f)
+        assertNull(
+            "offline",
+            closestTown(ship.first, ship.second) { _, _ ->
+                asked++
+                null
+            },
+        )
+        assertEquals(1, asked)
     }
 
     @Test
@@ -157,9 +251,9 @@ class PhoneLocationTest {
         val old = locationAt(london, LocationManager.GPS_PROVIDER)
         old.elapsedRealtimeNanos -= Duration.ofDays(3).toNanos()
         assertFalse("from days ago", PhoneLocation(context).believe(old))
-        assertEquals(Spot(newYork.first, newYork.second), store.sureSpot)
+        assertEquals(Spot(newYork.first, newYork.second), store.sureSpot?.spot)
         hear(newark)
-        assertEquals(Spot(newark.first, newark.second), store.sureSpot)
+        assertEquals(Spot(newark.first, newark.second), store.sureSpot?.spot)
         assertEquals("near enough for the next turn", 0, jobs.allPendingJobs.size)
         // More than it takes until the next one is wanted.
         ShadowSystemClock.advanceBy(Duration.ofMinutes(11))

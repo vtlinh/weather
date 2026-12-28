@@ -444,14 +444,14 @@ object WidgetDrawing {
         )
     }
 
-    /** An unknown [percent] keeps its place empty, so that the columns stay level. */
+    /** One of 0% or unknown keeps its place empty, so that the columns stay level. */
     private fun RemoteViews.showChance(
         context: Context,
         look: WidgetLook,
         format: Int,
         percent: Int?,
     ) {
-        look.setText(context, this, R.id.chance, percent?.let { context.getString(format, it) }.orEmpty())
+        look.setText(context, this, R.id.chance, chanceText(context, percent, format))
         setVisible(R.id.chance, true)
     }
 

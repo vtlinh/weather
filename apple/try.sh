@@ -1,6 +1,8 @@
 #!/bin/sh
 # TEMPORARY, not to be merged: starts the app on a CI Mac and takes pictures of the screen.
 cd "$(dirname "$0")"
+# Never longer than half a minute each.
+osascript() { perl -e 'alarm 30; exec @ARGV' /usr/bin/osascript "$@"; }
 shots=build/pictures
 mkdir -p "$shots"
 data="$HOME/Library/Application Support/vu.linh.weather/weather"
