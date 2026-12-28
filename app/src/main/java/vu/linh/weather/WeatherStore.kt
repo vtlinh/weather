@@ -360,10 +360,18 @@ class WeatherStore(
         set(value) = preferences.edit().putLong("refresh_minutes", value.toMinutes()).apply()
 
     fun savePhonePlace(place: Place) {
-        preferences.edit().putString("phone_place", place.toJson().toString()).apply()
+        preferences
+            .edit()
+            .putString("phone_place", place.toJson().toString())
+            .putLong("phone_place_time", Instant.now().toEpochMilli())
+            .apply()
         // The phone came to the favorite in view. When it leaves, the widget goes with it.
         if (places.none { it.favoriteId == favoriteShown }) favoriteShown = null
     }
+
+    /** When the phone was last found, which an earlier version didn't save. */
+    val phonePlaceAt: Instant
+        get() = Instant.ofEpochMilli(preferences.getLong("phone_place_time", 0))
 
     /** Where GPS last said that the phone is. Earlier versions didn't save when, which counts as long ago. */
     var sureSpot: SureSpot?

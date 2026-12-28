@@ -59,7 +59,8 @@ class PhoneLocation(
         val guess = guess()?.toSpot()
         if (guess != null) store.askedPhoneAt = Instant.now()
         if (guess != null && isNearSure(guess) && !isGpsDue()) return guess.named()
-        store.askedGpsAt = Instant.now()
+        // Without a guess, the app may not be allowed to ask just now, as in the background.
+        if (guess != null) store.askedGpsAt = Instant.now()
         val sure = askGps(this)
         if (sure != null) {
             store.askedPhoneAt = Instant.now()
@@ -68,9 +69,10 @@ class PhoneLocation(
         }
         // Another app may have found the phone during that minute, so what GPS last said is read again.
         if (guess != null && isNearSure(guess)) return guess.named()
-        // The last place can be a newer guess near where GPS was sure, so it is kept.
-        if (store.place?.let { isNearSure(it.spot) } == true) return null
-        return (store.sureSpot?.spot ?: guess)?.named()
+        val lastSure = store.sureSpot ?: return guess?.named()
+        // The last place can be a newer guess near where GPS was sure, and is kept then.
+        val isLastPlaceNewer = store.place?.let { isNearSure(it.spot) } == true && store.phonePlaceAt >= lastSure.at
+        return if (isLastPlaceNewer) null else lastSure.spot.named()
     }
 
     private fun isNearSure(spot: Spot): Boolean = store.sureSpot?.let { it.spot.metersTo(spot) < NEAR } ?: false
