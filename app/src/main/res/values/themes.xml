@@ -27,7 +27,7 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="android:buttonBarButtonStyle">@style/DialogButton</item>
+        <item name="android:buttonBarButtonStyle">@style/TextButton</item>
     </style>
 
     <!-- A window over whatever is on the screen. WidgetLook.kt gives it the widget's background. -->

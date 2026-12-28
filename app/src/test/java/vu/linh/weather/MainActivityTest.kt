@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlertDialog
+import android.app.Application
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -31,6 +32,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -55,11 +57,18 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
+    private val opened = mutableListOf<ActivityController<MainActivity>>()
+
     /** Its answers would come from the internet, at any time, also during another test. */
     private fun offlineActivity(): ActivityController<MainActivity> =
         Robolectric.buildActivity(MainActivity::class.java).also {
             it.get().get = { url -> throw IOException("$url is out of reach in tests") }
+            opened += it
         }
+
+    /** What still runs in the background would otherwise show its result during another test, which breaks that. */
+    @After
+    fun closeScreens() = opened.filterNot { it.get().isDestroyed }.forEach { it.destroy() }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
@@ -109,8 +118,48 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
-    fun `says why an update was not installed, and offers it again`() {
+    fun `the release notes say what an update changes`() {
         val application = RuntimeEnvironment.getApplication()
+        val soFar = openReleaseNotes("release-notes-so-far-dark")
+        assertTrue("Keep offering an update that the phone did not install" in soFar)
+
+        downloadUpdate(application)
+        assertEquals("Nothing that you would notice.", openReleaseNotes("release-notes-nothing-dark"))
+
+        downloadUpdate(
+            application,
+            "Show how strong the wind blows in each of the next hours (#1002)",
+            "Let the widget show the tides (#1001)",
+        )
+        assertEquals(
+            "• Show how strong the wind blows in each of the next hours\n• Let the widget show the tides",
+            openReleaseNotes("release-notes-dark"),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
+    fun `the release notes look right in light`() {
+        downloadUpdate(RuntimeEnvironment.getApplication(), "Let the widget show the tides (#1001)")
+        openReleaseNotes("release-notes-light")
+    }
+
+    private fun openReleaseNotes(screenshot: String): String {
+        val activity = offlineActivity().setup().get()
+        val link = activity.findViewById<View>(R.id.release_notes)
+        link.requestRectangleOnScreen(Rect(0, 0, link.width, link.height), true)
+        activity.window.decorView.saveScreenshot("$screenshot-link")
+        link.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.window!!.decorView.saveScreenshot(screenshot)
+        return dialog.findViewById<TextView>(android.R.id.message).text.toString()
+    }
+
+    private fun downloadUpdate(
+        application: Application,
+        vararg changes: String,
+    ) {
         val installed = application.packageManager.getPackageInfo(application.packageName, 0).longVersionCode
         val update = File(application.cacheDir, "update.apk").apply { writeText("an update") }
         val build = PackageInfo()
@@ -118,6 +167,14 @@ class MainActivityTest {
         build.longVersionCode = installed + 1
         build.versionName = "1.144"
         shadowOf(application.packageManager).setPackageArchiveInfo(update.path, build)
+        Updater(application, { versionJson(application, build.longVersionCode, changes.toList()) }).check()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `says why an update was not installed, and offers it again`() {
+        val application = RuntimeEnvironment.getApplication()
+        downloadUpdate(application, "Show the wind (#1002)")
 
         val activity = offlineActivity().setup().get()
         val status = activity.findViewById<TextView>(R.id.update_status)

@@ -136,6 +136,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.update).setOnClickListener {
             if (updater.readyVersion == null) checkForUpdate() else installUpdate()
         }
+        findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
         showFailedUpdate(updater.failure)
         failedUpdates =
             updater.onFailure {
@@ -328,6 +329,17 @@ class MainActivity : Activity() {
             } else {
                 getString(R.string.install_update, ready)
             }
+    }
+
+    private fun showReleaseNotes() {
+        val ready = updater.readyVersion
+        val notes = updater.releaseNotes
+        AlertDialog
+            .Builder(this)
+            .setTitle(if (ready == null) getText(R.string.release_notes) else getString(R.string.new_in_version, ready))
+            .setMessage(if (notes.isEmpty()) getText(R.string.nothing_noticeable) else bulleted(notes))
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun showFailedUpdate(reason: String?) =
