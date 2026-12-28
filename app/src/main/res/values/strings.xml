@@ -55,13 +55,18 @@
         <item>Metric</item>
         <item>Imperial</item>
     </string-array>
-    <string name="set_home">Set home address</string>
-    <string name="home_is">Home: %1$s</string>
-    <string name="home_address">Home address</string>
-    <string name="set_as_home">Set as home</string>
-    <string name="search">Search</string>
+    <string name="favorites">Favorites</string>
+    <string name="favorites_help">Save the places you want to see often. Then tap the place at the top left of the widget to switch between them.</string>
+    <string name="add_favorite">Add a favorite</string>
+    <string name="edit_favorite">Change this favorite</string>
+    <string name="favorite_label">Name, such as Home</string>
+    <!-- The name of the home that an older version saved. -->
+    <string name="home">Home</string>
+    <string name="shown_when_away">In another state or country, also show</string>
+    <string name="none">Nothing</string>
+    <string name="save">Save</string>
     <string name="cancel">Cancel</string>
-    <string name="remove_home">Remove</string>
+    <string name="remove">Remove</string>
     <string name="choose_result">Choose a place</string>
     <string name="night">Night</string>
     <string name="tonight">Tonight</string>
@@ -141,8 +146,11 @@
     <string name="percent">%1$d%%</string>
     <!-- The chance of rain. What follows the umbrella asks for its plain sign, not the colored one. -->
     <string name="umbrella_percent">☂\uFE0E %1$d%%</string>
-    <string name="shows_home">Also show home when I\'m in another state or country</string>
-    <string name="home_temperature">Home %1$d°</string>
+    <!-- Such as "Home 18°". -->
+    <string name="place_temperature">%1$s %2$d°</string>
+    <!-- The place at the top left of the widget, when a tap on it leads to another. -->
+    <string name="place_of_several">%1$s\u00A0›</string>
+    <string name="next_place">Next place</string>
     <string name="add_widget">Add the widget to the home screen</string>
     <string name="check_for_update">Version %1$s. Check for updates</string>
     <string name="checking_for_update">Checking for updates…</string>

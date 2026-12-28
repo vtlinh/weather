@@ -119,8 +119,8 @@ class SkyTest {
                 val warning =
                     if (theme == WidgetTheme.DARK) R.color.widget_warning_on_sky else R.color.widget_warning_light
                 val small = listOf(R.id.day, R.id.chance).map(::colorOf) + context.getColor(warning)
-                // Without the texts and icons, which are last.
-                widget.getChildAt(widget.childCount - 1).visibility = View.INVISIBLE
+                // Only the background, without the texts and icons over it.
+                for (index in 1 until widget.childCount) widget.getChildAt(index).visibility = View.INVISIBLE
                 val picture = widget.draw()
                 val sample =
                     (0 until picture.width step 7).flatMap { x ->

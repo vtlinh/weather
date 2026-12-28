@@ -108,18 +108,47 @@
                 <TextView
                     android:id="@+id/status"
                     style="@style/Status" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Heading"
+                android:text="@string/favorites" />
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/Help"
+                    android:text="@string/favorites_help" />
+
+                <LinearLayout
+                    android:id="@+id/favorites"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
 
                 <Button
-                    android:id="@+id/home_button"
+                    android:id="@+id/add_favorite"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginVertical="8dp" />
+                    android:layout_marginVertical="8dp"
+                    android:text="@string/add_favorite" />
 
-                <Switch
-                    android:id="@+id/shows_home"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/shows_home" />
+                <LinearLayout
+                    android:id="@+id/shown_when_away_row"
+                    style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/shown_when_away"
+                        android:text="@string/shown_when_away" />
+
+                    <Spinner
+                        android:id="@id/shown_when_away"
+                        style="@style/RowChoice"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:textAlignment="viewEnd" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView

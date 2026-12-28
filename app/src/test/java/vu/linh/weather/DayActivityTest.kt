@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.view.View
@@ -187,6 +188,29 @@ class DayActivityTest {
     @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
     fun `shows the warnings in the dark`() {
         checkWarnings("dark")
+    }
+
+    @Test
+    fun `opens the place in view, and from a notification the one that is about`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val boston = Place("Boston, MA", 42.36, -71.06)
+        store.saveFavorite("Home", City(boston, boston.name))
+        val home = store.favorites.single().id
+        store.saveForecast(FetchedForecast(boston.name, sample("forecast.json"), SAMPLE_TIME), home)
+        val end = SAMPLE_TIME.plus(Duration.ofHours(6))
+        store.saveWarnings(NEW_YORK, listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, end, "")))
+        store.saveWarnings(boston, listOf(Warning("Wind Advisory", Severity.SEVERE, SAMPLE_TIME, end, "")), home)
+        store.showNextPlace()
+
+        fun PendingIntent.placeAndWarning(): List<String> {
+            val controller = Robolectric.buildActivity(DayActivity::class.java, shadowOf(this).savedIntent)
+            controller.get().clock = { SAMPLE_TIME }
+            val activity = controller.setup().get()
+            return listOf(activity.text(R.id.place), activity.text(R.id.event))
+        }
+        assertEquals(listOf("Home", "⚠ Wind Advisory"), DayActivity.openFirst(context).placeAndWarning())
+        assertEquals(listOf("New York, NY", "⚠ Flood Watch"), DayActivity.openWarned(context).placeAndWarning())
     }
 
     @Test

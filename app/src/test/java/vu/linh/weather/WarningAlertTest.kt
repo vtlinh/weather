@@ -87,7 +87,7 @@ class WarningAlertTest {
         assertEquals(
             "the milder one says nothing more",
             listOf(Severity.EXTREME),
-            store.warnings.map(Warning::severity),
+            store.warnings().map(Warning::severity),
         )
         WarningAlert.update(context, at(11))
         assertEquals(listOf("Wind Advisory, Until Wed 6 PM"), shown())
@@ -136,7 +136,7 @@ class WarningAlertTest {
         store.pickCity(Place("Boston, MA", 42.36, -71.06))
         WarningAlert.update(context, at(11))
         assertEquals(emptyList<String>(), shown())
-        assertEquals(emptyList<Warning>(), store.warnings)
+        assertEquals(emptyList<Warning>(), store.warnings())
     }
 
     @Test
@@ -151,6 +151,33 @@ class WarningAlertTest {
     }
 
     @Test
+    fun `tells only of the warnings where the person is, whatever the widget shows`() {
+        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        val home = store.favorites.single()
+        val flood = listOf(warning("Flood Watch", from = 9, until = 15))
+        store.saveWarnings(home.city.place, flood, home.id)
+        store.showNextPlace()
+        assertEquals(1, store.warnings(store.shown?.favoriteId).size)
+        WarningAlert.update(context, at(10))
+        assertEquals(emptyList<String>(), shown())
+    }
+
+    @Test
+    fun `drops the warnings of a favorite that was removed meanwhile`() {
+        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        val home = store.favorites.single()
+        WarningUpdater.refresh(context, SAMPLE_TIME) { url ->
+            if ("42.36" in url) store.removeFavorite(home.id)
+            sample("us_warnings.json")
+        }
+        assertEquals("of the main place", 2, store.warnings().size)
+        // It gets the same number.
+        store.saveFavorite("Home", home.city)
+        assertEquals(home.id, store.favorites.single().id)
+        assertEquals(emptyList<Warning>(), store.warnings(home.id))
+    }
+
+    @Test
     fun `asks the weather service of the United States about places there`() {
         val asked = mutableListOf<String>()
         WarningUpdater.refresh(context, SAMPLE_TIME) { url ->
@@ -158,7 +185,7 @@ class WarningAlertTest {
             sample("us_warnings.json")
         }
         assertEquals(listOf("https://api.weather.gov/alerts/active?status=actual&point=40.714,-74.006"), asked)
-        val (storm, wind) = store.warnings
+        val (storm, wind) = store.warnings()
         assertEquals("Winter Storm Watch", storm.event)
         assertEquals(at(24 + 7)..at(48 + 1), storm.start..storm.end)
         assertEquals(
@@ -169,7 +196,7 @@ class WarningAlertTest {
         assertEquals(Warning("Wind Advisory", Severity.MODERATE, at(3, 12), at(18, 30), "Gusts up to 50 mph."), wind)
 
         WarningUpdater.refresh(context, SAMPLE_TIME) { throw IOException("Offline") }
-        assertEquals("the last ones stay", 2, store.warnings.size)
+        assertEquals("the last ones stay", 2, store.warnings().size)
     }
 
     @Test
@@ -200,9 +227,9 @@ class WarningAlertTest {
         store.followPhone()
         store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 9, until = 15)))
         store.savePhonePlace(NEW_YORK.copy(latitude = 40.8))
-        assertEquals(1, store.warnings.size)
+        assertEquals(1, store.warnings().size)
         store.savePhonePlace(Place("Yonkers, NY", 40.93, -73.9))
-        assertEquals(emptyList<Warning>(), store.warnings)
+        assertEquals(emptyList<Warning>(), store.warnings())
     }
 
     @Test

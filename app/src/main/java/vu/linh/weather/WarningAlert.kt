@@ -51,7 +51,7 @@ object WarningAlert {
             title = worst.title,
             text = listOfNotNull(worst.timeText(context, now, zone), moreText).joinToString(" · "),
             lasts = Duration.between(now, news.maxOf(Warning::end)),
-            onTap = DayActivity.openFirst(context),
+            onTap = DayActivity.openWarned(context),
         )
     }
 }

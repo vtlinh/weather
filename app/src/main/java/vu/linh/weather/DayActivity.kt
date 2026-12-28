@@ -35,7 +35,9 @@ class DayActivity : Activity() {
         super.onCreate(savedInstanceState)
         val now = clock()
         val store = WeatherStore(this)
-        val forecast = store.forecast
+        // The widget may show another place than the one that notifications are about.
+        val favoriteId = if (intent.action == WARNED) null else store.shown?.favoriteId
+        val forecast = if (intent.action == WARNED) store.forecast else store.shownForecast
         val days = forecast?.weather?.daysFrom(now, Int.MAX_VALUE).orEmpty()
         // The widget can still show a day that has ended since it was drawn.
         val day = days.find { it.key == intent.data?.schemeSpecificPart } ?: days.firstOrNull()
@@ -62,7 +64,7 @@ class DayActivity : Activity() {
                     .atZone(zone)
                     .toInstant()
             }
-        for (warning in store.warningsFrom(start)) addWarning(warning, warning.timeText(this, now, zone))
+        for (warning in store.warningsFrom(start, favoriteId)) addWarning(warning, warning.timeText(this, now, zone))
         val hours =
             if (isNow) {
                 listOfNotNull(weather.hourAt(now)) + weather.hoursFrom(now, NEXT_HOURS)
@@ -183,23 +185,30 @@ class DayActivity : Activity() {
         /** Of a warning's text, until a tap opens it. */
         private const val FEW_LINES = 3
 
+        /** Asks for the place that notifications are about. */
+        private const val WARNED = "vu.linh.weather.WARNED"
+
         /** Tells the days apart that the widget can show at the same time. */
         private val Day.key: String
             get() = if (isNight) "night" else date.toString()
 
         /** Opens the first day that the widget shows, with every warning of the next 24 hours. */
-        fun openFirst(context: Context): PendingIntent {
-            val intent = Intent(context, DayActivity::class.java)
-            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        }
+        fun openFirst(context: Context): PendingIntent = open(context, Intent(context, DayActivity::class.java))
+
+        /** As [openFirst], for the place that notifications are about. */
+        fun openWarned(context: Context): PendingIntent =
+            open(context, Intent(context, DayActivity::class.java).setAction(WARNED))
 
         /** What a tap on [day] does. */
         fun open(
             context: Context,
             day: Day,
-        ): PendingIntent {
-            val intent = Intent(context, DayActivity::class.java).setData(Uri.fromParts("day", day.key, null))
-            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        }
+        ): PendingIntent =
+            open(context, Intent(context, DayActivity::class.java).setData(Uri.fromParts("day", day.key, null)))
+
+        private fun open(
+            context: Context,
+            intent: Intent,
+        ): PendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 }
