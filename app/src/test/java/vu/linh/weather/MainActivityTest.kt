@@ -766,8 +766,13 @@ class MainActivityTest {
         press(AlertDialog.BUTTON_POSITIVE)
         assertEquals(LineColor.SUNNY.standard, store.lineColors[LineColor.HEAVY_RAIN])
 
-        // White has no hue of its own, so that a slide on that bar gives it a full color.
         val picker = open(LineColor.SNOW)
+        for (id in listOf(R.id.hue, R.id.saturation, R.id.brightness)) {
+            val bar = picker.findViewById<SeekBar>(id)
+            assertEquals("The bar has room for its colors", bar.height, bar.progressDrawable.bounds.height())
+        }
+        picker.saveScreenshot("app-color-picker-opened-$name")
+        // White has no hue of its own, so that a slide on that bar gives it a full color.
         val hue = picker.findViewById<SeekBar>(R.id.hue)
         hue.progress = 120
         shadowOf(hue).onSeekBarChangeListener.onProgressChanged(hue, 120, true)

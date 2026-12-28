@@ -383,7 +383,7 @@ class WeatherWidgetTest {
                     val isDay = hourly.getJSONArray("is_day").getInt(1 + page * 6 + columns.indexOf(column)) == 1
                     val color = store.lineColors.getValue(LineColor.of(condition, isDay))
                     for (part in listOf(Color::red, Color::green, Color::blue)) {
-                        assertEquals("$name $condition", part(color).toFloat(), part(middle).toFloat(), 14f)
+                        assertEquals("$name $condition", part(color).toFloat(), part(middle).toFloat(), 8f)
                     }
                     val strength = LineColor.strengthOf(condition, chance)
                     assertEquals("$name $condition", strength * 255, Color.alpha(middle).toFloat(), 8f)
