@@ -18,6 +18,7 @@ import kotlin.concurrent.thread
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
+            GpsListener.start(applicationContext)
             // First for the place last known: the search for the phone can take longer than Android lets the job run.
             val refreshed = WeatherUpdater.refresh(applicationContext)
             if (params.jobId == ASKED) {
@@ -88,7 +89,7 @@ class RefreshJob : JobService() {
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
 
         /** Also starts the wait between tries over. */
-        private fun startNow(context: Context) {
+        fun startNow(context: Context) {
             context.getSystemService(JobScheduler::class.java).schedule(job(context, NOW).build())
         }
 
@@ -124,6 +125,9 @@ class RefreshJob : JobService() {
             startIfOverdue(context)
         }
 
-        fun stop(context: Context) = context.getSystemService(JobScheduler::class.java).cancelAll()
+        fun stop(context: Context) {
+            GpsListener.stop(context)
+            context.getSystemService(JobScheduler::class.java).cancelAll()
+        }
     }
 }

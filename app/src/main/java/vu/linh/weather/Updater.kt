@@ -96,9 +96,12 @@ class Updater(
 
     /**
      * Looks for a newer build unless it did so within [atMostEvery], and downloads it. Blocking. False when
-     * it could not find out or download.
+     * it could not find out or download. While the app is open, it shows the update itself and needs no notification.
      */
-    fun check(atMostEvery: Duration = Duration.ZERO): Boolean =
+    fun check(
+        atMostEvery: Duration = Duration.ZERO,
+        notifies: Boolean = true,
+    ): Boolean =
         synchronized(Updater::class.java) {
             val now = Instant.now()
             val lastCheck = Instant.ofEpochMilli(preferences.getLong("checked", 0))
@@ -113,7 +116,7 @@ class Updater(
                     ready == null -> forgetReady()
 
                     // The person already knows of one that failed.
-                    failure == null -> notifyReady(ready)
+                    notifies && failure == null -> notifyReady(ready)
                 }
                 true
             } catch (_: IOException) {

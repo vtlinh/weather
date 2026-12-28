@@ -334,7 +334,7 @@ class MainActivity : Activity() {
         showWeather()
         refreshIfDue()
         showUpdate()
-        updates.runThenShow({ updater.check() }) { showUpdate() }
+        updates.runThenShow({ updater.check(notifies = false) }) { showUpdate() }
     }
 
     private fun showUpdate() {
@@ -460,7 +460,7 @@ class MainActivity : Activity() {
 
     private fun stopFollowingPhone() {
         store.stopFollowingPhone()
-        WeatherUpdater.stopLookingForPhone()
+        WeatherUpdater.stopLookingForPhone(this)
         status.say(null)
         WeatherWidget.redrawAll(this)
         if (store.isRefreshDue()) refresh() else showWeather()
@@ -653,7 +653,7 @@ class MainActivity : Activity() {
         if (text.isEmpty()) return
         searchCityOrAddress(text) {
             store.pickCity(it.place)
-            WeatherUpdater.stopLookingForPhone()
+            WeatherUpdater.stopLookingForPhone(this)
             followsPhone.isChecked = false
             search.text.clear()
             refresh()
