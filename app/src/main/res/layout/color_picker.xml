@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the dialog for a color shows. ColorPicker.kt adds the ready colors and paints the bars. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="16dp">
+
+        <View
+            android:id="@+id/picked_color"
+            android:layout_width="match_parent"
+            android:layout_height="40dp" />
+
+        <LinearLayout
+            android:id="@+id/ready_colors"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginStart="-8dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="-8dp"
+            android:orientation="horizontal" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:labelFor="@+id/hue"
+            android:text="@string/hue"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@id/hue"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginStart="-16dp"
+            android:layout_marginEnd="-16dp"
+            android:max="360"
+            android:maxHeight="48dp"
+            android:splitTrack="false"
+            android:thumb="@drawable/color_thumb"
+            android:thumbTint="@null" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:labelFor="@+id/saturation"
+            android:text="@string/saturation"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@id/saturation"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginStart="-16dp"
+            android:layout_marginEnd="-16dp"
+            android:max="100"
+            android:maxHeight="48dp"
+            android:splitTrack="false"
+            android:thumb="@drawable/color_thumb"
+            android:thumbTint="@null" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:labelFor="@+id/brightness"
+            android:text="@string/brightness"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@id/brightness"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginStart="-16dp"
+            android:layout_marginEnd="-16dp"
+            android:max="100"
+            android:maxHeight="48dp"
+            android:splitTrack="false"
+            android:thumb="@drawable/color_thumb"
+            android:thumbTint="@null" />
+    </LinearLayout>
+</ScrollView>

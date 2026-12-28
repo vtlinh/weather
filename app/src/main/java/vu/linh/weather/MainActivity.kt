@@ -11,16 +11,12 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -141,6 +137,12 @@ class MainActivity : Activity() {
         turnOnOrOff(R.id.line_colors, store::colorsLineByWeather, ::showLineChoices)
         turnOnOrOff(R.id.hour_icons, store::showsHourIcons)
         showLineChoices()
+        val lineColors =
+            LineColorDialogs(this, store) {
+                WeatherWidget.redrawAll(this)
+                showWeather()
+            }
+        findViewById<View>(R.id.edit_line_colors).setOnClickListener { lineColors.show() }
         turnOnOrOff(R.id.sun_times, store::showsSunTimes)
         turnOnOrOff(R.id.refresh_button, store::showsRefreshButton)
         turnOnOrOff(R.id.settings_button, store::showsSettingsButton)
@@ -246,28 +248,8 @@ class MainActivity : Activity() {
         for ((index, color) in BackgroundColor.entries.withIndex()) {
             val circle = circles.getChildAt(index) as ImageView
             circle.isSelected = color == look.background
-            circle.setImageDrawable(colorCircle(if (isLight) color.light else color.dark, circle.isSelected))
+            circle.setImageDrawable(colorCircle(this, if (isLight) color.light else color.dark, circle.isSelected))
         }
-    }
-
-    /** The chosen one has a ring, with a gap between them, because the two can have the same color. */
-    private fun colorCircle(
-        color: Int,
-        isChosen: Boolean,
-    ): Drawable {
-        fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
-
-        fun oval(size: Int) =
-            GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setSize(px(size), px(size))
-            }
-        val ring = oval(32)
-        if (isChosen) ring.setStroke(px(2), getColor(R.color.accent))
-        val circle = oval(24)
-        circle.setColor(color)
-        circle.setStroke(px(1), getColor(R.color.circle_edge))
-        return LayerDrawable(arrayOf(ring, circle)).apply { setLayerGravity(1, Gravity.CENTER) }
     }
 
     private fun turnOnOrOff(
@@ -290,8 +272,9 @@ class MainActivity : Activity() {
     private fun showLineChoices() {
         val hasLine = store.showsTemperatureLine
         findViewById<View>(R.id.line_colors).visibility = if (hasLine) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.hour_icons).visibility =
-            if (hasLine && store.colorsLineByWeather) View.VISIBLE else View.GONE
+        val ofColors = if (hasLine && store.colorsLineByWeather) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.line_colors_row).visibility = ofColors
+        findViewById<View>(R.id.hour_icons).visibility = ofColors
     }
 
     private fun hideKeyboard(field: View) =

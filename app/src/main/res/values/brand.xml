@@ -18,7 +18,6 @@
     <color name="widget_warning_on_sky">#FFDD94</color>
     <!-- The line through the temperatures of the hours, when the weather doesn't color it. -->
     <color name="widget_curve">#F2CF63</color>
-    <color name="widget_curve_light">#C98A0A</color>
     <color name="shadow_on_dark">#000000</color>
     <color name="shadow_on_light">#FFFFFF</color>
     <color name="widget_warning">#FFC44D</color>

@@ -260,6 +260,22 @@
                     android:layout_height="wrap_content"
                     android:text="@string/line_colors" />
 
+                <LinearLayout
+                    android:id="@+id/line_colors_row"
+                    style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:text="@string/line_color_list" />
+
+                    <Button
+                        android:id="@+id/edit_line_colors"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/edit_line_colors"
+                        android:text="@string/edit" />
+                </LinearLayout>
+
                 <Switch
                     android:id="@+id/hour_icons"
                     android:layout_width="match_parent"

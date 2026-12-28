@@ -61,28 +61,50 @@ const SKIES = {
   "thunderstorm": ["#1b1d31", "#0d0e1b", ["clouds-cover", "lightning", "rain-far", "rain-near"]],
 };
 
-/** The line at an hour with this weather, as in TemperatureCurve.kt: for a chance of 0% and, where something falls, 100%. */
+/** The line at an hour with this weather, as in LineColor.kt: its color, and an edge where a dark sky could hide that. */
 const LINE_COLORS = {
-  "clear": ["#ffc83d"],
+  "clear": ["#ffd93b"],
+  "clear-night": ["#a0a4ee"],
   "partly-cloudy": ["#e3d6a2"],
   "cloudy": ["#a3afbc"],
   "fog": ["#a3afbc"],
-  "possible-rain": ["#d3e6ff", "#2f80ff"],
-  "light-rain": ["#d3e6ff", "#2f80ff"],
-  "rain": ["#d3e6ff", "#2f80ff"],
-  "possible-snow": ["#e6fbff", "#22d3ee"],
-  "snow": ["#e6fbff", "#22d3ee"],
-  "thunderstorm": ["#e4d9ff", "#9b5cff"],
+  "possible-rain": ["#6db3ff"],
+  "light-rain": ["#6db3ff"],
+  "rain": ["#1b45d0", "#959cdf"],
+  "possible-snow": ["#ffffff"],
+  "snow": ["#ffffff"],
+  "thunderstorm": ["#9b5cff", "#b490ff"],
 };
+/** Of these, the higher the chance, the stronger the color. */
+const FALLING = ["possible-rain", "light-rain", "rain", "possible-snow", "snow", "thunderstorm"];
+const LEAST_STRENGTH = 0.4;
+/** The line is this thick, and what its edges leave of it. */
+const LINE_THICKNESS = 2;
+const CORE_THICKNESS = 1.2;
 /** How many straight parts make up the smooth change from one color to the next. */
 const BLEND_STEPS = 8;
 
 /** As light mixes, which keeps it bright on the way. */
 const blend = (share, from, to) => `color-mix(in srgb-linear, ${from}, ${to} ${share * 100}%)`;
 
-function lineColor({ condition, chance }) {
-  const [color, certain = color] = LINE_COLORS[condition];
-  return blend((chance ?? 100) / 100, color, certain);
+function lineAt({ condition, moonAngle, chance }) {
+  const [core, edge = core] = LINE_COLORS[condition === "clear" && moonAngle !== null ? "clear-night" : condition];
+  const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * (chance ?? 100)) / 100 : 1;
+  return { core, edge, strength: `rgb(255 255 255 / ${strength})` };
+}
+
+/** Along the line from `from` to `to`, with each of the `colors` at its place in `xs`, and the same before the first and after the last. */
+function lineGradient(id, { from, to, xs, colors }) {
+  // Slow at both dots, so that each has its own color around it.
+  const blends = xs.slice(1).flatMap((x, index) =>
+    Array.from({ length: BLEND_STEPS + 1 }, (_, step) => {
+      const way = step / BLEND_STEPS;
+      return [xs[index] + (x - xs[index]) * way, blend(way * way * (3 - 2 * way), colors[index], colors[index + 1])];
+    }));
+  const stops = [[from, colors[0]], ...blends, [to, colors.at(-1)]];
+  return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${from}" x2="${to}">
+      ${stops.map(([x, color]) => `<stop offset="${(x - from) / (to - from)}" style="stop-color: ${color}"/>`).join("")}
+    </linearGradient>`;
 }
 
 const FONT = "Roboto, system-ui, sans-serif";
@@ -214,7 +236,7 @@ function moments({ shown, xs, room, from, to }) {
       return top + sunIcon(moment.sun === "Sunrise", x, 144, 22) + text(moment.sun, x, 166, 13, { room, name: "small" });
     }
     const y = heightOf(moment.temperature);
-    dots.push([x, y + 3, lineColor(moment)]);
+    dots.push([x, y + 3, lineAt(moment)]);
     const chance = moment.chance === null ? "" : `☂\uFE0E ${percent(moment.chance)}`;
     return top + icon(moment, x, 144, 22) + text(chance, x, 166, 13, { room, name: "chance" }) +
       text(`${moment.temperature}°`, x, y + 6, 16, { room });
@@ -225,21 +247,27 @@ function moments({ shown, xs, room, from, to }) {
     const between = (lastX + x) / 2;
     return `C${between},${lastY} ${between},${y} ${x},${y}`;
   });
-  // Slow at both dots, so that each has its own color around it.
-  const blends = dots.slice(1).flatMap(([x, , color], index) => {
-    const [lastX, , lastColor] = dots[index];
-    return Array.from({ length: BLEND_STEPS + 1 }, (_, step) => {
-      const way = step / BLEND_STEPS;
-      return [lastX + (x - lastX) * way, blend(way * way * (3 - 2 * way), lastColor, color)];
-    });
-  });
-  const [firstColor, lastColor] = [dots[0][2], dots.at(-1)[2]];
+  const path = `M${from},${dots[0][1]}H${dots[0][0]}${curve.join("")}H${to}`;
+  const dotXs = dots.map(([x]) => x);
+  const along = (part) => dots.map(([, , line]) => line[part]);
+  // The edge is what the wider line below leaves in view.
+  const strokes = [["edge", LINE_THICKNESS], ["core", CORE_THICKNESS]].map(([part, thickness]) =>
+    lineGradient(`line-${part}`, { from, to, xs: dotXs, colors: along(part) }) +
+    `<path d="${path}" fill="none" stroke="url(#line-${part})" stroke-width="${thickness}"/>`).join("");
+  // Both get weaker together, and fade out at both ends.
   const fade = xs[0] - from;
-  const stops = [[from, firstColor, 0], [from + fade, firstColor], ...blends, [to - fade, lastColor], [to, lastColor, 0]];
-  return `<linearGradient id="curve" gradientUnits="userSpaceOnUse" x1="${from}" x2="${to}">
-      ${stops.map(([x, color, opacity = 1]) => `<stop offset="${(x - from) / (to - from)}" style="stop-color: ${color}" stop-opacity="${opacity}"/>`).join("")}
-    </linearGradient>
-    <path d="M${from},${dots[0][1]}H${dots[0][0]}${curve.join("")}H${to}" fill="none" stroke="url(#curve)" stroke-width="1.5"/>
+  const strengths = along("strength");
+  const mask = lineGradient("line-strength", {
+    from,
+    to,
+    xs: [from, from + fade, ...dotXs, to - fade, to],
+    colors: ["rgb(255 255 255 / 0)", strengths[0], ...strengths, strengths.at(-1), "rgb(255 255 255 / 0)"],
+  });
+  const line = `${mask}<mask id="line-mask" maskUnits="userSpaceOnUse" x="${from}" y="0" width="${to - from}" height="${HEIGHT}">
+      <rect x="${from}" width="${to - from}" height="${HEIGHT}" fill="url(#line-strength)"/>
+    </mask>
+    <g mask="url(#line-mask)">${strokes}</g>`;
+  return `${line}
     ${dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join("")}${columns.join("")}`;
 }
 
