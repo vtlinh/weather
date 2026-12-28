@@ -18,8 +18,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
@@ -125,7 +128,6 @@ class MainActivity : Activity() {
 
         askForLook()
 
-        findViewById<View>(R.id.home_button).setOnClickListener { askForHome() }
         turnOnOrOff(R.id.feels_like, store::showsFeelsLike)
         turnOnOrOff(R.id.chance_of_rain, store::showsChanceOfRain)
         turnOnOrOff(R.id.temperature_line, store::showsTemperatureLine, ::showLineChoices)
@@ -133,12 +135,14 @@ class MainActivity : Activity() {
         turnOnOrOff(R.id.hour_icons, store::showsHourIcons)
         showLineChoices()
         turnOnOrOff(R.id.sun_times, store::showsSunTimes)
-        turnOnOrOff(R.id.shows_home, store::showsHome)
-        showHome()
+
+        findViewById<View>(R.id.add_favorite).setOnClickListener { askForFavorite() }
+        showFavorites()
 
         findViewById<View>(R.id.update).setOnClickListener {
             if (updater.readyVersion == null) checkForUpdate() else installUpdate()
         }
+        findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
         showFailedUpdate(updater.failure)
         failedUpdates =
             updater.onFailure {
@@ -343,6 +347,17 @@ class MainActivity : Activity() {
             }
     }
 
+    private fun showReleaseNotes() {
+        val ready = updater.readyVersion
+        val notes = updater.releaseNotes
+        AlertDialog
+            .Builder(this)
+            .setTitle(if (ready == null) getText(R.string.release_notes) else getString(R.string.new_in_version, ready))
+            .setMessage(if (notes.isEmpty()) getText(R.string.nothing_noticeable) else bulleted(notes))
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+
     private fun showFailedUpdate(reason: String?) =
         updateStatus.show(reason?.let { getString(R.string.update_failed_because, it) })
 
@@ -527,6 +542,13 @@ class MainActivity : Activity() {
                 showWeather()
             }
         }
+        // Shown only when there is another.
+        preview.findViewById<View>(R.id.next_place).setOnClickListener {
+            store.showNextPlace()
+            start = Start()
+            WeatherWidget.redrawAll(this)
+            showWeather()
+        }
         showRefreshing()
         findViewById<TextView>(R.id.use_my_location)
             .setText(if (store.followsPhone) R.string.using_my_location else R.string.use_my_location)
@@ -537,46 +559,97 @@ class MainActivity : Activity() {
 
     private fun mayNotify() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-    private fun showHome() {
-        val home = store.home
-        findViewById<TextView>(R.id.home_button).text =
-            if (home == null) getText(R.string.set_home) else getString(R.string.home_is, home.fullName)
-        findViewById<View>(R.id.shows_home).visibility = if (home == null) View.GONE else View.VISIBLE
-    }
-
-    private fun askForHome() {
-        val form = layoutInflater.inflate(R.layout.home, null)
-        val address = form.findViewById<AutoCompleteTextView>(R.id.address)
-        val suggestions = AddressSuggestions(this, addressSearch)
-        address.setAdapter(suggestions)
-        address.addTextChangedListener(suggestions)
-        val dialog =
-            AlertDialog
-                .Builder(this)
-                .setTitle(R.string.home_address)
-                .setView(form)
-                .setPositiveButton(R.string.search) { _, _ ->
-                    val text = address.text.trim().toString()
-                    if (text.isNotEmpty()) search({ addressSearch(text) }, R.string.set_as_home, ::setHome)
-                }.setNegativeButton(R.string.cancel, null)
-        if (store.home != null) dialog.setNeutralButton(R.string.remove_home) { _, _ -> setHome(null) }
-        val shown = dialog.show()
-        address.setOnItemClickListener { _, _, position, _ ->
-            shown.dismiss()
-            setHome(suggestions.cityAt(position))
+    private fun showFavorites() {
+        val favorites = store.favorites
+        val list = findViewById<ViewGroup>(R.id.favorites)
+        list.removeAllViews()
+        for (favorite in favorites) {
+            val row = layoutInflater.inflate(R.layout.favorite, list, false)
+            row.findViewById<TextView>(R.id.name).text = favorite.name
+            row.findViewById<TextView>(R.id.full_name).text = favorite.city.fullName
+            row.setOnClickListener { askForFavorite(favorite) }
+            list.addView(row)
+        }
+        findViewById<View>(R.id.shown_when_away_row).visibility = if (favorites.isEmpty()) View.GONE else View.VISIBLE
+        val ids = listOf(null) + favorites.map(Favorite::id)
+        val names = listOf(getString(R.string.none)) + favorites.map(Favorite::name)
+        choose(R.id.shown_when_away, names, ids.indexOf(store.idShownWhenAway)) {
+            store.idShownWhenAway = ids[it]
+            WeatherWidget.redrawAll(this)
+            showWeather()
         }
     }
 
-    private fun setHome(home: City?) {
-        store.home = home
-        showHome()
-        refresh()
+    /** Lets the person change [favorite], or add one. */
+    private fun askForFavorite(favorite: Favorite? = null) {
+        val form = layoutInflater.inflate(R.layout.favorite_form, null)
+        val label = form.findViewById<EditText>(R.id.label)
+        val address = form.findViewById<AutoCompleteTextView>(R.id.address)
+        label.setText(favorite?.label)
+        address.setText(favorite?.city?.fullName)
+        val suggestions = AddressSuggestions(this, addressSearch)
+        address.setAdapter(suggestions)
+        address.addTextChangedListener(suggestions)
+        var chosen = favorite?.city
+        address.setOnItemClickListener { _, _, position, _ -> chosen = suggestions.cityAt(position) }
+
+        fun save(city: City) = changeFavorites { store.saveFavorite(label.text.trim().toString(), city, favorite?.id) }
+
+        val dialog =
+            AlertDialog
+                .Builder(this)
+                .setTitle(if (favorite == null) R.string.add_favorite else R.string.edit_favorite)
+                .setView(form)
+                .setPositiveButton(R.string.save) { _, _ ->
+                    val text = address.text.trim().toString()
+                    val city = chosen?.takeIf { it.fullName.trim() == text }
+                    if (city == null) searchCityOrAddress(text, ::save) else save(city)
+                }.setNegativeButton(R.string.cancel, null)
+        if (favorite != null) {
+            dialog.setNeutralButton(R.string.remove) { _, _ -> changeFavorites { store.removeFavorite(favorite.id) } }
+        }
+        val saveButton = dialog.show().getButton(AlertDialog.BUTTON_POSITIVE)
+        saveButton.isEnabled = address.text.isNotBlank()
+        address.addTextChangedListener(
+            object : TextWatcher {
+                override fun afterTextChanged(text: Editable) {
+                    saveButton.isEnabled = text.isNotBlank()
+                }
+
+                override fun beforeTextChanged(
+                    text: CharSequence,
+                    start: Int,
+                    count: Int,
+                    after: Int,
+                ) = Unit
+
+                override fun onTextChanged(
+                    text: CharSequence,
+                    start: Int,
+                    before: Int,
+                    count: Int,
+                ) = Unit
+            },
+        )
     }
+
+    private fun changeFavorites(change: () -> Unit) {
+        change()
+        showFavorites()
+        WeatherWidget.redrawAll(this)
+        // A new name needs no new weather. A new address has none yet, so that it is due.
+        if (store.isRefreshDue()) refresh() else showWeather()
+    }
+
+    private fun searchCityOrAddress(
+        text: String,
+        onChosen: (City) -> Unit,
+    ) = search({ findCitiesOrAddresses(text, get, addressSearch) }, onChosen)
 
     private fun searchPlace(text: String) {
         hideKeyboard(search)
         if (text.isEmpty()) return
-        search({ findCitiesOrAddresses(text, get, addressSearch) }, R.string.choose_result) {
+        searchCityOrAddress(text) {
             store.pickCity(it.place)
             search.text.clear()
             refresh()
@@ -586,7 +659,6 @@ class MainActivity : Activity() {
     /** Runs [find] and lets the person choose from what it finds. */
     private fun search(
         find: () -> List<City>,
-        title: Int,
         onChosen: (City) -> Unit,
     ) {
         status.say(R.string.searching)
@@ -612,7 +684,7 @@ class MainActivity : Activity() {
             }
             AlertDialog
                 .Builder(this)
-                .setTitle(title)
+                .setTitle(R.string.choose_result)
                 .setItems(found.map(City::fullName).toTypedArray()) { _, position -> onChosen(found[position]) }
                 .show()
         }

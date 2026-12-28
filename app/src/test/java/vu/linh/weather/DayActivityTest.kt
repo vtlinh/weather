@@ -190,6 +190,31 @@ class DayActivityTest {
     }
 
     @Test
+    fun `opens the place in view, and from a notification the one that is about`() {
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val boston = Place("Boston, MA", 42.36, -71.06)
+        store.saveFavorite("Home", City(boston, boston.name))
+        val home = store.favorites.single().id
+        store.saveForecast(FetchedForecast(boston.name, sample("forecast.json"), SAMPLE_TIME), home)
+        val end = SAMPLE_TIME.plus(Duration.ofHours(6))
+        store.saveWarnings(NEW_YORK, listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, end, "")))
+        store.saveWarnings(boston, listOf(Warning("Wind Advisory", Severity.SEVERE, SAMPLE_TIME, end, "")), home)
+        store.showNextPlace()
+
+        fun DayActivity.placeAndWarning() = listOf(text(R.id.place), text(R.id.event))
+        assertEquals(listOf("Home", "⚠ Wind Advisory until 3 PM"), open(0).placeAndWarning())
+
+        val warned =
+            Robolectric.buildActivity(
+                DayActivity::class.java,
+                shadowOf(DayActivity.openWarned(context)).savedIntent,
+            )
+        warned.get().clock = { SAMPLE_TIME }
+        assertEquals(listOf("New York, NY", "⚠ Flood Watch until 3 PM"), warned.setup().get().placeAndWarning())
+    }
+
+    @Test
     fun `names a foreign warning in English`() {
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))

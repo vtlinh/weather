@@ -72,6 +72,20 @@ class WeatherUpdaterTest {
         assertNull(store.forecast)
     }
 
+    @Test
+    fun `drops an answer for a favorite that was removed meanwhile`() {
+        store.pickCity(NEW_YORK)
+        store.saveFavorite("Paris", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
+        val id = store.favorites.single().id
+        val refreshed =
+            WeatherUpdater.refresh(context) {
+                if ("latitude=48.85" in it && store.favorites.isNotEmpty()) store.removeFavorite(id)
+                sample("forecast.json")
+            }
+        assertFalse(refreshed)
+        assertNull(store.forecastOf(id))
+    }
+
     private fun jobs() = context.getSystemService(JobScheduler::class.java).allPendingJobs
 
     @Test
@@ -92,10 +106,11 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `also fetches home while the phone is in another country`() {
-        store.home = City(Place("Paris, France", 48.85, 2.35), "Home")
+    fun `also fetches the favorites, and forgets the weather of one that moves`() {
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
+        store.saveFavorite("Home", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
+        val home = store.favorites.single().id
         val asked = mutableListOf<String>()
         val refreshed =
             WeatherUpdater.refresh(context) { url ->
@@ -105,10 +120,13 @@ class WeatherUpdaterTest {
         assertTrue(refreshed)
         assertTrue("at the address itself", asked.any { "latitude=48.850&longitude=2.350" in it })
         assertEquals("New York, NY", store.forecast?.placeName)
-        assertEquals("Paris, France", store.homeForecast?.placeName)
-        store.home = City(Place("Albany, NY", 42.65, -73.75), "Home")
-        WeatherUpdater.refresh(context) { sample("forecast.json") }
-        assertNull(store.homeForecast)
+        assertEquals("Paris, France", store.forecastOf(home)?.placeName)
+        assertFalse(store.isRefreshDue())
+        store.saveFavorite("My home", store.favorites.single().city, home)
+        assertNotNull("only another name", store.forecastOf(home))
+        store.saveFavorite("Home", City(Place("Albany, NY", 42.65, -73.75), "Albany, NY"), home)
+        assertNull(store.forecastOf(home))
+        assertTrue(store.isRefreshDue())
     }
 
     @Test
@@ -135,10 +153,10 @@ class WeatherUpdaterTest {
     }
 
     @Test
-    fun `tries again when only home's weather is missing`() {
-        store.home = City(Place("Paris, France", 48.85, 2.35), "Home")
+    fun `tries again when only a favorite's weather is missing`() {
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
+        store.saveFavorite("Home", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
         val refreshed =
             WeatherUpdater.refresh(context) {
                 if ("latitude=48.85" in it) throw IOException("offline")

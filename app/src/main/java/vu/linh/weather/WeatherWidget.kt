@@ -61,6 +61,11 @@ class WeatherWidget : AppWidgetProvider() {
     ) {
         if (intent.action == NEXT_HOUR) RefreshJob.startIfOverdue(context)
         if (intent.action == NEXT_HOUR || intent.action == RainAlert.DUE) return redrawAll(context)
+        if (intent.action == NEXT_PLACE) {
+            WeatherStore(context).showNextPlace()
+            RefreshJob.startIfOverdue(context)
+            return redrawAll(context)
+        }
         if (intent.action != TURN) return super.onReceive(context, intent)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val start = Start(intent.getIntExtra(FIRST_DAY, 0), intent.getIntExtra(FIRST_HOUR, 0))
@@ -76,6 +81,9 @@ class WeatherWidget : AppWidgetProvider() {
     companion object {
         /** Sent by an arrow, to show other days or hours. */
         private const val TURN = "vu.linh.weather.TURN"
+
+        /** Sent by a tap on the place's name, when there are others. */
+        private const val NEXT_PLACE = "vu.linh.weather.NEXT_PLACE"
 
         /** Sent by an alarm, to move on to the next hour, also without new weather. */
         private const val NEXT_HOUR = "vu.linh.weather.NEXT_HOUR"
@@ -155,15 +163,20 @@ class WeatherWidget : AppWidgetProvider() {
             WarningAlert.update(context)
         }
 
-        private fun nextHour(context: Context): PendingIntent {
-            val intent = Intent(context, WeatherWidget::class.java).setAction(NEXT_HOUR)
+        private fun nextHour(context: Context): PendingIntent = broadcast(context, NEXT_HOUR)
+
+        private fun broadcast(
+            context: Context,
+            action: String,
+        ): PendingIntent {
+            val intent = Intent(context, WeatherWidget::class.java).setAction(action)
             return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         }
 
         /** Doesn't wake the phone: a phone that sleeps through the hour gets it when it wakes up. */
         private fun redrawNextHour(context: Context) {
             // The place's hours, because in some countries they begin at half past the phone's.
-            val zone = WeatherStore(context).forecast?.weather?.zone ?: ZoneId.systemDefault()
+            val zone = WeatherStore(context).shownForecast?.weather?.zone ?: ZoneId.systemDefault()
             val next =
                 Instant
                     .now()
@@ -190,6 +203,7 @@ class WeatherWidget : AppWidgetProvider() {
                     start = start,
                 ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
             views.setOnClickPendingIntent(android.R.id.background, openApp(context))
+            views.setOnClickPendingIntent(R.id.next_place, broadcast(context, NEXT_PLACE))
             manager.updateAppWidget(id, views)
         }
 
@@ -229,7 +243,7 @@ class WeatherWidget : AppWidgetProvider() {
                 R.color.widget_text,
                 R.color.widget_text_light,
                 R.id.place,
-                R.id.home_temperature,
+                R.id.beside_temperature,
                 R.id.message,
                 R.id.temperature,
             )
@@ -243,12 +257,14 @@ class WeatherWidget : AppWidgetProvider() {
                     R.color.widget_day_light,
                 )
             }
-            val forecast = store.forecast
+            val forecast = store.shownForecast
             val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
             val hasWeather = forecast != null && days.isNotEmpty()
             look.paintBackground(context, views, if (hasWeather) forecast.weatherAt(now) else null, now)
             // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
-            views.setVisible(R.id.top, hasWeather)
+            val hasOtherPlaces = store.places.size > 1
+            views.setVisible(R.id.next_place_layer, hasOtherPlaces)
+            views.setVisible(R.id.top, hasWeather || hasOtherPlaces)
             views.setVisible(R.id.weather, hasWeather)
             views.setVisible(R.id.message, !hasWeather)
             val timeline =
@@ -263,8 +279,17 @@ class WeatherWidget : AppWidgetProvider() {
                     emptyList()
                 }
             views.setVisible(R.id.hours_line, timeline.isNotEmpty())
+            views.setVisible(R.id.next_place_layer_hours, timeline.isNotEmpty())
+            val shown = store.shown
+
+            fun showPlace(name: String) {
+                val text = if (hasOtherPlaces) context.getString(R.string.place_of_several, name) else name
+                look.setText(context, views, R.id.place, text)
+            }
             if (forecast == null || days.isEmpty()) {
-                val choosePlace = store.place == null && !store.followsPhone
+                showPlace(shown?.name.orEmpty())
+                views.setVisible(R.id.beside, false)
+                val choosePlace = shown == null && !store.followsPhone
                 look.setText(
                     context,
                     views,
@@ -276,7 +301,7 @@ class WeatherWidget : AppWidgetProvider() {
 
             val staleAfter = store.refreshEvery + REFRESH_MARGIN
             val isCurrent = Duration.between(forecast.fetchedAt, now) < staleAfter
-            look.setText(context, views, R.id.place, placeLine(context, forecast, isCurrent, now))
+            showPlace(placeLine(context, forecast, isCurrent, now))
 
             val unit = store.temperatureUnit
             val weather = forecast.weatherAt(now)
@@ -285,7 +310,7 @@ class WeatherWidget : AppWidgetProvider() {
             look.setText(context, views, R.id.temperature, temperature)
             val temperatureWidth = widthOf(temperature, TEMPERATURE_WEIGHT, "sans-serif-light") * WIDTH_MARGIN
             views.setImageViewBitmap(R.id.temperature_width, emptyPicture(temperatureWidth, TEMPERATURE_WIDTH_WEIGHT))
-            val warnings = store.warningsFrom(now)
+            val warnings = store.warningsFrom(now, shown?.favoriteId)
             val highlights =
                 if (warnings.isEmpty()) {
                     weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS).joinToString(" · ")
@@ -304,14 +329,14 @@ class WeatherWidget : AppWidgetProvider() {
             val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
             views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
 
-            val home = if (store.homeWhenAway == null) null else store.homeForecast
-            val showsHome = home != null && home.covers(now)
-            views.setVisible(R.id.home, showsHome)
-            if (home != null && showsHome) {
-                val homeWeather = home.weatherAt(now)
-                val homeText = context.getString(R.string.home_temperature, unit.degrees(homeWeather.temperature))
-                look.setText(context, views, R.id.home_temperature, homeText)
-                look.setIcon(context, views, R.id.home_icon, homeWeather.condition, homeWeather.currentMoon(now))
+            val beside = store.shownBeside
+            val besideWeather = beside?.let { store.forecastOf(it.id) }?.takeIf { it.covers(now) }?.weatherAt(now)
+            views.setVisible(R.id.beside, besideWeather != null)
+            if (besideWeather != null) {
+                val degrees = unit.degrees(besideWeather.temperature)
+                val besideText = context.getString(R.string.place_temperature, beside.name, degrees)
+                look.setText(context, views, R.id.beside_temperature, besideText)
+                look.setIcon(context, views, R.id.beside_icon, besideWeather.condition, besideWeather.currentMoon(now))
             }
 
             val dayLine = days.lineFrom(start.day, store.daysPerLine)

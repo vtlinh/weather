@@ -2,9 +2,9 @@ package vu.linh.weather
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlertDialog
+import android.app.Application
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.graphics.Color
@@ -31,6 +31,7 @@ import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -55,11 +56,18 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
+    private val opened = mutableListOf<ActivityController<MainActivity>>()
+
     /** Its answers would come from the internet, at any time, also during another test. */
     private fun offlineActivity(): ActivityController<MainActivity> =
         Robolectric.buildActivity(MainActivity::class.java).also {
             it.get().get = { url -> throw IOException("$url is out of reach in tests") }
+            opened += it
         }
+
+    /** What still runs in the background would otherwise show its result during another test, which breaks that. */
+    @After
+    fun closeScreens() = opened.filterNot { it.get().isDestroyed }.forEach { it.destroy() }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
@@ -109,8 +117,48 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
-    fun `says why an update was not installed, and offers it again`() {
+    fun `the release notes say what an update changes`() {
         val application = RuntimeEnvironment.getApplication()
+        val soFar = openReleaseNotes("release-notes-so-far-dark")
+        assertTrue("Keep offering an update that the phone did not install" in soFar)
+
+        downloadUpdate(application)
+        assertEquals("Nothing that you would notice.", openReleaseNotes("release-notes-nothing-dark"))
+
+        downloadUpdate(
+            application,
+            "Show how strong the wind blows in each of the next hours (#1002)",
+            "Let the widget show the tides (#1001)",
+        )
+        assertEquals(
+            "• Show how strong the wind blows in each of the next hours\n• Let the widget show the tides",
+            openReleaseNotes("release-notes-dark"),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
+    fun `the release notes look right in light`() {
+        downloadUpdate(RuntimeEnvironment.getApplication(), "Let the widget show the tides (#1001)")
+        openReleaseNotes("release-notes-light")
+    }
+
+    private fun openReleaseNotes(screenshot: String): String {
+        val activity = offlineActivity().setup().get()
+        val link = activity.findViewById<View>(R.id.release_notes)
+        link.requestRectangleOnScreen(Rect(0, 0, link.width, link.height), true)
+        activity.window.decorView.saveScreenshot("$screenshot-link")
+        link.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val dialog = ShadowDialog.getLatestDialog()
+        dialog.window!!.decorView.saveScreenshot(screenshot)
+        return dialog.findViewById<TextView>(android.R.id.message).text.toString()
+    }
+
+    private fun downloadUpdate(
+        application: Application,
+        vararg changes: String,
+    ) {
         val installed = application.packageManager.getPackageInfo(application.packageName, 0).longVersionCode
         val update = File(application.cacheDir, "update.apk").apply { writeText("an update") }
         val build = PackageInfo()
@@ -118,6 +166,14 @@ class MainActivityTest {
         build.longVersionCode = installed + 1
         build.versionName = "1.144"
         shadowOf(application.packageManager).setPackageArchiveInfo(update.path, build)
+        Updater(application, { versionJson(application, build.longVersionCode, changes.toList()) }).check()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `says why an update was not installed, and offers it again`() {
+        val application = RuntimeEnvironment.getApplication()
+        downloadUpdate(application, "Show the wind (#1002)")
 
         val activity = offlineActivity().setup().get()
         val status = activity.findViewById<TextView>(R.id.update_status)
@@ -480,21 +536,36 @@ class MainActivityTest {
         assertTrue(isDone())
     }
 
-    private fun typeHome(
+    private fun typeFavorite(
         activity: MainActivity,
-        text: String,
+        address: String,
     ): AutoCompleteTextView {
-        activity.findViewById<View>(R.id.home_button).performClick()
+        activity.findViewById<View>(R.id.add_favorite).performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        val address = ShadowDialog.getLatestDialog().findViewById<AutoCompleteTextView>(R.id.address)
-        address.requestFocus()
-        address.setText(text)
-        return address
+        val save = (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
+        assertFalse("without an address", save.isEnabled)
+        ShadowDialog.getLatestDialog().findViewById<EditText>(R.id.label).setText("Home")
+        val field = ShadowDialog.getLatestDialog().findViewById<AutoCompleteTextView>(R.id.address)
+        field.requestFocus()
+        field.setText(address)
+        return field
     }
+
+    private fun press(button: Int) {
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(button).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun MainActivity.favoriteRows(): List<List<String>> =
+        findViewById<ViewGroup>(R.id.favorites).let { list ->
+            List(list.childCount) { row ->
+                list.getChildAt(row).descendants().map { (it as TextView).text.toString() }
+            }
+        }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
-    fun `suggests addresses while home is typed, and takes the chosen one`() {
+    fun `suggests addresses while a favorite's is typed, and saves the chosen one`() {
         val activity = offlineActivity().setup().get()
         val searched = mutableListOf<String>()
         activity.addressSearch = {
@@ -504,39 +575,105 @@ class MainActivityTest {
                 City(NEW_YORK, "20 W 34th St, New York, NY 10001, USA"),
             )
         }
-        val address = typeHome(activity, "20 W 34th")
+        val address = typeFavorite(activity, "20 W 34th")
         waitUntil { address.adapter.count == 2 }
         // Not for what was typed on the way.
         (address.adapter as AddressSuggestions).filter.filter("20 W 3")
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf("20 W 34th"), searched)
         assertEquals(2, address.adapter.count)
-        val dialog = ShadowDialog.getLatestDialog()
-        dialog.window!!.decorView.saveScreenshot("home-dialog")
+        ShadowDialog
+            .getLatestDialog()
+            .window!!
+            .decorView
+            .saveScreenshot("favorite-dialog")
         val item = address.adapter.getView(1, null, FrameLayout(activity))
         assertFalse("Android would cut it to one line", item is TextView)
         assertEquals("20 W 34th St, New York, NY 10001, USA", item.findViewById<TextView>(android.R.id.text1).text)
 
+        // As Android does before it tells of the choice.
+        address.setText(address.adapter.getItem(1) as String)
         address.onItemClickListener.onItemClick(null, item, 1, 1)
-        assertFalse(dialog.isShowing)
-        assertEquals(NEW_YORK, WeatherStore(activity).home?.place)
-        val button = activity.findViewById<TextView>(R.id.home_button)
-        assertEquals("Home: 20 W 34th St, New York, NY 10001, USA", button.text)
-        shadowOf(Looper.getMainLooper()).idle()
-        activity.window.decorView.saveScreenshot("app-home-address")
+        press(AlertDialog.BUTTON_POSITIVE)
+        val store = WeatherStore(activity)
+        assertEquals(
+            NEW_YORK,
+            store.favorites
+                .single()
+                .city.place,
+        )
+        assertEquals("the first one is also what notifications are about", NEW_YORK, store.place)
+        assertEquals(listOf("Home"), store.places.map(WidgetPlace::name))
+        assertEquals(listOf(listOf("Home", "20 W 34th St, New York, NY 10001, USA")), activity.favoriteRows())
     }
 
     @Test
-    fun `calls a home that an older version saved by its city`() {
-        val application = RuntimeEnvironment.getApplication()
-        WeatherStore(application).home = City(NEW_YORK, "20 W 34th St, New York, NY 10001, USA")
-        application
-            .getSharedPreferences("weather", Context.MODE_PRIVATE)
-            .edit()
-            .remove("home_address")
-            .apply()
+    @Config(qualifiers = "w360dp-h1100dp-xhdpi")
+    fun `lists the favorites in the light`() = checkFavorites("light")
+
+    @Test
+    @Config(qualifiers = "w360dp-h1100dp-night-xhdpi")
+    fun `lists the favorites in the dark`() = checkFavorites("dark")
+
+    private fun checkFavorites(name: String) {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        val places =
+            mapOf(
+                "Home" to City(Place("Boston, MA", 42.36, -71.06), "1 Beacon St, Boston, MA 02108, USA"),
+                "Vacation home" to City(Place("Miami, FL", 25.76, -80.19), "Miami, FL"),
+            )
+        for ((label, city) in places) {
+            store.saveFavorite(label, city)
+            val forecast = FetchedForecast(city.place.name, sampleFromToday(), Instant.now(), Condition.CLEAR)
+            store.saveForecast(forecast, store.favorites.last().id)
+        }
         val activity = offlineActivity().setup().get()
-        assertEquals("Home: New York, NY", activity.findViewById<TextView>(R.id.home_button).text)
+        val screen = activity.window.decorView
+        screen.saveScreenshot("app-favorites-$name")
+        assertEquals(places.map { (label, city) -> listOf(label, city.fullName) }, activity.favoriteRows())
+
+        fun shown() = activity.findViewById<TextView>(R.id.place).text.toString()
+        activity.findViewById<View>(R.id.next_place).performClick()
+        assertEquals("Home\u00A0›", shown())
+
+        val away = activity.findViewById<Spinner>(R.id.shown_when_away)
+        assertEquals("Nothing", away.selectedItem)
+        away.setSelection(2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(store.favorites.last().id, store.idShownWhenAway)
+
+        activity.findViewById<ViewGroup>(R.id.favorites).getChildAt(1).performClick()
+        ShadowDialog.getLatestDialog().findViewById<EditText>(R.id.label).setText("Beach")
+        press(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(listOf("Beach", "Miami, FL"), activity.favoriteRows().last())
+        assertEquals("Beach", away.selectedItem)
+        assertFalse("only a new name", store.isRefreshDue())
+
+        activity.findViewById<ViewGroup>(R.id.favorites).getChildAt(1).performClick()
+        press(AlertDialog.BUTTON_NEUTRAL)
+        assertEquals(1, activity.favoriteRows().size)
+        assertNull(store.idShownWhenAway)
+        activity.findViewById<ViewGroup>(R.id.favorites).getChildAt(0).performClick()
+        press(AlertDialog.BUTTON_NEUTRAL)
+        assertEquals("New York, NY", shown())
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.shown_when_away_row).visibility)
+    }
+
+    @Test
+    fun `finds a favorite that was typed without choosing a suggestion`() {
+        val activity = offlineActivity().setup().get()
+        activity.get = { sample("cities.json") }
+        activity.addressSearch = { emptyList() }
+        typeFavorite(activity, "Somewhere")
+        val dialog = ShadowDialog.getLatestDialog()
+        press(AlertDialog.BUTTON_POSITIVE)
+        waitUntil { ShadowDialog.getLatestDialog() !== dialog }
+        shadowOf((ShadowDialog.getLatestDialog() as AlertDialog).listView).performItemClick(0)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, activity.favoriteRows().size)
+        assertEquals("Home", activity.favoriteRows().single().first())
     }
 
     @Test
@@ -565,23 +702,13 @@ class MainActivityTest {
     fun `says in a dialog that an address was not found, where the weather's progress can't overwrite it`() {
         val activity = offlineActivity().setup().get()
         activity.addressSearch = { emptyList() }
-        typeHome(activity, "Nowhere")
+        activity.get = { "{}" }
+        typeFavorite(activity, "Nowhere")
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         waitUntil { ShadowDialog.getLatestDialog() !== dialog }
         val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
         assertEquals("No city or address found.", message.text.toString())
-    }
-
-    @Test
-    fun `removes the home address`() {
-        val activity = offlineActivity().setup().get()
-        WeatherStore(activity).home = City(NEW_YORK, NEW_YORK.name)
-        activity.findViewById<View>(R.id.home_button).performClick()
-        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertNull(WeatherStore(activity).home)
-        assertEquals("Set home address", activity.findViewById<TextView>(R.id.home_button).text)
     }
 
     @Test

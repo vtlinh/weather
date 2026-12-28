@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import android.location.Location
+import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,6 +25,23 @@ data class Place(
         get() = area in STATE_CODES.values
 
     fun metersTo(other: Place): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
+
+    fun toJson(): JSONObject =
+        JSONObject()
+            .put("name", name)
+            .put("latitude", latitude)
+            .put("longitude", longitude)
+            .put("country_code", countryCode)
+
+    companion object {
+        fun fromJson(json: JSONObject) =
+            Place(
+                json.getString("name"),
+                json.getDouble("latitude"),
+                json.getDouble("longitude"),
+                json.text("country_code"),
+            )
+    }
 }
 
 fun metersBetween(

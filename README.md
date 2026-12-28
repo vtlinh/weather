@@ -9,6 +9,7 @@ Download the app at **[weather.linh.vu](https://weather.linh.vu)**, or as an
 on a phone with Android 12 or later. A newer download installs over the old one.
 
 Open the app and choose your location, a city or an address, then add the widget to the home screen.
+You can also save favorite places there, and switch between them with a tap on the place's name in the widget.
 [Open-Meteo](https://open-meteo.com) provides the forecast, in the United States with the hours of the
 [National Weather Service](https://www.weather.gov), the
 [Aviation Weather Center](https://aviationweather.gov) the current sky, and

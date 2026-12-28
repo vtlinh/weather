@@ -55,7 +55,7 @@ object WarningAlert {
                     moreText,
                 ).joinToString(" · "),
             lasts = Duration.between(now, news.maxOf(Warning::end)),
-            onTap = DayActivity.openFirst(context),
+            onTap = DayActivity.openWarned(context),
         )
     }
 }
