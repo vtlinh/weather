@@ -13,14 +13,10 @@
 
         <TextView
             style="@style/Heading"
+            android:labelFor="@+id/request"
             android:text="@string/feature_request" />
 
         <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/Help"
-                android:labelFor="@+id/request"
-                android:text="@string/request_help" />
 
             <EditText
                 android:id="@id/request"
@@ -29,14 +25,12 @@
                 android:layout_marginVertical="8dp"
                 android:background="@drawable/field"
                 android:gravity="top"
-                android:hint="@string/request_hint"
                 android:importantForAutofill="no"
                 android:inputType="textMultiLine|textCapSentences"
                 android:maxLength="4000"
                 android:minLines="5"
                 android:padding="16dp"
                 android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
                 android:textSize="16sp" />
 
             <!-- FeatureRequestActivity fills it. -->
@@ -52,11 +46,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="8dp"
                 android:text="@string/add_screenshots" />
-
-            <TextView
-                style="@style/Help"
-                android:text="@string/request_privacy" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/request_status"
+            style="@style/Status" />
 
         <Button
             android:id="@+id/send"
@@ -65,9 +59,5 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/send" />
-
-        <TextView
-            android:id="@+id/request_status"
-            style="@style/Status" />
     </LinearLayout>
 </ScrollView>

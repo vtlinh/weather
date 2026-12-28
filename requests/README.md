@@ -20,7 +20,8 @@ new version of the app.
 
 ## Going through the requests
 
-Once a day, Claude looks for new requests in the Neon project and tells the owner:
+Once a day, Claude looks for new requests in the Neon project. A bug it can confirm in the code is fixed right away.
+Anything else waits for the owner, who hears of it and decides:
 
 ```sql
 select id, created_at, user_id, text, phone,
