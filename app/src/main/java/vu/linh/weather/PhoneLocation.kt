@@ -6,6 +6,7 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.location.Address
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
@@ -21,6 +22,8 @@ import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.math.cos
+import kotlin.math.sin
 
 class PhoneLocation(
     private val context: Context,
@@ -45,38 +48,48 @@ class PhoneLocation(
      * named or trusted. Blocking.
      *
      * The phone's quick guess comes from the Wi-Fi networks around it, and says where those once were. On a ship, a train
-     * or a bus, that can be another country. So it counts only near where GPS last found the phone. GPS often sees
-     * nothing indoors: then the phone is still near where GPS last said, and a guess far from there counts only if GPS
-     * never said anything.
+     * or a bus, that can be another country. So it counts only near where GPS last found the phone, and after a few hours
+     * GPS has to say so again: the networks of a ship can agree with a port it left. GPS often sees nothing indoors: then
+     * the phone is still near where GPS last said, and a guess far from there counts only if GPS never said anything.
      */
     fun find(): Place? {
         if (!isAllowed) return null
+        // Also another app's, however old: it is still the last that is known.
+        lastKnown(LocationManager.GPS_PROVIDER)?.let(::believe)
         val guess = guess()?.toSpot()
-        val lastSure = store.sureSpot
-        val isNearLastSure = guess != null && lastSure != null && lastSure.metersTo(guess) < NEAR
         if (guess != null) store.askedPhoneAt = Instant.now()
-        if (isNearLastSure) return guess.named()
-        val sure = askGps(this)?.toSpot()
+        if (guess != null && isNearSure(guess) && !isGpsDue()) return guess.named()
+        store.askedGpsAt = Instant.now()
+        val sure = askGps(this)
         if (sure != null) {
             store.askedPhoneAt = Instant.now()
-            // Never a guess, or many small moves would lead anywhere without GPS.
-            store.sureSpot = sure
+            believe(sure)
+            return sure.toSpot().named()
         }
-        val isLastPlaceNear = lastSure != null && store.place?.let { it.spot.metersTo(lastSure) < NEAR } ?: false
+        // Another app may have found the phone during that minute, so what GPS last said is read again.
+        if (guess != null && isNearSure(guess)) return guess.named()
         // The last place can be a newer guess near where GPS was sure, so it is kept.
-        if (sure == null && isLastPlaceNear) return null
-        return (sure ?: lastSure ?: guess)?.named()
+        if (store.place?.let { isNearSure(it.spot) } == true) return null
+        return (store.sureSpot?.spot ?: guess)?.named()
     }
 
+    private fun isNearSure(spot: Spot): Boolean = store.sureSpot?.let { it.spot.metersTo(spot) < NEAR } ?: false
+
+    /** Whether GPS last found the phone long ago. Where it sees nothing, it isn't asked at every turn: that costs battery. */
+    private fun isGpsDue(): Boolean =
+        listOfNotNull(store.sureSpot?.at, store.askedGpsAt).all { it + SURE_FOR <= Instant.now() }
+
     /**
-     * Takes in where GPS found the phone for another app. True when the last place is far from there. Android begins
-     * with the last position it has, which can be from days ago.
+     * Takes in where GPS found the phone, also for another app, unless something newer is known. Never a guess, or many
+     * small moves would lead anywhere without GPS. True when the last place is far from there.
      */
     fun believe(gps: Location): Boolean {
-        if (!isRecent(gps)) return false
-        val sure = gps.toSpot()
-        store.sureSpot = sure
-        return store.place?.let { it.spot.metersTo(sure) >= NEAR } ?: true
+        // Not the location's own time, which some phones get wrong by years.
+        val at = Instant.now() - age(gps)
+        if (store.sureSpot.let { it != null && it.at > at }) return false
+        val spot = gps.toSpot()
+        store.sureSpot = SureSpot(spot, at)
+        return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
     }
 
     private fun Spot.named(): Place? = nameOf(this)?.at(latitude, longitude)
@@ -92,13 +105,20 @@ class PhoneLocation(
         return locationFrom(LocationManager.GPS_PROVIDER) { awaitGps() }
     }
 
-    @SuppressLint("MissingPermission") // The refusal is handled.
     private fun locationFrom(
         provider: String,
         await: () -> Location?,
     ): Location? =
         try {
-            await() ?: manager.getLastKnownLocation(provider)?.takeIf(::isRecent)
+            await()
+        } catch (_: SecurityException) {
+            null
+        } ?: lastKnown(provider)?.takeIf(::isRecent)
+
+    @SuppressLint("MissingPermission") // The refusal is handled.
+    private fun lastKnown(provider: String): Location? =
+        try {
+            manager.getLastKnownLocation(provider)
         } catch (_: SecurityException) {
             null
         }
@@ -144,11 +164,15 @@ class PhoneLocation(
     private fun Spot.metersTo(other: Spot): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
 
     /** An older one may be from another city, which is worse than the place already saved. */
-    private fun isRecent(location: Location): Boolean =
-        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < TimeUnit.HOURS.toNanos(1)
+    private fun isRecent(location: Location): Boolean = age(location) < Duration.ofHours(1)
+
+    private fun age(location: Location): Duration =
+        Duration.ofNanos(SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos)
 
     private fun nameOf(spot: Spot): PlaceName? =
-        nameFromPhone(context, spot.latitude, spot.longitude) ?: nameFromWeb(spot)
+        nameFromPhone(context, spot.latitude, spot.longitude)
+            ?: closestTown(spot.latitude, spot.longitude) { north, east -> addressesAt(context, north, east) }
+            ?: nameFromWeb(spot)
 
     private fun nameFromWeb(spot: Spot): PlaceName? {
         val language = Locale.getDefault().language
@@ -167,6 +191,8 @@ class PhoneLocation(
     private companion object {
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
+
+        val SURE_FOR: Duration = Duration.ofHours(3)
     }
 }
 
@@ -175,11 +201,50 @@ fun nameFromPhone(
     context: Context,
     latitude: Double,
     longitude: Double,
-): PlaceName? =
+): PlaceName? = placeName(addressesAt(context, latitude, longitude).orEmpty())
+
+/**
+ * The closest town to a position that has none itself, as off a coast. The phone only names a position, so [addressesAt]
+ * is asked for some around it, farther and farther away. Null when there is no town within 50 miles, or when it can't
+ * say. Blocking.
+ */
+fun closestTown(
+    latitude: Double,
+    longitude: Double,
+    addressesAt: (Double, Double) -> List<Address>?,
+): PlaceName? {
+    for (kilometers in listOf(10, 25, 50, 80)) {
+        val addresses =
+            (0 until 360 step 45).flatMap { direction ->
+                val angle = Math.toRadians(direction.toDouble())
+                val north = kilometers * cos(angle) / KILOMETERS_PER_DEGREE
+                val east = kilometers * sin(angle) / KILOMETERS_PER_DEGREE / cos(Math.toRadians(latitude))
+                addressesAt(latitude + north, longitude + east) ?: return null
+            }
+        addresses
+            .filter { it.hasLatitude() && it.hasLongitude() }
+            .sortedBy { metersBetween(latitude, longitude, it.latitude, it.longitude) }
+            .firstNotNullOfOrNull { placeName(listOf(it)) }
+            ?.let { return it }
+    }
+    return null
+}
+
+private const val KILOMETERS_PER_DEGREE = 111.2
+
+/** Null when the phone can't say, as without internet. */
+private fun addressesAt(
+    context: Context,
+    latitude: Double,
+    longitude: Double,
+): List<Address>? =
     try {
         // The replacement needs Android 13, and this already runs in the background.
         @Suppress("DEPRECATION")
-        Geocoder(context).getFromLocation(latitude, longitude, 5)?.let(::placeName)
+        Geocoder(context).getFromLocation(latitude, longitude, 5).orEmpty()
     } catch (_: IOException) {
         null
+    } catch (_: IllegalArgumentException) {
+        // Beyond a pole or the date line.
+        emptyList()
     }

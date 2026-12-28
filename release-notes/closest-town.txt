@@ -1,0 +1,2 @@
+The widget stays with your latest known place when your phone can't find you
+Out at sea, the widget shows the closest town
