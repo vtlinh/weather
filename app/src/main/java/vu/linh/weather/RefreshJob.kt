@@ -6,7 +6,6 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.net.ConnectivityManager
 import android.widget.Toast
 import java.time.Duration
 import java.time.Instant
@@ -93,14 +92,13 @@ class RefreshJob : JobService() {
             context.getSystemService(JobScheduler::class.java).schedule(job(context, NOW).build())
         }
 
-        /** For the button of the widget. Without a network it says so, and the new weather comes once there is one. */
+        /**
+         * For the button of the widget. It doesn't wait for a network, so that it says at once when there is none. Then
+         * the new weather comes once there is one.
+         */
         fun startAsked(context: Context) {
-            if (context.getSystemService(ConnectivityManager::class.java).activeNetwork == null) {
-                sayThatItFailed(context)
-                return startNow(context)
-            }
             val scheduler = context.getSystemService(JobScheduler::class.java)
-            val asked = job(context, ASKED)
+            val asked = JobInfo.Builder(ASKED, ComponentName(context, RefreshJob::class.java))
             // Android allows an app only so many that run at once.
             val started = scheduler.schedule(asked.setExpedited(true).build())
             if (started != JobScheduler.RESULT_SUCCESS) scheduler.schedule(asked.setExpedited(false).build())

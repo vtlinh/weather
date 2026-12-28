@@ -11,7 +11,6 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
-import android.net.ConnectivityManager
 import android.os.Looper
 import android.os.Parcel
 import android.view.MotionEvent
@@ -25,6 +24,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +33,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowToast
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -1057,6 +1056,7 @@ class WeatherWidgetTest {
         shadowOf(Looper.getMainLooper()).idle()
         val job = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
         assertTrue(job.isExpedited)
+        assertNull("says at once when there is no network", job.requiredNetwork)
         assertFalse(job.isPeriodic)
         assertTrue("turns at once", view().findViewById<View>(R.id.refresh_movement) != null)
         WeatherWidget.redrawAll(context)
@@ -1064,16 +1064,6 @@ class WeatherWidgetTest {
 
         view().findViewById<View>(R.id.open_settings).performClick()
         assertEquals(MainActivity::class.java.name, shadowOf(context).nextStartedActivity.component?.className)
-    }
-
-    @Test
-    fun `without a network the refresh button says so, and the weather comes later`() {
-        shadowOf(context.getSystemService(ConnectivityManager::class.java)).setDefaultNetworkActive(false)
-        shadowOf(context.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(null)
-        RefreshJob.startAsked(context)
-        assertEquals(context.getString(R.string.no_weather), ShadowToast.getTextOfLatestToast())
-        val job = context.getSystemService(JobScheduler::class.java).allPendingJobs.single()
-        assertFalse(job.isExpedited)
     }
 
     @Test
