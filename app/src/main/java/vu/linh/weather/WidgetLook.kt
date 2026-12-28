@@ -221,7 +221,7 @@ data class WidgetLook(
     private fun movesIconsNow(context: Context) = movesIcons && mayMove(context)
 
     /** Shows what [picture] is on a dark or on a light widget. One that [isSmall] needs fewer pixels. */
-    private fun setPicture(
+    fun setPicture(
         context: Context,
         views: RemoteViews,
         id: Int,

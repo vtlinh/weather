@@ -128,7 +128,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.home_button).setOnClickListener { askForHome() }
         turnOnOrOff(R.id.feels_like, store::showsFeelsLike)
         turnOnOrOff(R.id.chance_of_rain, store::showsChanceOfRain)
-        turnOnOrOff(R.id.temperature_line, store::showsTemperatureLine)
+        turnOnOrOff(R.id.temperature_line, store::showsTemperatureLine, ::showLineChoices)
+        turnOnOrOff(R.id.line_colors, store::colorsLineByWeather, ::showLineChoices)
+        turnOnOrOff(R.id.hour_icons, store::showsHourIcons)
+        showLineChoices()
         turnOnOrOff(R.id.sun_times, store::showsSunTimes)
         turnOnOrOff(R.id.shows_home, store::showsHome)
         showHome()
@@ -257,15 +260,25 @@ class MainActivity : Activity() {
     private fun turnOnOrOff(
         id: Int,
         setting: KMutableProperty0<Boolean>,
+        onChange: () -> Unit = {},
     ) {
         val switch = findViewById<Switch>(id)
         switch.isChecked = setting.get()
         switch.setOnCheckedChangeListener { _, isChecked ->
             setting.set(isChecked)
+            onChange()
             WeatherWidget.redrawAll(this)
             showWeather()
             refreshIfDue()
         }
+    }
+
+    /** Only a line can have colors, and only those can take the place of the icons. */
+    private fun showLineChoices() {
+        val hasLine = store.showsTemperatureLine
+        findViewById<View>(R.id.line_colors).visibility = if (hasLine) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.hour_icons).visibility =
+            if (hasLine && store.colorsLineByWeather) View.VISIBLE else View.GONE
     }
 
     private fun hideKeyboard(field: View) =

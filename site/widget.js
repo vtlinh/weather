@@ -61,6 +61,30 @@ const SKIES = {
   "thunderstorm": ["#1b1d31", "#0d0e1b", ["clouds-cover", "lightning", "rain-far", "rain-near"]],
 };
 
+/** The line at an hour with this weather, as in TemperatureCurve.kt: for a chance of 0% and, where something falls, 100%. */
+const LINE_COLORS = {
+  "clear": ["#ffc83d"],
+  "partly-cloudy": ["#e3d6a2"],
+  "cloudy": ["#a3afbc"],
+  "fog": ["#a3afbc"],
+  "possible-rain": ["#d3e6ff", "#2f80ff"],
+  "light-rain": ["#d3e6ff", "#2f80ff"],
+  "rain": ["#d3e6ff", "#2f80ff"],
+  "possible-snow": ["#e6fbff", "#22d3ee"],
+  "snow": ["#e6fbff", "#22d3ee"],
+  "thunderstorm": ["#e4d9ff", "#9b5cff"],
+};
+/** How many straight parts make up the smooth change from one color to the next. */
+const BLEND_STEPS = 8;
+
+/** As light mixes, which keeps it bright on the way. */
+const blend = (share, from, to) => `color-mix(in srgb-linear, ${from}, ${to} ${share * 100}%)`;
+
+function lineColor({ condition, chance }) {
+  const [color, certain = color] = LINE_COLORS[condition];
+  return blend((chance ?? 100) / 100, color, certain);
+}
+
 const FONT = "Roboto, system-ui, sans-serif";
 const measure = document.createElement("canvas").getContext("2d");
 
@@ -176,7 +200,7 @@ const days = ({ shown, xs, room }) =>
       `<text x="${x}" y="${98.9 + size * 0.34}" font-size="${size}" text-anchor="middle">${high}<tspan font-size="${size * 0.8}" font-weight="300">${low}</tspan></text>`;
   }).join("");
 
-/** The hours with the sunrises and sunsets between them, on a line through their temperatures, as in TemperatureCurve.kt. */
+/** The hours with the sunrises and sunsets between them, on a line through their temperatures, colored by their weather as in TemperatureCurve.kt. */
 function moments({ shown, xs, room, from, to }) {
   const temperatures = shown.filter((moment) => !moment.sun).map((hour) => hour.temperature);
   const [high, low] = [Math.max(...temperatures), Math.min(...temperatures)];
@@ -190,7 +214,7 @@ function moments({ shown, xs, room, from, to }) {
       return top + sunIcon(moment.sun === "Sunrise", x, 144, 22) + text(moment.sun, x, 166, 13, { room, name: "small" });
     }
     const y = heightOf(moment.temperature);
-    dots.push([x, y + 3]);
+    dots.push([x, y + 3, lineColor(moment)]);
     const chance = moment.chance === null ? "" : `☂\uFE0E ${percent(moment.chance)}`;
     return top + icon(moment, x, 144, 22) + text(chance, x, 166, 13, { room, name: "chance" }) +
       text(`${moment.temperature}°`, x, y + 6, 16, { room });
@@ -201,9 +225,19 @@ function moments({ shown, xs, room, from, to }) {
     const between = (lastX + x) / 2;
     return `C${between},${lastY} ${between},${y} ${x},${y}`;
   });
-  const fade = (xs[0] - from) / (to - from);
+  // Slow at both dots, so that each has its own color around it.
+  const blends = dots.slice(1).flatMap(([x, , color], index) => {
+    const [lastX, , lastColor] = dots[index];
+    return Array.from({ length: BLEND_STEPS + 1 }, (_, step) => {
+      const way = step / BLEND_STEPS;
+      return [lastX + (x - lastX) * way, blend(way * way * (3 - 2 * way), lastColor, color)];
+    });
+  });
+  const [firstColor, lastColor] = [dots[0][2], dots.at(-1)[2]];
+  const fade = xs[0] - from;
+  const stops = [[from, firstColor, 0], [from + fade, firstColor], ...blends, [to - fade, lastColor], [to, lastColor, 0]];
   return `<linearGradient id="curve" gradientUnits="userSpaceOnUse" x1="${from}" x2="${to}">
-      ${[[0, 0], [fade, 1], [1 - fade, 1], [1, 0]].map(([offset, opacity]) => `<stop offset="${offset}" stop-color="#f2cf63" stop-opacity="${opacity}"/>`).join("")}
+      ${stops.map(([x, color, opacity = 1]) => `<stop offset="${(x - from) / (to - from)}" style="stop-color: ${color}" stop-opacity="${opacity}"/>`).join("")}
     </linearGradient>
     <path d="M${from},${dots[0][1]}H${dots[0][0]}${curve.join("")}H${to}" fill="none" stroke="url(#curve)" stroke-width="1.5"/>
     ${dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join("")}${columns.join("")}`;

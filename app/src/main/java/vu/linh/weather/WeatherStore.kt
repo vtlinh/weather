@@ -143,6 +143,16 @@ class WeatherStore(
         get() = preferences.getBoolean("shows_temperature_line", true)
         set(value) = preferences.edit().putBoolean("shows_temperature_line", value).apply()
 
+    /** Whether that curve has the colors of the weather. */
+    var colorsLineByWeather: Boolean
+        get() = preferences.getBoolean("colors_line_by_weather", true)
+        set(value) = preferences.edit().putBoolean("colors_line_by_weather", value).apply()
+
+    /** Whether the hours have weather icons. They do in any case when no colored curve shows the weather. */
+    var showsHourIcons: Boolean
+        get() = preferences.getBoolean("shows_hour_icons", true)
+        set(value) = preferences.edit().putBoolean("shows_hour_icons", value).apply()
+
     /** Whether sunrises and sunsets stand between the hours. */
     var showsSunTimes: Boolean
         get() = preferences.getBoolean("shows_sun_times", true)

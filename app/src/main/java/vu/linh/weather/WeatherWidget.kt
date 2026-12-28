@@ -123,6 +123,10 @@ class WeatherWidget : AppWidgetProvider() {
         private val LOWERING =
             mapOf(R.id.lower_by_8 to 8, R.id.lower_by_4 to 4, R.id.lower_by_2 to 2, R.id.lower_by_1 to 1)
 
+        /** In dp, of the line through the temperatures. Without icons only its color tells the weather. */
+        private const val LINE_THICKNESS = 1.5f
+        private const val LINE_THICKNESS_WITHOUT_ICONS = 3f
+
         /** Without the line, what widget_hour.xml shares out to a temperature, for 16 of them, and what lies above it. */
         private const val TEMPERATURE_WEIGHTS_WITHOUT_LINE = 24f
         private const val DEPTH_WITHOUT_LINE = 3
@@ -359,12 +363,18 @@ class WeatherWidget : AppWidgetProvider() {
             views.removeAllViews(R.id.hours)
             if (shown.isEmpty()) return
             val unit = store.temperatureUnit
-            val hasLine = store.showsTemperatureLine
+            val hasLine = store.showsTemperatureLine && shown.any { it is Hour }
+            val isColored = hasLine && store.colorsLineByWeather
+            val hasIcons = store.showsHourIcons || !isColored
+            val plain = LineColor(context.getColor(R.color.widget_curve), context.getColor(R.color.widget_curve_light))
             val gaps = if (shown.size == 1) 0 else gapsFor(HOURS_WIDTH, shown.size, shown.size - 1)
             val curve =
                 TemperatureCurve(
                     shown.map { moment ->
-                        (moment as? Hour)?.let { unit.degrees(it.temperature) }
+                        (moment as? Hour)?.let {
+                            val color = if (isColored) weather.shownDuring(it).lineColor(it.chanceOfRain) else plain
+                            TemperatureCurve.Point(unit.degrees(it.temperature), color)
+                        }
                     },
                 )
             shown.forEachIndexed { index, moment ->
@@ -374,6 +384,7 @@ class WeatherWidget : AppWidgetProvider() {
                 val isSameDay = index > 0 && shown[index - 1].time.toLocalDate() == date
                 look.setText(context, column, R.id.day, if (isSameDay) "" else date.weekdayText())
                 column.setVisible(R.id.chance, hasChanceRow)
+                column.setVisible(R.id.icon, hasIcons)
                 when (moment) {
                     is SunEvent -> {
                         column.showSun(context, look, moment)
@@ -381,6 +392,11 @@ class WeatherWidget : AppWidgetProvider() {
 
                     is Hour -> {
                         column.showHour(context, look, moment, weather, unit)
+                        if (!hasIcons) {
+                            // For someone who can't see the line's color.
+                            val label = context.getText(weather.shownDuring(moment).label)
+                            column.setContentDescription(R.id.time, "${moment.time.hourText(context)}, $label")
+                        }
                         if (hasLine) {
                             column.setVisible(R.id.dot, true)
                             column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
@@ -397,18 +413,14 @@ class WeatherWidget : AppWidgetProvider() {
                 }
                 views.addView(R.id.hours, column)
             }
+            views.setVisible(R.id.curve_icon_room, hasIcons)
             views.setVisible(R.id.curve_chance_room, hasChanceRow)
-            val line = if (hasLine) curve.draw(context, HOURS_WIDTH, COLUMN_WEIGHT, gaps) else null
-            views.setVisible(R.id.curve, line != null)
-            if (line == null) return
-            look.paintImage(
-                context,
-                views,
-                R.id.curve,
-                { Icon.createWithBitmap(line) },
-                R.color.widget_curve,
-                R.color.widget_curve_light,
-            )
+            views.setVisible(R.id.curve, hasLine)
+            if (!hasLine) return
+            val thickness = if (hasIcons) LINE_THICKNESS else LINE_THICKNESS_WITHOUT_ICONS
+            look.setPicture(context, views, R.id.curve) { isOnLight ->
+                Icon.createWithBitmap(curve.draw(context, HOURS_WIDTH, thickness, COLUMN_WEIGHT, gaps, isOnLight))
+            }
         }
 
         /** How wide [text] is in a line [height] high, both in the weights that widget.xml shares its height out by. */
