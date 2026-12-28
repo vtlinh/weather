@@ -3,6 +3,7 @@ package vu.linh.weather
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.job.JobScheduler
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -33,6 +34,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowViewGroup
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -42,6 +45,10 @@ import kotlin.math.abs
 private const val MIN_SHADOW_CONTRAST = 2.5f
 
 private val BOSTON = Place("Boston, MA", 42.36, -71.06)
+
+/** Lets Android's own code run, which chooses by a widget's size. Robolectric's stand-in for it doesn't. */
+@Implements(AppWidgetHostView::class)
+class RealWidgetHostView : ShadowViewGroup()
 
 @RunWith(RobolectricTestRunner::class)
 // The oldest Android too: a widget may only call the view methods that version allows.
@@ -930,6 +937,27 @@ class WeatherWidgetTest {
     }
 
     @Test
+    @Config(shadows = [RealWidgetHostView::class])
+    fun `shows the hours only where the widget is high enough, also after it is resized`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.hoursShown = 12
+        val launcher = AppWidgetHostView(context)
+        launcher.updateAppWidget(WeatherWidget.drawForLauncher(context, 1).asSentToLauncher())
+
+        fun showsHoursAt(height: Int): Boolean {
+            launcher.layOut(384f, height.toFloat())
+            launcher.saveScreenshot("widget-hours-at-$height")
+            launcher.assertNothingClipped("$height")
+            assertEquals("the days at $height", 3, launcher.columnsIn(R.id.days))
+            return launcher.findViewById<View>(R.id.hours).isShownIn(launcher)
+        }
+        // Up and down again, as while the person drags its edge.
+        for (height in listOf(100, 145, 155, 178, 213, 155, 145, 100)) {
+            assertEquals("$height", height > 150, showsHoursAt(height))
+        }
+    }
+
+    @Test
     fun `calls the phone's place by the favorite it is at, and doesn't show that twice`() {
         store.followPhone()
         store.savePhonePlace(BOSTON.copy(latitude = BOSTON.latitude + 0.01))
@@ -1349,11 +1377,19 @@ class WeatherWidgetTest {
         val parent = FrameLayout(context)
         val widget = WeatherWidget.draw(context, now, start).asSentToLauncher().apply(context, parent)
         parent.addView(widget)
-        val density = context.resources.displayMetrics.density
-        parent.measure(exactly(width * density), exactly(height * density))
-        parent.layout(0, 0, parent.measuredWidth, parent.measuredHeight)
+        parent.layOut(width, height)
         parent.saveScreenshot(screenshot)
         return widget
+    }
+
+    /** In dp. */
+    private fun View.layOut(
+        width: Float,
+        height: Float,
+    ) {
+        val density = context.resources.displayMetrics.density
+        measure(exactly(width * density), exactly(height * density))
+        layout(0, 0, measuredWidth, measuredHeight)
     }
 
     private fun RemoteViews.asSentToLauncher(): RemoteViews {
