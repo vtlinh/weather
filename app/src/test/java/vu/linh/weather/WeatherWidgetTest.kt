@@ -902,7 +902,7 @@ class WeatherWidgetTest {
         store.showsChanceOfRain = true
         for (hours in listOf(0, 12)) {
             store.hoursShown = hours
-            val widget = draw(384f, WeatherWidget.designHeight(context), "widget-place-tap-$hours")
+            val widget = draw(384f, WidgetDrawing.designHeight(context), "widget-place-tap-$hours")
             val density = context.resources.displayMetrics.density
             val tap = widget.placeOf(widget.findViewById(R.id.next_place))
             assertTrue("${tap.height() / density} high", tap.height() >= 36 * density)

@@ -14,4 +14,4 @@ if [ ! -f "$ktlint" ]; then
   mv "$ktlint.part" "$ktlint"
 fi
 
-java -jar "$ktlint" "$@" "app/src/**/*.kt" "*.kts" "app/*.kts"
+java -jar "$ktlint" "$@" "app/src/**/*.kt" "shared/src/**/*.kt" "apple/src/**/*.kt" "*.kts" "app/*.kts" "apple/*.kts"

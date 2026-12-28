@@ -549,7 +549,7 @@ class MainActivity : Activity() {
         preview.removeAllViews()
         preview.setBackgroundResource(if (store.look.transparency > 0) R.drawable.example_wallpaper else 0)
         // Lower where it would leave too little room for the settings below it, as on a phone held sideways.
-        val height = minOf(WeatherWidget.designHeight(this), resources.configuration.screenHeightDp * PREVIEW_SHARE)
+        val height = minOf(WidgetDrawing.designHeight(this), resources.configuration.screenHeightDp * PREVIEW_SHARE)
         preview.layoutParams =
             preview.layoutParams.apply { this.height = (height * resources.displayMetrics.density).toInt() }
         val arrows = mutableMapOf<Int, Start>()

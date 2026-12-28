@@ -6,18 +6,14 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.os.CancellationSignal
 import android.os.SystemClock
-import org.json.JSONException
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -75,7 +71,7 @@ class PhoneLocation(
         return store.place?.let { it.spot.metersTo(sure) >= NEAR } ?: true
     }
 
-    private fun Spot.named(): Place? = nameOf(this)?.at(latitude, longitude)
+    private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(latitude, longitude)
 
     private fun guess(): Location? =
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -143,39 +139,8 @@ class PhoneLocation(
     private fun isRecent(location: Location): Boolean =
         SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos < TimeUnit.HOURS.toNanos(1)
 
-    private fun nameOf(spot: Spot): PlaceName? =
-        nameFromPhone(context, spot.latitude, spot.longitude) ?: nameFromWeb(spot)
-
-    private fun nameFromWeb(spot: Spot): PlaceName? {
-        val language = Locale.getDefault().language
-        return try {
-            BigDataCloud.parsePlaceName(
-                get(BigDataCloud.placeNameUrl(spot.latitude, spot.longitude, language)),
-                atSea = context.getString(R.string.at_sea),
-            )
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
-        }
-    }
-
     private companion object {
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
     }
 }
-
-/** The city that the phone says is there, as [placeName] writes it. Blocking. */
-fun nameFromPhone(
-    context: Context,
-    latitude: Double,
-    longitude: Double,
-): PlaceName? =
-    try {
-        // The replacement needs Android 13, and this already runs in the background.
-        @Suppress("DEPRECATION")
-        Geocoder(context).getFromLocation(latitude, longitude, 5)?.let(::placeName)
-    } catch (_: IOException) {
-        null
-    }

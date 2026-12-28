@@ -21,6 +21,9 @@ android {
         versionName = "1.$buildNumber"
     }
 
+    // What the Mac app runs too. See shared/README.md.
+    sourceSets["main"].kotlin.directories += "../shared/src"
+
     // Android installs an update only when its signature matches the installed app's, and each
     // CI runner starts empty, so the key is committed. It protects nothing but this app's updates.
     signingConfigs {

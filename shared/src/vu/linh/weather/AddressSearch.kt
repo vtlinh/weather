@@ -68,3 +68,42 @@ fun findCitiesOrAddresses(
     OpenMeteo
         .parseCities(get(OpenMeteo.citySearchUrl(text, Locale.getDefault().language)))
         .ifEmpty { addressSearch(text) }
+
+/** What [spot] is called, as the phone says or else [BigDataCloud], which may only be asked where the phone is. Blocking. */
+fun placeNameAt(
+    context: Context,
+    spot: Spot,
+    get: (String) -> String,
+): PlaceName? = nameFromPhone(context, spot.latitude, spot.longitude) ?: nameFromWeb(context, spot, get)
+
+private fun nameFromWeb(
+    context: Context,
+    spot: Spot,
+    get: (String) -> String,
+): PlaceName? {
+    val language = Locale.getDefault().language
+    return try {
+        BigDataCloud.parsePlaceName(
+            get(BigDataCloud.placeNameUrl(spot.latitude, spot.longitude, language)),
+            atSea = context.getString(R.string.at_sea),
+        )
+    } catch (_: IOException) {
+        null
+    } catch (_: JSONException) {
+        null
+    }
+}
+
+/** The city that the phone says is there, as [placeName] writes it. Blocking. */
+private fun nameFromPhone(
+    context: Context,
+    latitude: Double,
+    longitude: Double,
+): PlaceName? =
+    try {
+        // The replacement needs Android 13, and this already runs in the background.
+        @Suppress("DEPRECATION")
+        Geocoder(context).getFromLocation(latitude, longitude, 5)?.let(::placeName)
+    } catch (_: IOException) {
+        null
+    }

@@ -1,0 +1,127 @@
+package vu.linh.weather
+
+import kotlinx.cinterop.toKString
+import platform.Foundation.NSData
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUUID
+import platform.Foundation.writeToFile
+import platform.posix.getenv
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+private fun folder(name: String) = checkNotNull(getenv(name)).toKString()
+
+/** When forecast.json's current weather is from: a Wednesday. */
+private val SAMPLE_TIME = Instant.parse("2026-12-23T14:00:00Z")
+private const val PLACE = "New York, NY"
+
+/** Draws what the Android app's tests draw too, from the same forecast. CI uploads the pictures. */
+class PicturesTest {
+    private val app = WeatherApp(NSTemporaryDirectory() + NSUUID().UUIDString, folder("RESOURCES"))
+    private val store = app.store
+
+    private fun seed(
+        now: Instant = SAMPLE_TIME,
+        condition: Condition? = null,
+    ) {
+        val forecast = File("${folder("SAMPLES")}/forecast.json").readText()
+        store.saveForecast(FetchedForecast(PLACE, forecast, SAMPLE_TIME, condition))
+        app.clock = { now }
+    }
+
+    private fun NSData.save(name: String) {
+        File(folder("PICTURES")).mkdirs()
+        check(writeToFile("${folder("PICTURES")}/$name.png", atomically = true))
+    }
+
+    private fun draw(
+        name: String,
+        width: Double = 384.0,
+        height: Double = 220.0,
+        isNight: Boolean = true,
+        firstDay: Int = 0,
+        firstHour: Int = 0,
+        part: Part = Part.ALL,
+    ): Picture = app.draw(width, height, 2.0, isNight, firstDay, firstHour, part).also { it.png.save(name) }
+
+    @Test
+    fun showsThePlaceTheCurrentWeatherAndThreeDays() {
+        seed()
+        assertEquals("$PLACE, Cloudy, 25°, Wed", draw("widget", height = 118.0).description.substringBefore(", 3"))
+    }
+
+    @Test
+    fun turnsDaysAndHours() {
+        seed()
+        store.hoursShown = 24
+        store.daysShown = 7
+        store.showsTemperatureLine = true
+        store.showsSunTimes = true
+        store.showsChanceOfRain = true
+        store.showsRefreshButton = true
+        store.showsSettingsButton = true
+        val clicks = draw("everything").clicks.map { it.action }
+        assertContains(clicks, "refresh")
+        assertContains(clicks, "settings")
+        assertEquals(2, clicks.count { it.startsWith("turn/") }, clicks.toString())
+        val turned = draw("everything-turned", firstDay = 2, firstHour = 5).clicks
+        assertEquals(4, turned.count { it.action.startsWith("turn/") })
+        draw("everything-medium", 329.0, 155.0)
+        draw("everything-large", 329.0, 345.0)
+        draw("everything-content", part = Part.CONTENT)
+        draw("everything-background", part = Part.BACKGROUND)
+    }
+
+    @Test
+    fun showsEveryIconPackByDayAndNight() {
+        seed()
+        store.hoursShown = 12
+        for (pack in IconPack.entries) {
+            store.look = store.look.copy(icons = pack, theme = WidgetTheme.PHONE)
+            for (isNight in listOf(true, false)) {
+                val name = "${pack.name.lowercase()}-${if (isNight) "night" else "day"}"
+                draw("icons-$name", isNight = isNight)
+                assertNotNull(app.summary(isNight)).icon.save("menu-$name")
+            }
+        }
+    }
+
+    @Test
+    fun showsTheWeatherBehind() {
+        store.hoursShown = 12
+        store.look = store.look.copy(sky = SkyBackground.STILL)
+        for (condition in Condition.entries) {
+            for ((time, hours) in listOf("day" to 3L, "night" to 14L)) {
+                seed(SAMPLE_TIME.plus(Duration.ofHours(hours)), condition)
+                draw("sky-${condition.name.lowercase()}-$time")
+            }
+        }
+    }
+
+    @Test
+    fun saysWhenThereIsNoWeather() {
+        assertNull(app.summary(isNight = true))
+        draw("without-weather")
+    }
+
+    @Test
+    fun summarizesForTheMenuBar() {
+        seed()
+        val summary = assertNotNull(app.summary(isNight = true))
+        assertEquals("25°", summary.temperature)
+        assertEquals("$PLACE, Cloudy", summary.description)
+    }
+
+    @Test
+    fun knowsJavaDatesAndTexts() {
+        assertEquals("a%2Cb+c", java.net.URLEncoder.encode("a,b c", "UTF-8"))
+        assertEquals("40.7", "%.1f".format(Locale.ROOT, 40.71))
+    }
+}

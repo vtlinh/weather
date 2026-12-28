@@ -59,32 +59,3 @@ object WarningAlert {
         )
     }
 }
-
-/** "Storm until 3 PM". See [timeAndDayText] for when it names the day. */
-fun Warning.titleUntilEnd(
-    context: Context,
-    now: Instant,
-    zone: ZoneId,
-    saysTomorrow: Boolean = true,
-): String = context.getString(R.string.warning_until, title, textOf(end, context, now, zone, saysTomorrow))
-
-/** "From 10 AM tomorrow", or null when it has started. */
-fun Warning.startText(
-    context: Context,
-    now: Instant,
-    zone: ZoneId,
-    saysTomorrow: Boolean = true,
-): String? =
-    if (start <= now) {
-        null
-    } else {
-        context.getString(R.string.warning_from, textOf(start, context, now, zone, saysTomorrow))
-    }
-
-private fun textOf(
-    time: Instant,
-    context: Context,
-    now: Instant,
-    zone: ZoneId,
-    saysTomorrow: Boolean,
-): String = time.atZone(zone).toLocalDateTime().timeAndDayText(context, now.atZone(zone).toLocalDate(), saysTomorrow)
