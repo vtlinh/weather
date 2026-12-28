@@ -1,8 +1,12 @@
 package vu.linh.weather
 
+import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.app.job.JobScheduler
 import android.location.Location
 import android.location.LocationManager
+import android.os.Looper
 import android.os.SystemClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -12,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import kotlin.concurrent.thread
 
@@ -130,6 +135,37 @@ class PhoneLocationTest {
         val place = PhoneLocation(context, { """{"city":"New York"}""" }).find()
         satellites.join()
         assertEquals(newYork, place?.let { it.latitude to it.longitude })
+        assertEquals(0, manager.getLocationRequests(LocationManager.GPS_PROVIDER).size)
+    }
+
+    @Test
+    fun `moves on to where GPS found the phone for another app`() {
+        shadowOf(context).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        val jobs = context.getSystemService(JobScheduler::class.java)
+        val store = WeatherStore(context)
+        store.followPhone()
+        find(guess = newYork, gps = newYork)
+        store.savePhonePlace(Place("New York, NY", newYork.first, newYork.second))
+        GpsListener.start(context)
+
+        fun hear(spot: Pair<Double, Double>) {
+            manager.simulateLocation(locationAt(spot, LocationManager.GPS_PROVIDER))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        hear(newark)
+        assertEquals(Spot(newark.first, newark.second), store.sureSpot)
+        assertEquals("near enough for the next turn", 0, jobs.allPendingJobs.size)
+        // More than it takes until the next one is wanted.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(11))
+        hear(london)
+        assertEquals(1, jobs.allPendingJobs.size)
+        assertEquals(london, find(guess = london, gps = null))
+        assertEquals("known already", 0, gpsAsked)
+
+        store.stopFollowingPhone()
+        WeatherUpdater.stopLookingForPhone(context)
+        GpsListener.start(context)
         assertEquals(0, manager.getLocationRequests(LocationManager.GPS_PROVIDER).size)
     }
 }

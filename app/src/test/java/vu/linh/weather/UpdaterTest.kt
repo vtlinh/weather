@@ -68,7 +68,8 @@ class UpdaterTest {
 
     @Test
     fun `downloads a newer build once and offers it`() {
-        assertTrue(updater(newest = installed + 1).check())
+        assertTrue(updater(newest = installed + 1).check(notifies = false))
+        assertEquals("the open app shows it", 0, notifications.size())
         assertTrue(updater(newest = installed + 1).check())
         assertEquals("1.${installed + 1}", updater(newest = installed + 1).readyVersion)
         assertEquals(1, downloads)

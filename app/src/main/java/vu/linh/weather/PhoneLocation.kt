@@ -68,6 +68,13 @@ class PhoneLocation(
         return (sure ?: lastSure ?: guess)?.named()
     }
 
+    /** Takes in where GPS found the phone for another app. True when the last place is far from there. */
+    fun believe(gps: Location): Boolean {
+        val sure = gps.toSpot()
+        store.sureSpot = sure
+        return store.place?.let { it.spot.metersTo(sure) >= NEAR } ?: true
+    }
+
     private fun Spot.named(): Place? = nameOf(this)?.at(latitude, longitude)
 
     private fun guess(): Location? =

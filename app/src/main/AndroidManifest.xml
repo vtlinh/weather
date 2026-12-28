@@ -58,6 +58,10 @@
         </receiver>
 
         <receiver
+            android:name=".GpsListener"
+            android:exported="false" />
+
+        <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />
 
