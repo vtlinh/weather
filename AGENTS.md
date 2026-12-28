@@ -18,8 +18,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the APK twice: on the `android-latest` release, and with `site/` at weather.linh.vu (GitHub Pages).
 - The app updates itself from that release (`Updater.kt`): it compares the release's `version.json` with
   its own `versionCode`. Keep the names of both files, because installed apps look for them.
-- The app's release notes are the titles of the pull requests that changed `app/src/main` since the installed
-  version (`listChanges` in `app/build.gradle.kts`). So write such a title for the person: what they will notice.
+- A pull request that publishes a version (see `versionCode`) adds what it brings to the app's release notes: a new file
+  `release-notes/<topic>.txt`, one line for each change. Write for someone who knows nothing about technology: say what they can
+  do or see now, in one short sentence without a period. For anything technical and for bug fixes write only "Minor bug fixes",
+  "Improving app stability" or the like. A version without such a file says "Minor bug fixes". Don't rename these files: a
+  file belongs to the first version that had it (`listReleases` in `app/build.gradle.kts`), known from the tags that CI sets.
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for a credit and
   link. The owner wants none in the app or on the website, so `README.md` holds them.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station
