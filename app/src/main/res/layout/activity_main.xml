@@ -418,24 +418,60 @@
                     android:id="@+id/refresh_status"
                     style="@style/Status" />
 
-                <Button
+                <LinearLayout
                     android:id="@+id/update"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp" />
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="4dp">
 
-                <Button
+                    <TextView
+                        android:id="@+id/update_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:textColor="@color/text_primary"
+                        android:textSize="20sp" />
+
+                    <TextView
+                        android:id="@+id/update_action"
+                        style="@style/UpdateDetail"
+                        android:layout_width="match_parent" />
+                </LinearLayout>
+
+                <!-- High enough to be hit, with its text right below the line above. -->
+                <TextView
                     android:id="@+id/release_notes"
-                    style="@style/TextButton"
+                    style="@style/UpdateDetail"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:minHeight="48dp"
                     android:text="@string/release_notes" />
 
                 <TextView
                     android:id="@+id/update_status"
                     style="@style/Status" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/website"
+                style="@style/TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="16dp"
+                android:text="@string/website" />
+
+            <TextView
+                style="@style/Help"
+                android:gravity="center_horizontal"
+                android:text="@string/by_author" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

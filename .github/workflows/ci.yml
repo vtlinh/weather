@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The app lists what changed, from the titles of all commits.
+          # The app lists what each version brought, from all commits and tags.
           fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
@@ -41,9 +41,10 @@ jobs:
       # The app compares version.json with itself to find updates, and what they change.
       - run: |
           cp app/build/outputs/apk/release/app-release.apk weather.apk
-          unzip -p weather.apk assets/changes.txt > changes.txt
-          jq --rawfile changes changes.txt \
-            '.elements[0] | {versionCode, versionName, changes: ($changes | rtrimstr("\n") | split("\n"))}' \
+          unzip -p weather.apk assets/releases.json > releases.json
+          # Version 1.159 alone reads "changes".
+          jq --slurpfile releases releases.json \
+            '.elements[0] | {versionCode, versionName, releases: $releases[0], changes: $releases[0][0].notes}' \
             app/build/outputs/apk/release/output-metadata.json > version.json
       - uses: actions/upload-artifact@v7
         with:
@@ -77,6 +78,12 @@ jobs:
           gh release upload android-latest weather.apk --clobber
           # Last, so that no phone hears of a build before it is there.
           gh release upload android-latest version.json --clobber
+      # The next build lists only newer release notes as its own.
+      - name: Tag the version
+        run: |
+          tag="$(jq -r .versionName version.json)"
+          git ls-remote --exit-code origin "refs/tags/$tag" ||
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
       # The repository's Pages settings hold the domain, weather.linh.vu.
       - name: Put the APK and the widget's picture beside the page
         run: |

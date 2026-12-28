@@ -1,0 +1,2 @@
+The release notes list every version, in plain words
+A simpler look for updates in the settings

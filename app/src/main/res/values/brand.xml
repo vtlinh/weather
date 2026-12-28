@@ -3,6 +3,8 @@
 <resources>
     <string name="app_name">Weather</string>
     <string name="purpose">The weather, on your home screen.</string>
+    <string name="website">weather.linh.vu</string>
+    <string name="by_author">by Linh Vu</string>
 
     <!-- The widget's colors on a dark background, and on a light one. -->
     <color name="widget_background">#000000</color>

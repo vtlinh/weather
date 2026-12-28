@@ -15,6 +15,13 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
+/** A version of the app, with what it brought. [isNew] when this app is older. */
+data class Release(
+    val version: String,
+    val notes: List<String>,
+    val isNew: Boolean = false,
+)
+
 /**
  * Updates the app from its own GitHub release. A newer build is downloaded as soon as it is found, and
  * installed only when the person says so. After the first update installed this way, Android no longer
@@ -39,27 +46,29 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
-    /**
-     * What the update that is ready changes or, without one, what has changed in this app so far. Newest first, each
-     * in one sentence.
-     */
-    val releaseNotes: List<String>
+    /** What each version brought, newest first, up to the update that is ready or else to this app. */
+    val releases: List<Release>
         get() {
-            val inThisApp =
+            val upToThisApp =
                 context.assets
-                    .open("changes.txt")
+                    .open("releases.json")
                     .bufferedReader()
-                    .use { it.readLines() }
-            val notes = if (readyVersion == null) inThisApp else changesInNewest - inThisApp.toSet()
-            return notes.map { it.replace(PULL_REQUEST, "") }
+                    .use { it.readText() }
+            val upToUpdate = if (readyVersion == null) null else preferences.getString(RELEASES, null)
+            val known = releasesIn(upToThisApp)
+            if (upToUpdate == null) return known
+            val knownVersions = known.map { it.version }.toSet()
+            return releasesIn(upToUpdate).map { it.copy(isNew = it.version !in knownVersions) }
         }
 
-    /** Every change up to the newest build that [check] found, those in this app included. */
-    private val changesInNewest: List<String>
-        get() {
-            val changes = JSONArray(preferences.getString(CHANGES, "[]"))
-            return List(changes.length(), changes::getString)
+    private fun releasesIn(json: String): List<Release> {
+        val releases = JSONArray(json)
+        return List(releases.length()) {
+            val release = releases.getJSONObject(it)
+            val notes = release.getJSONArray("notes")
+            Release(release.getString("version"), List(notes.length(), notes::getString))
         }
+    }
 
     private val triedBuild: Long
         get() = preferences.getLong(TRIED_BUILD, 0)
@@ -85,7 +94,7 @@ class Updater(
                 preferences
                     .edit()
                     .putLong("checked", now.toEpochMilli())
-                    .putString(CHANGES, release.optJSONArray("changes")?.toString())
+                    .putString(RELEASES, release.optJSONArray("releases")?.toString())
                     .apply()
                 val ready = readyVersion
                 when {
@@ -192,20 +201,17 @@ class Updater(
     }
 
     private fun notifyReady(version: String) {
+        val news = releases.filter { it.isNew }.flatMap { it.notes }.distinct()
         Notice.UPDATES.show(
             context,
             title = context.getString(R.string.update_ready, version),
             text = context.getString(R.string.tap_to_install),
-            details = releaseNotes.takeIf { it.isNotEmpty() }?.let(::bulleted),
+            details = news.takeIf { it.isNotEmpty() }?.joinToString("\n") { "• $it" },
         )
     }
 
     private companion object {
-        const val CHANGES = "changes"
-
-        /** What GitHub adds to a title when it merges. */
-        val PULL_REQUEST = Regex(""" \(#\d+\)$""")
-
+        const val RELEASES = "releases"
         const val FAILURE = "failure"
         const val TRIED_BUILD = "tried"
         const val SESSION = "session"
@@ -214,5 +220,3 @@ class Updater(
         const val RELEASE = "https://github.com/vtlinh/weather/releases/download/android-latest"
     }
 }
-
-fun bulleted(lines: List<String>): String = lines.joinToString("\n") { "• $it" }
