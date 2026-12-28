@@ -105,6 +105,17 @@ class UpdaterTest {
     }
 
     @Test
+    fun `lists the newest version before its update is downloaded, and later offline`() {
+        val newer = listOf(Release("1.1001", listOf("See the wind")))
+        assertTrue(updater(newest = installed + 1, newer = newer).refreshReleases())
+        val offline = Updater(context, { throw IOException("offline") })
+        assertFalse(offline.refreshReleases())
+        assertEquals(newer.first().copy(isNew = true), offline.releases.first())
+        assertNull(offline.readyVersion)
+        assertEquals(0, downloads)
+    }
+
+    @Test
     fun `updates to a build that doesn't say what changed`() {
         val silent = updater(newest = installed + 1, versionJson = """{"versionCode":${installed + 1}}""")
         assertTrue(silent.check())

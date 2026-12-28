@@ -53,6 +53,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 private val NEWER =
     listOf(
@@ -142,6 +143,23 @@ class MainActivityTest {
     }
 
     @Test
+    fun `a tap on the version opens the release notes, which get the newest version`() {
+        val screen = offlineActivity()
+        val activity = screen.get()
+        val answer = AtomicReference<String>()
+        activity.get = { answer.get() ?: throw IOException("offline") }
+        screen.setup()
+        activity.findViewById<View>(R.id.update).performClick()
+        val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
+        assertTrue(message.text.startsWith("Version ${Updater(activity).installedVersion}\n"))
+
+        answer.set(versionJson(activity, build = 1, NEWER))
+        activity.findViewById<View>(R.id.release_notes).performClick()
+        val withNewest = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
+        waitUntil { withNewest.text.startsWith("Version 1.1002 (new)\n") }
+    }
+
+    @Test
     fun `the end of the settings leads to the website`() {
         val activity = offlineActivity().setup().get()
         activity.findViewById<View>(R.id.website).performClick()
@@ -151,7 +169,8 @@ class MainActivityTest {
     private fun openReleaseNotes(screenshot: String): String {
         val activity = offlineActivity().setup().get()
         val link = activity.findViewById<View>(R.id.release_notes)
-        activity.findViewById<ScrollView>(R.id.settings).scrollTo(0, Int.MAX_VALUE)
+        val settings = activity.findViewById<ScrollView>(R.id.settings)
+        settings.scrollTo(0, settings.getChildAt(0).height)
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("$screenshot-link")
         link.performClick()

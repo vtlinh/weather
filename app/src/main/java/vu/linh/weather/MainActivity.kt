@@ -145,7 +145,12 @@ class MainActivity : Activity() {
         showFavorites()
 
         findViewById<View>(R.id.update).setOnClickListener {
-            if (updater.readyVersion == null) checkForUpdate() else installUpdate()
+            if (updater.readyVersion == null) {
+                checkForUpdate()
+                showReleaseNotes()
+            } else {
+                installUpdate()
+            }
         }
         findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
         findViewById<View>(R.id.website).setOnClickListener {
@@ -358,14 +363,20 @@ class MainActivity : Activity() {
         }
     }
 
+    /** At once with what is known, and then with the newest version if it can be reached. */
     private fun showReleaseNotes() {
-        AlertDialog
-            .Builder(this)
-            // As plain text, without the link's underline.
-            .setTitle(getString(R.string.release_notes))
-            .setMessage(releaseNotes(updater.releases))
-            .setPositiveButton(R.string.close, null)
-            .show()
+        val dialog =
+            AlertDialog
+                .Builder(this)
+                // As plain text, without the link's underline.
+                .setTitle(getString(R.string.release_notes))
+                .setMessage(releaseNotes(updater.releases))
+                .setPositiveButton(R.string.close, null)
+                .show()
+        // Not after the updates, which can be busy with a download.
+        refreshes.runThenShow(updater::refreshReleases) { worked ->
+            if (worked) dialog.setMessage(releaseNotes(updater.releases))
+        }
     }
 
     private fun releaseNotes(releases: List<Release>): CharSequence {

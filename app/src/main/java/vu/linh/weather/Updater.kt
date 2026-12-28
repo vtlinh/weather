@@ -15,7 +15,7 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
-/** A version of the app, with what it brought. [isNew] when this app is older. */
+/** A version of the app, with what it brought. [isNew] when the installed app is older. */
 data class Release(
     val version: String,
     val notes: List<String>,
@@ -46,20 +46,37 @@ class Updater(
     val readyVersion: String?
         get() = readBuild(apk)?.takeIf { it.longVersionCode > installed.longVersionCode }?.versionName
 
-    /** What each version brought, newest first, up to the update that is ready or else to this app. */
+    /** What each version brought, newest first, up to the newest one that this app has heard of. */
     val releases: List<Release>
         get() {
             val upToThisApp =
                 context.assets
                     .open("releases.json")
                     .bufferedReader()
-                    .use { it.readText() }
-            val upToUpdate = if (readyVersion == null) null else preferences.getString(RELEASES, null)
-            val known = releasesIn(upToThisApp)
-            if (upToUpdate == null) return known
-            val knownVersions = known.map { it.version }.toSet()
-            return releasesIn(upToUpdate).map { it.copy(isNew = it.version !in knownVersions) }
+                    .use { releasesIn(it.readText()) }
+            val known = upToThisApp.map { it.version }.toSet()
+            val published = releasesIn(preferences.getString(RELEASES, null) ?: "[]")
+            // What was published last time this app looked can be older than the app itself.
+            if (published.all { it.version in known }) return upToThisApp
+            return published.map { it.copy(isNew = it.version !in known) }
         }
+
+    /** Asks for the newest [releases], and keeps them. Blocking. False when it could not. */
+    fun refreshReleases(): Boolean =
+        try {
+            getPublished()
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: JSONException) {
+            false
+        }
+
+    private fun getPublished(): JSONObject {
+        val published = JSONObject(get("$RELEASE/version.json"))
+        preferences.edit().putString(RELEASES, published.optJSONArray("releases")?.toString()).apply()
+        return published
+    }
 
     private fun releasesIn(json: String): List<Release> {
         val releases = JSONArray(json)
@@ -87,15 +104,10 @@ class Updater(
             val lastCheck = Instant.ofEpochMilli(preferences.getLong("checked", 0))
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
             try {
-                val release = JSONObject(get("$RELEASE/version.json"))
-                val newest = release.getLong("versionCode")
+                val newest = getPublished().getLong("versionCode")
                 if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
                 if (newest != triedBuild) forgetFailure()
-                preferences
-                    .edit()
-                    .putLong("checked", now.toEpochMilli())
-                    .putString(RELEASES, release.optJSONArray("releases")?.toString())
-                    .apply()
+                preferences.edit().putLong("checked", now.toEpochMilli()).apply()
                 val ready = readyVersion
                 when {
                     ready == null -> forgetReady()
