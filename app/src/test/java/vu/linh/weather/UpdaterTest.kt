@@ -1,10 +1,12 @@
 package vu.linh.weather
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,6 +38,20 @@ fun androidAnswers(
         .putExtra(PackageInstaller.EXTRA_SESSION_ID, session),
 )
 
+/** The version.json of a build that has the [changes] besides those of the installed one. */
+fun versionJson(
+    context: Context,
+    build: Long,
+    changes: List<String>,
+): String {
+    val installed =
+        context.assets
+            .open("changes.txt")
+            .bufferedReader()
+            .use { it.readLines() }
+    return JSONObject(mapOf("versionCode" to build, "changes" to changes + installed)).toString()
+}
+
 @RunWith(RobolectricTestRunner::class)
 class UpdaterTest {
     private val context = RuntimeEnvironment.getApplication()
@@ -51,6 +67,43 @@ class UpdaterTest {
         assertEquals("1.${installed + 1}", updater(newest = installed + 1).readyVersion)
         assertEquals(1, downloads)
         assertEquals(1, notifications.size())
+    }
+
+    @Test
+    fun `lists what changed since the installed build, without the pull requests' numbers`() {
+        val updater =
+            updater(newest = installed + 1, changes = listOf("Show the wind (#1002)", "Show 7 (or more) days (#1001)"))
+        updater.check()
+        assertEquals(listOf("Show the wind", "Show 7 (or more) days"), updater.releaseNotes)
+        val details =
+            notifications.allNotifications
+                .single()
+                .extras
+                .getCharSequence(Notification.EXTRA_BIG_TEXT)
+        assertEquals("• Show the wind\n• Show 7 (or more) days", details.toString())
+    }
+
+    @Test
+    fun `lists what changed so far while there is no update`() {
+        val updater = updater(newest = installed)
+        updater.check()
+        assertTrue("Keep offering an update that the phone did not install" in updater.releaseNotes)
+    }
+
+    @Test
+    fun `offers a build that changes nothing the person sees`() {
+        val updater = updater(newest = installed + 1)
+        updater.check()
+        assertEquals(emptyList<String>(), updater.releaseNotes)
+        assertEquals(1, notifications.size())
+    }
+
+    @Test
+    fun `updates to a build that doesn't say what changed`() {
+        val silent = updater(newest = installed + 1, versionJson = """{"versionCode":${installed + 1}}""")
+        assertTrue(silent.check())
+        assertEquals("1.${installed + 1}", silent.readyVersion)
+        assertEquals(emptyList<String>(), silent.releaseNotes)
     }
 
     @Test
@@ -150,7 +203,9 @@ class UpdaterTest {
     private fun updater(
         newest: Long,
         downloaded: Long = newest,
-    ) = Updater(context, { """{"versionCode":$newest,"versionName":"1.$newest"}""" }) { _, file ->
+        changes: List<String> = emptyList(),
+        versionJson: String = versionJson(context, newest, changes),
+    ) = Updater(context, { versionJson }) { _, file ->
         downloads++
         file.writeText("build $downloaded")
         // Android reads the build from the file, which Robolectric has to be told.

@@ -26,11 +26,15 @@ enum class Notice(
     private val id = ordinal + 1
     private val channel = name.lowercase()
 
-    /** False, and shows nothing, when the person doesn't allow notifications. It goes away by itself after [lasts]. */
+    /**
+     * False, and shows nothing, when the person doesn't allow notifications. It goes away by itself after [lasts]. The
+     * [details] take the place of the [text] once the person opens it up.
+     */
     fun show(
         context: Context,
         title: String,
         text: String,
+        details: String? = null,
         lasts: Duration? = null,
         onTap: PendingIntent = openApp(context),
     ): Boolean {
@@ -47,6 +51,7 @@ enum class Notice(
                 // The same news again makes no sound. Other news does, because it comes after a cancel.
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
+        if (details != null) builder.setStyle(Notification.BigTextStyle().bigText(details))
         if (lasts != null) builder.setTimeoutAfter(lasts.toMillis())
         notifications.notify(id, builder.build())
         return notifications.areNotificationsEnabled()
