@@ -1,2 +1,3 @@
 The release notes list every version, in plain words
 A simpler look for updates in the settings
+A link to the website at the end of the settings

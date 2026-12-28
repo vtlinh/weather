@@ -121,6 +121,7 @@ class UpdaterTest {
         assertTrue(silent.check())
         assertEquals("1.${installed + 1}", silent.readyVersion)
         assertFalse(silent.releases.any { it.isNew })
+        assertEquals(1, notifications.size())
     }
 
     @Test

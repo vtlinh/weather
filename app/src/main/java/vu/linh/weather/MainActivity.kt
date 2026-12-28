@@ -365,17 +365,20 @@ class MainActivity : Activity() {
 
     /** At once with what is known, and then with the newest version if it can be reached. */
     private fun showReleaseNotes() {
+        val known = updater.releases
         val dialog =
             AlertDialog
                 .Builder(this)
                 // As plain text, without the link's underline.
                 .setTitle(getString(R.string.release_notes))
-                .setMessage(releaseNotes(updater.releases))
+                .setMessage(releaseNotes(known))
                 .setPositiveButton(R.string.close, null)
                 .show()
         // Not after the updates, which can be busy with a download.
-        refreshes.runThenShow(updater::refreshReleases) { worked ->
-            if (worked) dialog.setMessage(releaseNotes(updater.releases))
+        refreshes.runThenShow(updater::refreshReleases) {
+            val newest = updater.releases
+            // The person may have scrolled, which a new text undoes.
+            if (newest != known) dialog.setMessage(releaseNotes(newest))
         }
     }
 

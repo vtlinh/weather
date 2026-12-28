@@ -96,8 +96,8 @@ abstract class ListReleases : DefaultTask() {
             .get()
             .asFile
             .readLines()) {
-            val (version, note) = line.split('\t')
-            releases.getOrPut(version) { mutableListOf() } += note
+            val (oldVersion, note) = line.split('\t')
+            releases.getOrPut(oldVersion) { mutableListOf() } += note
         }
         val json = JsonOutput.toJson(releases.map { (version, notes) -> mapOf("version" to version, "notes" to notes) })
         assets
