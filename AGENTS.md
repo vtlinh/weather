@@ -42,7 +42,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the place switches at once, also offline. The choice holds for all widgets, the app's preview and a tapped day (`WeatherStore.shown`), but
   notifications stay with the main place (`WeatherStore.place`).
 - With following the phone off, nothing may ask Android for a location, in the background either, and a search under way stops
-  (`WeatherUpdater.stopLookingForPhone`). The first favorite is then the main place.
+  (`WeatherUpdater.stopLookingForPhone`). Turning it off makes the first favorite the main place.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.
