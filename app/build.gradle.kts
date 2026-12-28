@@ -92,7 +92,7 @@ abstract class ListReleases : DefaultTask() {
         releases.values.filter { it.isEmpty() }.forEach { it += "Minor bug fixes" }
         // From before CI tagged them.
         for (line in notes
-            .file("until-1.159.tsv")
+            .file("before-tags.tsv")
             .get()
             .asFile
             .readLines()) {

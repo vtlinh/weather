@@ -15,8 +15,7 @@
     <string name="units_and_details">Units and details</string>
     <string name="look">Look</string>
 
-    <string name="use_my_location">Use my location</string>
-    <string name="using_my_location">✓ Using my location</string>
+    <string name="follows_phone">Follow my location</string>
     <string name="location_denied">To use your location, allow it for Weather in the phone\'s settings, or search for a city.</string>
     <string name="location_not_found">Could not find where the phone is. Turn on its location, or search for a city.</string>
     <!-- In place of a city's name. -->
@@ -91,8 +90,9 @@
     <string name="warnings">Severe weather warnings</string>
     <!-- Such as "⚠ Flood Watch", with the weather service's name for it, in English where the app knows that. -->
     <string name="warning_line">⚠ %1$s</string>
-    <string name="warning_until">Until %1$s</string>
-    <string name="warning_from_to">%1$s to %2$s</string>
+    <string name="warning_until">%1$s until %2$s</string>
+    <string name="warning_from">From %1$s</string>
+    <string name="time_tomorrow">%1$s tomorrow</string>
     <plurals name="more_warnings">
         <item quantity="one">%1$d more warning</item>
         <item quantity="other">%1$d more warnings</item>

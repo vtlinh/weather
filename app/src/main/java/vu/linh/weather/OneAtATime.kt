@@ -41,6 +41,12 @@ class OneAtATime(
         }
     }
 
+    /** Interrupts the work that is running, if any. Who waits for it gets false. */
+    @Synchronized
+    fun stop() {
+        last?.answer?.cancel(true)
+    }
+
     private fun runningOne(subject: Any?): Run? =
         last?.takeIf { it.subject == subject && !it.answer.isDone && System.nanoTime() < it.stopAt }
 

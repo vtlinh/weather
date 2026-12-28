@@ -652,8 +652,9 @@ class WeatherWidgetTest {
             event: String,
             severity: Severity,
             inHours: Long,
+            hours: Long = 6,
         ) = SAMPLE_TIME.plus(Duration.ofHours(inHours)).let {
-            Warning(event, severity, it, it.plus(Duration.ofHours(6)), text = "")
+            Warning(event, severity, it, it.plus(Duration.ofHours(hours)), text = "")
         }
 
         fun lineWith(
@@ -671,10 +672,14 @@ class WeatherWidgetTest {
         }
         val flood = warning("Flood Watch", Severity.MODERATE, inHours = -1)
         val storm = warning("Severe Thunderstorm Warning", Severity.SEVERE, inHours = 23)
-        assertEquals("⚠ Flood Watch", lineWith("one", flood))
-        assertEquals("⚠ Severe Thunderstorm Warning +1", lineWith("two", flood, storm))
+        assertEquals("⚠ Flood Watch until 2 PM", lineWith("one", flood))
+        assertEquals("one that has not started", "⚠ Severe Thunderstorm Warning +1", lineWith("two", flood, storm))
+        val longName = warning("Severe Thunderstorm Warning", Severity.SEVERE, inHours = -1)
+        assertEquals("too long with its end", "⚠ Severe Thunderstorm Warning", lineWith("long", longName))
+        val wind = warning("High Wind", Severity.SEVERE, inHours = -1, hours = 30)
+        assertEquals("⚠ High Wind until 2 PM tomorrow +1", lineWith("tomorrow", flood, wind))
         val heat = warning("Onda de Calor", Severity.SEVERE, inHours = -1)
-        assertEquals("⚠ Heat wave", lineWith("translated", heat))
+        assertEquals("⚠ Heat wave until 2 PM", lineWith("translated", heat))
         store.look = WidgetLook(WidgetTheme.LIGHT)
         lineWith("light", flood)
         assertEquals(null, lineWith("later", warning("Heat Advisory", Severity.EXTREME, inHours = 25)))
@@ -690,21 +695,16 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `a tap on the warning opens the first day, and on any other line the app`() {
+    fun `a tap on the warning is like one anywhere else on the widget`() {
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.saveWarnings(
             NEW_YORK,
             listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, SAMPLE_TIME.plus(Duration.ofHours(6)), "")),
         )
-        draw(384f, 118f, "widget-warning-tapped").findViewById<View>(R.id.weather).performClick()
-        val opened = shadowOf(context).nextStartedActivity
-        assertEquals(DayActivity::class.java.name, opened.component?.className)
-        assertEquals(null, opened.dataString)
-
-        store.saveWarnings(NEW_YORK, emptyList())
-        draw(384f, 118f, "widget-warning-over").findViewById<View>(R.id.weather).performClick()
-        assertEquals(MainActivity::class.java.name, shadowOf(context).nextStartedActivity.component?.className)
+        val line = draw(384f, 118f, "widget-warning-tapped").findViewById<View>(R.id.highlights)
+        val tappable = generateSequence(line) { it.parent as? View }.filter(View::hasOnClickListeners)
+        assertEquals(emptyList<View>(), tappable.toList())
     }
 
     @Test
@@ -950,6 +950,38 @@ class WeatherWidgetTest {
         assertEquals("Home", store.shown?.name)
         store.savePhonePlace(NEW_YORK)
         assertEquals("New York, NY", store.shown?.name)
+    }
+
+    @Test
+    fun `shows only the favorites once it no longer follows the phone, also when the first is changed or removed`() {
+        store.pickCity(Place("Paris, France", 48.85, 2.35))
+        store.followPhone()
+        store.stopFollowingPhone()
+        assertEquals("nothing is known, and Paris is over", null, store.shown)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.stopFollowingPhone()
+        assertEquals(listOf("Tap to choose a place"), draw(384f, 118f, "widget-not-following").shownTexts())
+
+        store.followPhone()
+        val home = City(BOSTON, BOSTON.name)
+        store.saveFavorite("Home", home)
+        store.saveFavorite("Vacation home", City(Place("Miami, FL", 25.76, -80.19), "Miami, FL"))
+        store.stopFollowingPhone()
+
+        fun names() = store.places.map(WidgetPlace::name)
+        assertEquals(listOf("Home", "Vacation home"), names())
+        store.showNextPlace()
+        store.saveFavorite("My home", home, store.favorites.first().id)
+        assertEquals("a new name leaves the widget where it is", "Vacation home", store.shown?.name)
+        assertEquals(listOf("My home", "Vacation home"), names())
+        store.removeFavorite(store.favorites.first().id)
+        assertEquals(listOf("Vacation home"), names())
+        store.saveFavorite("Vacation home", home, store.favorites.single().id)
+        assertEquals("the place that moved doesn't stay", listOf(BOSTON), store.places.map(WidgetPlace::place))
+        store.removeFavorite(store.favorites.single().id)
+        assertEquals(emptyList<String>(), names())
     }
 
     @Test
