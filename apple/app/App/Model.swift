@@ -20,6 +20,9 @@ final class Model: NSObject, ObservableObject {
     private let network = NWPathMonitor()
     private let locations = CLLocationManager()
 
+    /// Whether the person changed something while the weather of before was on its way.
+    private var isOutdated = false
+
     /// After a failure, not before this.
     private var retryAt = Date.distantPast
     private static let retryAfter: TimeInterval = 5 * 60
@@ -71,7 +74,10 @@ final class Model: NSObject, ObservableObject {
     }
 
     func refreshIfDue() {
-        if weather.hasPlace && weather.isRefreshDue && Date() >= retryAt { refresh() }
+        guard !isRefreshing && weather.isRefreshDue && Date() >= retryAt else { return }
+        locate()
+        // Without a place there is nothing to refresh yet.
+        if weather.hasPlace { refresh() }
     }
 
     /// With `isAsked`, says how it went.
@@ -85,11 +91,13 @@ final class Model: NSObject, ObservableObject {
             if isAsked { self.status = weather.text(name: isRefreshed ? "weather_refreshed" : "showing_saved_weather") }
             self.changed()
             self.run({ weather.refreshWarnings() }) { self.changed() }
+            if self.isOutdated { self.changedByPerson() }
         }
     }
 
     /// After the person changed a setting or a place.
     func changedByPerson() {
+        isOutdated = isRefreshing
         retryAt = .distantPast
         changed()
         refreshIfDue()
@@ -101,11 +109,7 @@ extension Model: CLLocationManagerDelegate {
     func followLocation() {
         weather.followLocation()
         changedByPerson()
-        if locations.authorizationStatus == .notDetermined {
-            locations.requestWhenInUseAuthorization()
-        } else {
-            locate()
-        }
+        locate()
     }
 
     func stopFollowingLocation() {
