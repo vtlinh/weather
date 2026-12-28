@@ -54,7 +54,7 @@ class WarningAlertTest {
     fun `tells of a warning once, also when it is extended`() {
         store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 9, until = 15)))
         WarningAlert.update(context, at(10))
-        assertEquals(listOf("Flood Watch, Until Wed 3 PM"), shown())
+        assertEquals(listOf("Flood Watch until 3 PM, "), shown())
         assertEquals(Duration.ofHours(5).toMillis(), shadowOf(notifications).allNotifications.single().timeoutAfter)
 
         notifications.cancelAll()
@@ -65,7 +65,7 @@ class WarningAlertTest {
 
         store.saveWarnings(NEW_YORK, listOf(warning("Flood Watch", from = 26, until = 30)))
         WarningAlert.update(context, at(20))
-        assertEquals("another one", listOf("Flood Watch, Thu 2 AM to Thu 6 AM"), shown())
+        assertEquals("another one", listOf("Flood Watch until 6 AM Thursday, From 2 AM Thursday"), shown())
     }
 
     @Test
@@ -75,7 +75,7 @@ class WarningAlertTest {
             listOf(warning("Wind Advisory", 9, 18, Severity.MODERATE), warning("Winter Storm Warning", 12, 30)),
         )
         WarningAlert.update(context, at(10))
-        assertEquals(listOf("Winter Storm Warning, Wed 12 PM to Thu 6 AM · 1 more warning"), shown())
+        assertEquals(listOf("Winter Storm Warning until 6 AM Thursday, From 12 PM · 1 more warning"), shown())
 
         store.saveWarnings(
             NEW_YORK,
@@ -90,7 +90,7 @@ class WarningAlertTest {
             store.warnings.map(Warning::severity),
         )
         WarningAlert.update(context, at(11))
-        assertEquals(listOf("Wind Advisory, Until Wed 6 PM"), shown())
+        assertEquals(listOf("Wind Advisory until 6 PM, "), shown())
     }
 
     @Test
@@ -98,13 +98,32 @@ class WarningAlertTest {
         val heat = warning("Onda de Calor", from = 9, until = 15)
         store.saveWarnings(NEW_YORK, listOf(heat, warning("Ola de calor", from = 9, until = 18)))
         WarningAlert.update(context, at(10))
-        assertEquals("two names for the same", listOf("Heat wave, Until Wed 3 PM"), shown())
+        assertEquals("two names for the same", listOf("Heat wave until 3 PM, "), shown())
 
         notifications.cancelAll()
         store.toldOfWarnings = mapOf("NY SEVERE Onda de Calor" to heat.end)
         store.saveWarnings(NEW_YORK, listOf(heat))
         WarningAlert.update(context, at(11))
         assertEquals("told by its own name before", emptyList<String>(), shown())
+    }
+
+    @Test
+    fun `names the day only when the warning ends on another one`() {
+        val zone = ZoneId.of("America/New_York")
+
+        fun titleAt(
+            now: Instant,
+            until: Int,
+        ) = warning("Flood Watch", from = 9, until).titleUntilEnd(context, now, zone)
+        assertEquals("Flood Watch until 11 PM", titleAt(at(10), until = 23))
+        assertEquals("Flood Watch until 6 AM tomorrow", titleAt(at(23), until = 30))
+        assertEquals("after midnight", "Flood Watch until 6 AM", titleAt(at(24), until = 30))
+        assertEquals("Flood Watch until 6 AM Friday", titleAt(at(10), until = 54))
+
+        fun startAt(hour: Int) = warning("Flood Watch", from = 34, until = 54).startText(context, at(hour), zone)
+        assertEquals("From 10 AM tomorrow", startAt(10))
+        assertEquals("From 10 AM", startAt(24))
+        assertEquals(null, startAt(34))
     }
 
     @Test
@@ -115,11 +134,11 @@ class WarningAlertTest {
         WarningAlert.update(context, at(22))
         assertEquals("the person sleeps", emptyList<String>(), shown())
         WarningAlert.update(context, at(24 + 7))
-        assertEquals(listOf("Heat Advisory, Thu 4 PM to Thu 8 PM"), shown())
+        assertEquals(listOf("Heat Advisory until 8 PM, From 4 PM"), shown())
 
         store.saveWarnings(NEW_YORK, listOf(warning("Tornado Warning", from = 27, until = 28, Severity.EXTREME)))
         WarningAlert.update(context, at(27, 15))
-        assertEquals(listOf("Tornado Warning, Until Thu 4 AM"), shown())
+        assertEquals(listOf("Tornado Warning until 4 AM, "), shown())
     }
 
     @Test
@@ -147,7 +166,7 @@ class WarningAlertTest {
         shadowOf(notifications).setNotificationsEnabled(true)
         notifications.cancelAll()
         WarningAlert.update(context, at(11))
-        assertEquals(listOf("Flood Watch, Until Wed 3 PM"), shown())
+        assertEquals(listOf("Flood Watch until 3 PM, "), shown())
     }
 
     @Test

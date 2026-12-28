@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -62,7 +63,7 @@ class DayActivity : Activity() {
                     .atZone(zone)
                     .toInstant()
             }
-        for (warning in store.warningsFrom(start)) addWarning(warning, warning.timeText(this, now, zone))
+        for (warning in store.warningsFrom(start)) addWarning(warning, now, zone)
         val hours =
             if (isNow) {
                 listOfNotNull(weather.hourAt(now)) + weather.hoursFrom(now, NEXT_HOURS)
@@ -101,12 +102,16 @@ class DayActivity : Activity() {
     /** Its text can be long, and opens with a tap. */
     private fun addWarning(
         warning: Warning,
-        time: String,
+        now: Instant,
+        zone: ZoneId,
     ) {
         val list = findViewById<ViewGroup>(R.id.warnings)
         val view = layoutInflater.inflate(R.layout.day_warning, list, false)
-        view.findViewById<TextView>(R.id.event).text = getString(R.string.warning_line, warning.title)
-        view.findViewById<TextView>(R.id.time).text = time
+        view.findViewById<TextView>(R.id.event).text =
+            getString(R.string.warning_line, warning.titleUntilEnd(this, now, zone))
+        val start = view.findViewById<TextView>(R.id.start)
+        start.text = warning.startText(this, now, zone)
+        start.visibility = if (start.text.isEmpty()) View.GONE else View.VISIBLE
         val text = view.findViewById<TextView>(R.id.text)
         text.text = warning.text
         text.visibility = if (warning.text.isEmpty()) View.GONE else View.VISIBLE

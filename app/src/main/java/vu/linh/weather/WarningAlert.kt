@@ -48,21 +48,43 @@ object WarningAlert {
         Notice.WARNINGS.cancel(context)
         return Notice.WARNINGS.show(
             context,
-            title = worst.title,
-            text = listOfNotNull(worst.timeText(context, now, zone), moreText).joinToString(" · "),
+            title = worst.titleUntilEnd(context, now, zone, saysTomorrow = false),
+            text =
+                listOfNotNull(
+                    worst.startText(context, now, zone, saysTomorrow = false),
+                    moreText,
+                ).joinToString(" · "),
             lasts = Duration.between(now, news.maxOf(Warning::end)),
             onTap = DayActivity.openFirst(context),
         )
     }
 }
 
-/** "Until Thu 3 PM", or "Thu 10 AM to Fri 3 AM" for one that hasn't started. */
-fun Warning.timeText(
+/** "Storm until 3 PM". See [timeAndDayText] for when it names the day. */
+fun Warning.titleUntilEnd(
     context: Context,
     now: Instant,
     zone: ZoneId,
-): String {
-    fun textOf(time: Instant) = LocalDateTime.ofInstant(time, zone).dayAndTimeText(context)
-    if (start <= now) return context.getString(R.string.warning_until, textOf(end))
-    return context.getString(R.string.warning_from_to, textOf(start), textOf(end))
-}
+    saysTomorrow: Boolean = true,
+): String = context.getString(R.string.warning_until, title, textOf(end, context, now, zone, saysTomorrow))
+
+/** "From 10 AM tomorrow", or null when it has started. */
+fun Warning.startText(
+    context: Context,
+    now: Instant,
+    zone: ZoneId,
+    saysTomorrow: Boolean = true,
+): String? =
+    if (start <= now) {
+        null
+    } else {
+        context.getString(R.string.warning_from, textOf(start, context, now, zone, saysTomorrow))
+    }
+
+private fun textOf(
+    time: Instant,
+    context: Context,
+    now: Instant,
+    zone: ZoneId,
+    saysTomorrow: Boolean,
+): String = time.atZone(zone).toLocalDateTime().timeAndDayText(context, now.atZone(zone).toLocalDate(), saysTomorrow)

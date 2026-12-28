@@ -105,6 +105,9 @@ class WeatherWidget : AppWidgetProvider() {
         private const val TEMPERATURE_WEIGHT = 48f
         private const val TEMPERATURE_WIDTH_WEIGHT = 21f
 
+        /** In the same weights. The line shrinks to fit, so a longer one would be too small to read. */
+        private const val MAX_WARNING_WIDTH = 200f
+
         /** Text sizes are rounded, which must not make the text too wide for its place. */
         private const val WIDTH_MARGIN = 1.03f
 
@@ -287,7 +290,7 @@ class WeatherWidget : AppWidgetProvider() {
                 if (warnings.isEmpty()) {
                     weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS).joinToString(" · ")
                 } else {
-                    warningLine(context, warnings)
+                    warningLine(context, warnings, now, weather.zone)
                 }
             if (warnings.isEmpty()) {
                 look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
@@ -300,8 +303,6 @@ class WeatherWidget : AppWidgetProvider() {
             views.setVisible(R.id.highlights_end, isShort)
             val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
             views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
-            val onTap = if (warnings.isEmpty()) openApp(context) else DayActivity.openFirst(context)
-            views.setOnClickPendingIntent(R.id.weather, onTap)
 
             val home = if (store.homeWhenAway == null) null else store.homeForecast
             val showsHome = home != null && home.covers(now)
@@ -439,14 +440,22 @@ class WeatherWidget : AppWidgetProvider() {
             return Bitmap.createBitmap(ceil(width * scale).toInt(), (height * scale).toInt(), Bitmap.Config.ALPHA_8)
         }
 
-        /** The worst one, and how many others there are. */
+        /** The worst one, when it ends unless that makes the line too long to read, and how many others there are. */
         private fun warningLine(
             context: Context,
             warnings: List<Warning>,
+            now: Instant,
+            zone: ZoneId,
         ): String {
-            val titles = warnings.map(Warning::title).distinct()
-            val line = context.getString(R.string.warning_line, titles.first())
-            return if (titles.size == 1) line else "$line +${titles.size - 1}"
+            val worst = warnings.first()
+            val others = warnings.distinctBy(Warning::title).size - 1
+
+            fun lineOf(title: String): String {
+                val line = context.getString(R.string.warning_line, title)
+                return if (others == 0) line else "$line +$others"
+            }
+            val line = lineOf(worst.titleUntilEnd(context, now, zone))
+            return if (widthOf(line, HIGHLIGHTS_WEIGHT) <= MAX_WARNING_WIDTH) line else lineOf(worst.title)
         }
 
         /** In dp, how high the widget is meant to be. */
