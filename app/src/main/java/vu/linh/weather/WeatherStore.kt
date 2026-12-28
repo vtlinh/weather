@@ -286,6 +286,22 @@ class WeatherStore(
         get() = preferences.getBoolean("colors_line_by_weather", true)
         set(value) = preferences.edit().putBoolean("colors_line_by_weather", value).apply()
 
+    /** The color of each kind of weather in that curve. What isn't in a new map gets its standard one back. */
+    var lineColors: Map<LineColor, Int>
+        get() = LineColor.entries.associateWith { preferences.getInt("line_color_${it.name}", it.standard) }
+        set(value) {
+            val editor = preferences.edit()
+            for (kind in LineColor.entries) {
+                val color = value[kind]?.takeIf { it != kind.standard }
+                if (color == null) {
+                    editor.remove("line_color_${kind.name}")
+                } else {
+                    editor.putInt("line_color_${kind.name}", color)
+                }
+            }
+            editor.apply()
+        }
+
     /** Whether the hours have weather icons. They do in any case when no colored curve shows the weather. */
     var showsHourIcons: Boolean
         get() = preferences.getBoolean("shows_hour_icons", true)
@@ -295,6 +311,16 @@ class WeatherStore(
     var showsSunTimes: Boolean
         get() = preferences.getBoolean("shows_sun_times", true)
         set(value) = preferences.edit().putBoolean("shows_sun_times", value).apply()
+
+    /** Whether the widget has a button that gets new weather at once. */
+    var showsRefreshButton: Boolean
+        get() = preferences.getBoolean("shows_refresh_button", false)
+        set(value) = preferences.edit().putBoolean("shows_refresh_button", value).apply()
+
+    /** Whether the widget has a button that opens the app. */
+    var showsSettingsButton: Boolean
+        get() = preferences.getBoolean("shows_settings_button", false)
+        set(value) = preferences.edit().putBoolean("shows_settings_button", value).apply()
 
     var look: WidgetLook
         get() =

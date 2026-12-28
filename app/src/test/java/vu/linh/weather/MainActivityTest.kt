@@ -798,6 +798,30 @@ class MainActivityTest {
     }
 
     @Test
+    fun `the widget has its buttons only when chosen, and refreshes here, too`() {
+        val store = WeatherStore(RuntimeEnvironment.getApplication())
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        val activity = offlineActivity().setup().get()
+        for ((id, button) in listOf(
+            R.id.refresh_button to R.id.refresh,
+            R.id.settings_button to R.id.open_settings,
+        )) {
+            assertFalse(activity.findViewById<View>(button).isShown)
+            activity.findViewById<Switch>(id).performClick()
+            assertTrue(activity.findViewById<View>(button).isShown)
+        }
+        assertTrue(store.showsRefreshButton && store.showsSettingsButton)
+
+        val answers = LinkedBlockingQueue<Boolean>()
+        activity.getWeather = answers::take
+        activity.findViewById<View>(R.id.refresh).performClick()
+        assertNotNull("turns", activity.findViewById<View>(R.id.refresh_movement))
+        answers.put(true)
+        waitUntil { activity.findViewById<View>(R.id.refresh_movement) == null }
+    }
+
+    @Test
     fun `remembers what the timeline shows, which is everything at first`() {
         val activity = offlineActivity().setup().get()
         // The last one first, because without the line there is no choice of its colors and of the icons.
@@ -812,7 +836,66 @@ class MainActivityTest {
         assertFalse(WeatherStore(activity).colorsLineByWeather)
         assertFalse(activity.findViewById<View>(R.id.hour_icons).isShown)
         assertFalse(activity.findViewById<View>(R.id.line_colors).isShown)
+        assertFalse(activity.findViewById<View>(R.id.edit_line_colors).isShown)
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun `lets the person pick the color of each kind of weather`() = checkLineColors("light")
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-night-xhdpi")
+    fun `lets the person pick the color of each kind of weather in the dark`() = checkLineColors("dark")
+
+    private fun checkLineColors(name: String) {
+        val activity = offlineActivity().setup().get()
+        val store = WeatherStore(activity)
+        activity.findViewById<View>(R.id.edit_line_colors).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val list = ShadowDialog.getLatestDialog() as AlertDialog
+        val rows = list.findViewById<ViewGroup>(R.id.line_color_list)
+        assertEquals(LineColor.entries.size, rows.childCount)
+        list.saveScreenshot("app-line-colors-$name")
+
+        fun open(kind: LineColor): AlertDialog {
+            rows.getChildAt(kind.ordinal).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            return ShadowDialog.getLatestDialog() as AlertDialog
+        }
+
+        // Saved unchanged, it stays exactly the same.
+        open(LineColor.HEAVY_RAIN)
+        press(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(LineColor.entries.associateWith(LineColor::standard), store.lineColors)
+
+        open(LineColor.HEAVY_RAIN).findViewById<ViewGroup>(R.id.ready_colors).getChildAt(0).performClick()
+        press(AlertDialog.BUTTON_NEGATIVE)
+        assertEquals(LineColor.HEAVY_RAIN.standard, store.lineColors[LineColor.HEAVY_RAIN])
+
+        open(LineColor.HEAVY_RAIN).findViewById<ViewGroup>(R.id.ready_colors).getChildAt(0).performClick()
+        press(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(LineColor.SUNNY.standard, store.lineColors[LineColor.HEAVY_RAIN])
+
+        val picker = open(LineColor.SNOW)
+        for (id in listOf(R.id.hue, R.id.saturation, R.id.brightness)) {
+            val bar = picker.findViewById<SeekBar>(id)
+            assertEquals("The bar has room for its colors", bar.height, bar.progressDrawable.bounds.height())
+        }
+        picker.saveScreenshot("app-color-picker-opened-$name")
+        // White has no hue of its own, so that a slide on that bar gives it a full color.
+        val hue = picker.findViewById<SeekBar>(R.id.hue)
+        hue.progress = 120
+        shadowOf(hue).onSeekBarChangeListener.onProgressChanged(hue, 120, true)
+        picker.saveScreenshot("app-color-picker-$name")
+        press(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(Color.GREEN, store.lineColors[LineColor.SNOW])
+
+        list.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        assertTrue(list.isShowing)
+        assertEquals(LineColor.entries.associateWith(LineColor::standard), store.lineColors)
+    }
+
+    private fun AlertDialog.saveScreenshot(name: String) = checkNotNull(window).decorView.saveScreenshot(name)
 
     @Test
     fun `remembers the units, and offers a refresh only once there is a place`() {

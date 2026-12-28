@@ -124,7 +124,7 @@
     <style name="UpdateDetail">
         <item name="android:layout_height">wrap_content</item>
         <item name="android:paddingTop">4dp</item>
-        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textColor">@color/on_tonal</item>
         <item name="android:textSize">16sp</item>
     </style>
 
@@ -165,6 +165,15 @@
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_gravity">center</item>
         <item name="android:autoStart">true</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <!-- As high as the widget's first line, at the end of its button. -->
+    <style name="WidgetButtonSign" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_gravity">end</item>
+        <item name="android:adjustViewBounds">true</item>
         <item name="android:importantForAccessibility">no</item>
     </style>
 

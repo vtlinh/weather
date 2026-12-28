@@ -42,7 +42,7 @@ jobs:
       - run: |
           cp app/build/outputs/apk/release/app-release.apk weather.apk
           unzip -p weather.apk assets/releases.json > releases.json
-          # Version 1.159 alone reads "changes".
+          # Versions 1.159 to 1.174 read "changes" instead.
           jq --slurpfile releases releases.json \
             '.elements[0] | {versionCode, versionName, releases: $releases[0], changes: $releases[0][0].notes}' \
             app/build/outputs/apk/release/output-metadata.json > version.json

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- While new weather is on its way. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/refresh_movement"
+    style="@style/IconMovement"
+    android:layout_gravity="end"
+    android:flipInterval="1000"
+    android:inAnimation="@anim/refresh_turning">
+
+    <ImageView
+        android:id="@+id/refresh_sign"
+        style="@style/WidgetButtonSign"
+        tools:ignore="ContentDescription" />
+</ViewFlipper>

@@ -260,6 +260,22 @@
                     android:layout_height="wrap_content"
                     android:text="@string/line_colors" />
 
+                <LinearLayout
+                    android:id="@+id/line_colors_row"
+                    style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:text="@string/line_color_list" />
+
+                    <Button
+                        android:id="@+id/edit_line_colors"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/edit_line_colors"
+                        android:text="@string/edit" />
+                </LinearLayout>
+
                 <Switch
                     android:id="@+id/hour_icons"
                     android:layout_width="match_parent"
@@ -271,6 +287,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/sun_times" />
+
+                <Switch
+                    android:id="@+id/refresh_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/refresh_button" />
+
+                <Switch
+                    android:id="@+id/settings_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_button" />
             </LinearLayout>
 
             <TextView
@@ -418,45 +446,51 @@
                     android:id="@+id/refresh_status"
                     style="@style/Status" />
 
+                <!-- One big button, with a link of its own in it. -->
                 <LinearLayout
                     android:id="@+id/update"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="?android:attr/selectableItemBackground"
+                    android:layout_marginVertical="8dp"
+                    android:background="@drawable/button"
+                    android:backgroundTint="@color/tonal"
                     android:clickable="true"
                     android:focusable="true"
                     android:orientation="vertical"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp">
+                    android:paddingHorizontal="20dp"
+                    android:paddingTop="16dp">
 
                     <TextView
                         android:id="@+id/update_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:textColor="@color/text_primary"
+                        android:textColor="@color/on_tonal"
                         android:textSize="20sp" />
 
                     <TextView
                         android:id="@+id/update_action"
                         style="@style/UpdateDetail"
                         android:layout_width="match_parent" />
+
+                    <!-- High enough to be hit, with its text right below the line above. -->
+                    <TextView
+                        android:id="@+id/release_notes"
+                        style="@style/UpdateDetail"
+                        android:layout_width="wrap_content"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:minHeight="48dp"
+                        android:text="@string/release_notes" />
+
+                    <TextView
+                        android:id="@+id/update_status"
+                        style="@style/Status"
+                        android:layout_marginBottom="16dp"
+                        android:padding="0dp"
+                        android:textColor="@color/on_tonal" />
                 </LinearLayout>
-
-                <!-- High enough to be hit, with its text right below the line above. -->
-                <TextView
-                    android:id="@+id/release_notes"
-                    style="@style/UpdateDetail"
-                    android:layout_width="wrap_content"
-                    android:background="?android:attr/selectableItemBackground"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:minHeight="48dp"
-                    android:text="@string/release_notes" />
-
-                <TextView
-                    android:id="@+id/update_status"
-                    style="@style/Status" />
             </LinearLayout>
 
             <Button
