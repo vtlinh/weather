@@ -464,6 +464,13 @@
                     android:id="@+id/update_status"
                     style="@style/Status" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/feature_request"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/feature_request" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

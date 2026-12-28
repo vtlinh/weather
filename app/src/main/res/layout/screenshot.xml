@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One of the pictures that go with a feature request, and what removes it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <ImageView
+        android:id="@+id/screenshot"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/screenshot"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/screenshot" />
+
+    <Button
+        android:id="@+id/remove_screenshot"
+        style="@style/TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/remove_screenshot"
+        android:minWidth="48dp"
+        android:text="@string/remove_sign" />
+</LinearLayout>

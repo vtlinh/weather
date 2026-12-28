@@ -24,6 +24,17 @@ fun httpDownload(
     Unit
 }
 
+/** Sends [json] to [url]. Blocking; throws [IOException] unless the server took it. */
+fun httpPost(
+    url: String,
+    json: String,
+) = request(url) { connection ->
+    connection.doOutput = true
+    connection.setRequestProperty("Content-Type", "application/json")
+    connection.outputStream.use { it.write(json.toByteArray()) }
+    connection.requireOk()
+}
+
 private fun <T> request(
     url: String,
     read: (HttpURLConnection) -> T,
