@@ -74,13 +74,16 @@ test("refuses what the app doesn't send", async () => {
     wish({ user: undefined }),
     wish({ text: " " }),
     wish({ text: "x".repeat(4001) }),
+    wish({ text: "Show\0the tides" }),
     wish({ phone: null }),
     wish({ phone: { model: { nested: true } } }),
     wish({ screenshots: [WEBP, WEBP, WEBP, WEBP] }),
     wish({ screenshots: [Buffer.from("<svg/>").toString("base64")] }),
     wish({ screenshots: [large] }),
+    wish({ screenshots: [`${WEBP}A`] }),
   ];
   for (const body of refused) assert.equal((await send(body)).status, 400, JSON.stringify(body).slice(0, 100));
+  assert.equal((await send("x".repeat(1_700_001))).status, 413);
   assert.equal(await count("feature_requests"), 0);
   assert.equal((await see("")).status, 404);
 });

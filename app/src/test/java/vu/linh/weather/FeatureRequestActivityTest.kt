@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Looper
 import android.view.View
@@ -78,14 +79,14 @@ class FeatureRequestActivityTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
     fun `the settings lead to it`() {
         val settings = Robolectric.buildActivity(MainActivity::class.java)
         settings.get().get = { throw IOException("offline") }
-        settings
-            .setup()
-            .get()
-            .findViewById<View>(R.id.feature_request)
-            .performClick()
+        val button = settings.setup().get().findViewById<View>(R.id.feature_request)
+        button.requestRectangleOnScreen(Rect(0, 0, button.width, button.height), true)
+        button.rootView.saveScreenshot("feature-request-button")
+        button.performClick()
         val opened = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
         assertEquals(FeatureRequestActivity::class.java.name, opened.component?.className)
         settings.destroy()
@@ -179,18 +180,18 @@ class FeatureRequestActivityTest {
     }
 
     @Test
-    fun `keeps the draft when the phone is turned`() {
+    fun `keeps the draft when Android closes it meanwhile`() {
         val activity = open()
         activity.type("Show the tides")
         activity.pick(listOf(picture("kept", 100, 100)))
         val before = sentBy(activity)
 
         controller.recreate()
-        val turned = controller.get()
-        turned.post = activity.post
-        turned.finishWork()
-        assertEquals(1, turned.findViewById<ViewGroup>(R.id.screenshots).childCount)
-        assertArrayEquals(before, sentBy(turned))
+        val reopened = controller.get()
+        reopened.post = activity.post
+        reopened.finishWork()
+        assertEquals(1, reopened.findViewById<ViewGroup>(R.id.screenshots).childCount)
+        assertArrayEquals(before, sentBy(reopened))
     }
 
     /** The first screenshot that a request now would have. */

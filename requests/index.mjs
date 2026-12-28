@@ -23,8 +23,9 @@ export default {
 };
 
 async function store(request) {
-  if (Number(request.headers.get("content-length")) > MAX_BODY) return new Response("Too large", { status: 413 });
-  const wish = parse(await request.text());
+  const body = await read(request);
+  if (body === null) return new Response("Too large", { status: 413 });
+  const wish = parse(body);
   if (!wish) return new Response("Not a feature request", { status: 400 });
 
   const [{ is_stored: isStored }] = await query(
@@ -48,6 +49,18 @@ async function store(request) {
   return isStored ? new Response("Stored") : new Response("Too many requests", { status: 429 });
 }
 
+/** What was sent, or null when that is more than the app ever sends. Counts it, because its length isn't always given. */
+async function read(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_BODY) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString();
+}
+
 /** What the app sent, or null when it isn't something that the app sends. */
 function parse(body) {
   let wish;
@@ -56,7 +69,9 @@ function parse(body) {
   } catch {
     return null;
   }
-  const isText = (value, max) => typeof value === "string" && value.trim() !== "" && value.length <= max;
+  // Postgres can't store the character 0.
+  const isText = (value, max) =>
+    typeof value === "string" && value.trim() !== "" && value.length <= max && !value.includes("\0");
   const { id, user, text, phone, screenshots } = wish ?? {};
   if (!UUID.test(id) || !UUID.test(user) || !isText(text, MAX_TEXT)) return null;
 
@@ -70,7 +85,7 @@ function parse(body) {
 }
 
 function isWebP(base64) {
-  if (typeof base64 !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return false;
+  if (typeof base64 !== "string" || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return false;
   const image = Buffer.from(base64, "base64");
   return (
     image.length <= MAX_SCREENSHOT_BYTES && image.toString("latin1", 0, 4) === "RIFF" && image.toString("latin1", 8, 12) === "WEBP"
@@ -96,6 +111,10 @@ async function query(sql, params) {
     headers: { "Neon-Connection-String": url },
     body: JSON.stringify({ query: sql, params }),
   });
-  if (!answer.ok) throw new Error(`The database answered ${answer.status}: ${await answer.text()}`);
+  if (!answer.ok) {
+    // Only for the log: who asked must not see it.
+    console.error(answer.status, await answer.text());
+    throw new Error("The database refused");
+  }
   return (await answer.json()).rows;
 }

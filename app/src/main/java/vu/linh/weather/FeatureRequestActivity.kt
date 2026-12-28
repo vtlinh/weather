@@ -103,6 +103,7 @@ class FeatureRequestActivity : Activity() {
             view.findViewById<ImageView>(R.id.screenshot).setImageBitmap(thumbnails[screenshot])
             view.findViewById<View>(R.id.remove_screenshot).setOnClickListener {
                 screenshots -= screenshot
+                thumbnails -= screenshot
                 status.show(null)
                 showScreenshots()
             }
