@@ -15,8 +15,7 @@
     <string name="units_and_details">Units and details</string>
     <string name="look">Look</string>
 
-    <string name="use_my_location">Use my location</string>
-    <string name="using_my_location">✓ Using my location</string>
+    <string name="follows_phone">Follow my location</string>
     <string name="location_denied">To use your location, allow it for Weather in the phone\'s settings, or search for a city.</string>
     <string name="location_not_found">Could not find where the phone is. Turn on its location, or search for a city.</string>
     <!-- In place of a city's name. -->

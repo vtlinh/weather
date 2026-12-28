@@ -81,13 +81,30 @@ class WeatherStore(
 
     fun pickCity(city: Place) {
         favoriteShown = null
-        if (city == place && !followsPhone) return
-        forgetForecast()
+        if (city != place) forgetForecast()
         preferences
             .edit()
             .putBoolean("follows_phone", false)
             .putString("city", city.toJson().toString())
             .apply()
+    }
+
+    /** Goes on with the first favorite. Without one, it stays where the phone was last. */
+    fun stopFollowingPhone() {
+        if (!followsPhone) return
+        val next = favorites.firstOrNull()?.city?.place ?: place
+        // A city picked before the phone was followed doesn't come back.
+        if (next ==
+            null
+        ) {
+            preferences
+                .edit()
+                .putBoolean("follows_phone", false)
+                .remove("city")
+                .apply()
+        } else {
+            pickCity(next)
+        }
     }
 
     /** The old place's weather must not stand in for the new one's, however long that takes to arrive. */
@@ -126,11 +143,15 @@ class WeatherStore(
             if (old.city.place != city.place) forgetWeatherOf(old.id)
         }
         // Who follows no phone and picked no city has the first favorite as the main place, also when that moves.
-        if (!followsPhone && (place == null || place == old?.city?.place)) pickCity(city.place)
+        val isMain = place == null || (place == old?.city?.place && place != city.place)
+        if (!followsPhone && isMain) pickCity(city.place)
     }
 
     fun removeFavorite(id: Int) {
-        saveFavorites(favorites.filter { it.id != id })
+        val (removed, others) = favorites.partition { it.id == id }
+        saveFavorites(others)
+        val isMain = !followsPhone && removed.any { it.city.place == place }
+        if (isMain) others.firstOrNull()?.let { pickCity(it.city.place) }
         if (favoriteShown == id) favoriteShown = null
         if (idShownWhenAway == id) idShownWhenAway = null
         forgetWeatherOf(id)

@@ -953,6 +953,35 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `shows only the favorites once it no longer follows the phone, also when the first is changed or removed`() {
+        store.pickCity(Place("Paris, France", 48.85, 2.35))
+        store.followPhone()
+        store.stopFollowingPhone()
+        assertEquals("nothing is known, and Paris is over", null, store.shown)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.stopFollowingPhone()
+        assertEquals("where the phone was last", NEW_YORK, store.place)
+        assertEquals("with its weather", NEW_YORK.name, store.shownForecast?.placeName)
+
+        store.followPhone()
+        val home = City(BOSTON, BOSTON.name)
+        store.saveFavorite("Home", home)
+        store.saveFavorite("Vacation home", City(Place("Miami, FL", 25.76, -80.19), "Miami, FL"))
+        store.stopFollowingPhone()
+
+        fun names() = store.places.map(WidgetPlace::name)
+        assertEquals(listOf("Home", "Vacation home"), names())
+        store.showNextPlace()
+        store.saveFavorite("My home", home, store.favorites.first().id)
+        assertEquals("a new name leaves the widget where it is", "Vacation home", store.shown?.name)
+        assertEquals(listOf("My home", "Vacation home"), names())
+        store.removeFavorite(store.favorites.first().id)
+        assertEquals(listOf("Vacation home"), names())
+    }
+
+    @Test
     fun `makes a favorite of the home that an older version saved`() {
         val old = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
         val home = BOSTON.toJson().toString()

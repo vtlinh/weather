@@ -1,5 +1,7 @@
 package vu.linh.weather
 
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.AlertDialog
 import android.app.NotificationManager
@@ -479,6 +481,48 @@ class MainActivityTest {
         assertTrue(isDone())
     }
 
+    @Test
+    @Config(qualifiers = "w360dp-h1100dp-xhdpi")
+    fun `follows the phone only while that is on`() {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.askedPhoneAt = Instant.now()
+        val boston = Place("Boston, MA", 42.36, -71.06)
+        store.saveFavorite("Home", City(boston, boston.name))
+        store.saveFavorite("Vacation home", City(Place("Miami, FL", 25.76, -80.19), "Miami, FL"))
+        val activity = offlineActivity().create()
+        activity.get().getWeather = { true }
+        activity.get().findPhone = { throw AssertionError("looked for the phone") }
+        activity.start().resume().visible()
+        val switch = activity.get().findViewById<Switch>(R.id.follows_phone)
+        assertTrue(switch.isChecked)
+        activity
+            .get()
+            .window.decorView
+            .saveScreenshot("app-follows-phone")
+
+        switch.performClick()
+        assertFalse(store.followsPhone)
+        assertEquals(listOf("Home", "Vacation home"), store.places.map(WidgetPlace::name))
+        assertEquals("what notifications are about", boston, store.place)
+        assertTrue(WeatherUpdater.followPhone(application, { "" }) { throw AssertionError("looked for the phone") })
+
+        // Not allowed yet, and the person refuses.
+        switch.performClick()
+        val request = shadowOf(activity.get()).lastRequestedPermission
+        activity.get().onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(-1, -1))
+        assertFalse(switch.isChecked)
+        assertFalse(store.followsPhone)
+
+        shadowOf(application).grantPermissions(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION)
+        activity.get().findPhone = {}
+        switch.performClick()
+        assertTrue(store.followsPhone)
+    }
+
     private fun typeFavorite(
         activity: MainActivity,
         address: String,
@@ -727,7 +771,7 @@ class MainActivityTest {
         screen.saveScreenshot(screenshot)
 
         val shown = screen.descendants().filterIsInstance<TextView>().filter(View::isShown)
-        assertTrue(shown.any { it.id == R.id.search } && shown.any { it.id == R.id.use_my_location })
+        assertTrue(shown.any { it.id == R.id.search } && shown.any { it.id == R.id.follows_phone })
         for (view in shown.filter { it.text.isNotEmpty() }) {
             val visible = Rect()
             // Scrolls there if need be, as the person would.

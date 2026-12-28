@@ -59,6 +59,9 @@ object WeatherUpdater {
         return searches.run(null) { fetchWhereFound(context, store, get, find()) }
     }
 
+    /** For when the person no longer wants the phone's place. It also turns GPS off, which can be on for a minute. */
+    fun stopLookingForPhone() = searches.stop()
+
     private fun fetchWhereFound(
         context: Context,
         store: WeatherStore,

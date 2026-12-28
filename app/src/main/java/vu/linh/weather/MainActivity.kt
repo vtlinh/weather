@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
+    private val followsPhone by lazy { findViewById<Switch>(R.id.follows_phone) }
     private val refreshStatus by lazy { findViewById<TextView>(R.id.refresh_status) }
 
     /** Held here, because Android itself only holds it weakly. */
@@ -88,11 +89,17 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        findViewById<View>(R.id.use_my_location).setOnClickListener {
-            if (phoneLocation.isAllowedPrecisely) {
-                followPhone()
-            } else {
-                requestPermissions(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
+        followsPhone.isChecked = store.followsPhone
+        followsPhone.setOnCheckedChangeListener { _, isChecked ->
+            when {
+                // It only shows what is already so.
+                isChecked == store.followsPhone -> Unit
+
+                !isChecked -> stopFollowingPhone()
+
+                phoneLocation.isAllowedPrecisely -> followPhone()
+
+                else -> requestPermissions(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
             }
         }
         findViewById<View>(R.id.allow_always).setOnClickListener {
@@ -417,6 +424,7 @@ class MainActivity : Activity() {
         when (requestCode) {
             REQUEST_LOCATION -> {
                 if (phoneLocation.isAllowed) followPhone() else status.say(R.string.location_denied)
+                followsPhone.isChecked = store.followsPhone
             }
 
             REQUEST_NOTIFICATIONS_OR_SETTINGS -> {
@@ -433,6 +441,14 @@ class MainActivity : Activity() {
     private fun followPhone() {
         store.followPhone()
         refresh()
+    }
+
+    private fun stopFollowingPhone() {
+        store.stopFollowingPhone()
+        WeatherUpdater.stopLookingForPhone()
+        status.say(null)
+        WeatherWidget.redrawAll(this)
+        if (store.isRefreshDue()) refresh() else showWeather()
     }
 
     /** Not each time the person opens the app, but as often as they chose. */
@@ -538,8 +554,6 @@ class MainActivity : Activity() {
             showWeather()
         }
         showRefreshing()
-        findViewById<TextView>(R.id.use_my_location)
-            .setText(if (store.followsPhone) R.string.using_my_location else R.string.use_my_location)
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
         findViewById<View>(R.id.allow_always_group).visibility = if (canAskForMore) View.VISIBLE else View.GONE
         findViewById<View>(R.id.allow_notifications_group).visibility = if (mayNotify()) View.GONE else View.VISIBLE
@@ -639,6 +653,8 @@ class MainActivity : Activity() {
         if (text.isEmpty()) return
         searchCityOrAddress(text) {
             store.pickCity(it.place)
+            WeatherUpdater.stopLookingForPhone()
+            followsPhone.isChecked = false
             search.text.clear()
             refresh()
         }

@@ -61,12 +61,12 @@
 
             <LinearLayout style="@style/Card">
 
-                <Button
-                    android:id="@+id/use_my_location"
+                <Switch
+                    android:id="@+id/follows_phone"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginVertical="8dp"
-                    android:text="@string/use_my_location" />
+                    android:saveEnabled="false"
+                    android:text="@string/follows_phone" />
 
                 <LinearLayout
                     android:id="@+id/allow_always_group"

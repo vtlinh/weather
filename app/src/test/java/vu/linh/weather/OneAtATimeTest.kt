@@ -8,6 +8,7 @@ import org.junit.Test
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class OneAtATimeTest {
@@ -69,6 +70,33 @@ class OneAtATimeTest {
         }
         assertFalse(runs.run("New York", hang))
         assertTrue(runs.run("New York") { true })
+    }
+
+    @Test
+    fun `stops the one that is running, which can clean up`() {
+        val runs = OneAtATime(Duration.ofSeconds(20))
+        runs.stop()
+        val started = CountDownLatch(1)
+        val cleaned = CountDownLatch(1)
+        val callers = Executors.newCachedThreadPool()
+        val running =
+            callers.submit<Boolean> {
+                runs.run(null) {
+                    started.countDown()
+                    try {
+                        CountDownLatch(1).await()
+                        true
+                    } finally {
+                        cleaned.countDown()
+                    }
+                }
+            }
+        started.await()
+        runs.stop()
+        assertFalse(running.get())
+        assertTrue(cleaned.await(10, TimeUnit.SECONDS))
+        assertTrue("a new one afterwards", runs.run(null) { true })
+        callers.shutdown()
     }
 
     @Test
