@@ -89,22 +89,20 @@ class WeatherStore(
             .apply()
     }
 
-    /** Goes on with the first favorite. Without one, it stays where the phone was last. */
     fun stopFollowingPhone() {
-        if (!followsPhone) return
-        val next = favorites.firstOrNull()?.city?.place ?: place
-        // A city picked before the phone was followed doesn't come back.
-        if (next ==
-            null
-        ) {
-            preferences
-                .edit()
-                .putBoolean("follows_phone", false)
-                .remove("city")
-                .apply()
-        } else {
-            pickCity(next)
-        }
+        if (followsPhone) goOnWithFavorites()
+    }
+
+    /** Has the first favorite as the main place. Without one, the person has to choose a place again. */
+    private fun goOnWithFavorites() {
+        val first = favorites.firstOrNull()
+        if (first != null) return pickCity(first.city.place)
+        forgetForecast()
+        preferences
+            .edit()
+            .putBoolean("follows_phone", false)
+            .remove("city")
+            .apply()
     }
 
     /** The old place's weather must not stand in for the new one's, however long that takes to arrive. */
@@ -150,8 +148,7 @@ class WeatherStore(
     fun removeFavorite(id: Int) {
         val (removed, others) = favorites.partition { it.id == id }
         saveFavorites(others)
-        val isMain = !followsPhone && removed.any { it.city.place == place }
-        if (isMain) others.firstOrNull()?.let { pickCity(it.city.place) }
+        if (!followsPhone && removed.any { it.city.place == place }) goOnWithFavorites()
         if (favoriteShown == id) favoriteShown = null
         if (idShownWhenAway == id) idShownWhenAway = null
         forgetWeatherOf(id)

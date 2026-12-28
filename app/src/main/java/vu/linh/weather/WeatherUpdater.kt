@@ -55,8 +55,8 @@ object WeatherUpdater {
         find: () -> Place? = PhoneLocation(context, get)::find,
     ): Boolean {
         val store = WeatherStore(context)
-        if (!store.followsPhone) return true
-        return searches.run(null) { fetchWhereFound(context, store, get, find()) }
+        // Asked only once it runs, so that the person can't turn it off in between.
+        return searches.run(null) { !store.followsPhone || fetchWhereFound(context, store, get, find()) }
     }
 
     /** For when the person no longer wants the phone's place. It also turns GPS off, which can be on for a minute. */

@@ -962,8 +962,7 @@ class WeatherWidgetTest {
         store.savePhonePlace(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.stopFollowingPhone()
-        assertEquals("where the phone was last", NEW_YORK, store.place)
-        assertEquals("with its weather", NEW_YORK.name, store.shownForecast?.placeName)
+        assertEquals(listOf("Tap to choose a place"), draw(384f, 118f, "widget-not-following").shownTexts())
 
         store.followPhone()
         val home = City(BOSTON, BOSTON.name)
@@ -979,6 +978,10 @@ class WeatherWidgetTest {
         assertEquals(listOf("My home", "Vacation home"), names())
         store.removeFavorite(store.favorites.first().id)
         assertEquals(listOf("Vacation home"), names())
+        store.saveFavorite("Vacation home", home, store.favorites.single().id)
+        assertEquals("the place that moved doesn't stay", listOf(BOSTON), store.places.map(WidgetPlace::place))
+        store.removeFavorite(store.favorites.single().id)
+        assertEquals(emptyList<String>(), names())
     }
 
     @Test

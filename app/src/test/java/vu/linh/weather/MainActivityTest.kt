@@ -51,8 +51,11 @@ import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -504,7 +507,23 @@ class MainActivityTest {
             .window.decorView
             .saveScreenshot("app-follows-phone")
 
+        // As the background does.
+        val isLooking = CountDownLatch(1)
+        val isStopped = CountDownLatch(1)
+        thread {
+            WeatherUpdater.followPhone(application, { "" }) {
+                isLooking.countDown()
+                try {
+                    CountDownLatch(1).await()
+                    null
+                } finally {
+                    isStopped.countDown()
+                }
+            }
+        }
+        assertTrue(isLooking.await(10, TimeUnit.SECONDS))
         switch.performClick()
+        assertTrue("and GPS with it", isStopped.await(10, TimeUnit.SECONDS))
         assertFalse(store.followsPhone)
         assertEquals(listOf("Home", "Vacation home"), store.places.map(WidgetPlace::name))
         assertEquals("what notifications are about", boston, store.place)
