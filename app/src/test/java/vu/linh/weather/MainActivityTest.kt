@@ -57,7 +57,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
+
+private val NEWER =
+    listOf(
+        Release("1.1002", listOf("See how strong the wind blows in each of the next hours", "Minor bug fixes")),
+        Release("1.1001", listOf("The widget can show the tides")),
+    )
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
@@ -122,36 +129,54 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
-    fun `the release notes say what an update changes`() {
-        val application = RuntimeEnvironment.getApplication()
+    fun `the release notes list every version, new ones first`() {
         val soFar = openReleaseNotes("release-notes-so-far-dark")
-        assertTrue("Keep offering an update that the phone did not install" in soFar)
+        assertTrue(soFar, "\n\nVersion 1.51\nA notification before rain, snow or a storm starts\n" in soFar)
+        assertFalse("(new)" in soFar)
 
-        downloadUpdate(application)
-        assertEquals("Nothing that you would notice.", openReleaseNotes("release-notes-nothing-dark"))
-
-        downloadUpdate(
-            application,
-            "Show how strong the wind blows in each of the next hours (#1002)",
-            "Let the widget show the tides (#1001)",
-        )
-        assertEquals(
-            "• Show how strong the wind blows in each of the next hours\n• Let the widget show the tides",
-            openReleaseNotes("release-notes-dark"),
-        )
+        downloadUpdate(RuntimeEnvironment.getApplication())
+        val notes = openReleaseNotes("release-notes-dark")
+        assertTrue(notes, notes.startsWith("Version 1.1002 (new)\n${NEWER.first().notes.first()}\n"))
+        assertTrue(notes.endsWith(soFar))
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
     fun `the release notes look right in light`() {
-        downloadUpdate(RuntimeEnvironment.getApplication(), "Let the widget show the tides (#1001)")
+        downloadUpdate(RuntimeEnvironment.getApplication())
         openReleaseNotes("release-notes-light")
+    }
+
+    @Test
+    fun `a tap on the version opens the release notes, which get the newest version`() {
+        val screen = offlineActivity()
+        val activity = screen.get()
+        val answer = AtomicReference<String>()
+        activity.get = { answer.get() ?: throw IOException("offline") }
+        screen.setup()
+        activity.findViewById<View>(R.id.update).performClick()
+        val message = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
+        assertTrue(message.text.startsWith("Version ${Updater(activity).installedVersion}\n"))
+
+        answer.set(versionJson(activity, build = 1, NEWER))
+        activity.findViewById<View>(R.id.release_notes).performClick()
+        val withNewest = ShadowDialog.getLatestDialog().findViewById<TextView>(android.R.id.message)
+        waitUntil { withNewest.text.startsWith("Version 1.1002 (new)\n") }
+    }
+
+    @Test
+    fun `the end of the settings leads to the website`() {
+        val activity = offlineActivity().setup().get()
+        activity.findViewById<View>(R.id.website).performClick()
+        assertEquals("https://weather.linh.vu", shadowOf(activity).nextStartedActivity.dataString)
     }
 
     private fun openReleaseNotes(screenshot: String): String {
         val activity = offlineActivity().setup().get()
         val link = activity.findViewById<View>(R.id.release_notes)
-        link.requestRectangleOnScreen(Rect(0, 0, link.width, link.height), true)
+        val settings = activity.findViewById<ScrollView>(R.id.settings)
+        settings.scrollTo(0, settings.getChildAt(0).height)
+        shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("$screenshot-link")
         link.performClick()
         shadowOf(Looper.getMainLooper()).idle()
@@ -160,10 +185,7 @@ class MainActivityTest {
         return dialog.findViewById<TextView>(android.R.id.message).text.toString()
     }
 
-    private fun downloadUpdate(
-        application: Application,
-        vararg changes: String,
-    ) {
+    private fun downloadUpdate(application: Application) {
         val installed = application.packageManager.getPackageInfo(application.packageName, 0).longVersionCode
         val update = File(application.cacheDir, "update.apk").apply { writeText("an update") }
         val build = PackageInfo()
@@ -171,14 +193,14 @@ class MainActivityTest {
         build.longVersionCode = installed + 1
         build.versionName = "1.144"
         shadowOf(application.packageManager).setPackageArchiveInfo(update.path, build)
-        Updater(application, { versionJson(application, build.longVersionCode, changes.toList()) }).check()
+        Updater(application, { versionJson(application, build.longVersionCode, NEWER) }).check()
     }
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `says why an update was not installed, and offers it again`() {
         val application = RuntimeEnvironment.getApplication()
-        downloadUpdate(application, "Show the wind (#1002)")
+        downloadUpdate(application)
 
         val activity = offlineActivity().setup().get()
         val status = activity.findViewById<TextView>(R.id.update_status)
@@ -188,7 +210,9 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, status.visibility)
         assertTrue("INSTALL_FAILED_USER_RESTRICTED" in status.text)
-        assertEquals("Install version 1.144", activity.findViewById<Button>(R.id.update).text)
+        assertEquals("Update available", activity.findViewById<TextView>(R.id.update_title).text)
+        val action = activity.findViewById<TextView>(R.id.update_action)
+        assertEquals("Install 1.144", action.text)
         status.requestRectangleOnScreen(Rect(0, 0, status.width, status.height), true)
         activity.window.decorView.saveScreenshot("app-update-failed")
 
@@ -198,8 +222,7 @@ class MainActivityTest {
         Updater(application).install()
         androidAnswers(application, PackageInstaller.STATUS_FAILURE_INVALID, "INSTALL_PARSE_FAILED_NOT_APK")
         shadowOf(Looper.getMainLooper()).idle()
-        val button = activity.findViewById<Button>(R.id.update)
-        assertTrue("no longer there to install", "Check for updates" in button.text)
+        assertEquals("no longer there to install", "Check for updates", action.text)
         Updater(application).forgetFailure()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.GONE, reopened.visibility)

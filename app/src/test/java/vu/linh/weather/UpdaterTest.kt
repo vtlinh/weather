@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,18 +39,23 @@ fun androidAnswers(
         .putExtra(PackageInstaller.EXTRA_SESSION_ID, session),
 )
 
-/** The version.json of a build that has the [changes] besides those of the installed one. */
+/** The version.json of a build that lists the [newer] versions besides those of the installed app. */
 fun versionJson(
     context: Context,
     build: Long,
-    changes: List<String>,
+    newer: List<Release>,
 ): String {
     val installed =
-        context.assets
-            .open("changes.txt")
-            .bufferedReader()
-            .use { it.readLines() }
-    return JSONObject(mapOf("versionCode" to build, "changes" to changes + installed)).toString()
+        JSONArray(
+            context.assets
+                .open("releases.json")
+                .bufferedReader()
+                .use { it.readText() },
+        )
+    val releases =
+        newer.map { JSONObject(mapOf("version" to it.version, "notes" to it.notes)) } +
+            List(installed.length(), installed::getJSONObject)
+    return JSONObject(mapOf("versionCode" to build, "releases" to releases)).toString()
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -70,32 +76,43 @@ class UpdaterTest {
     }
 
     @Test
-    fun `lists what changed since the installed build, without the pull requests' numbers`() {
-        val updater =
-            updater(newest = installed + 1, changes = listOf("Show the wind (#1002)", "Show 7 (or more) days (#1001)"))
+    fun `lists what every version brought, and tells of the newer ones`() {
+        val newer =
+            listOf(
+                Release("1.1002", listOf("See the wind", "Minor bug fixes")),
+                Release("1.1001", listOf("Minor bug fixes")),
+            )
+        val updater = updater(newest = installed + 1, newer = newer)
         updater.check()
-        assertEquals(listOf("Show the wind", "Show 7 (or more) days"), updater.releaseNotes)
+        assertEquals(newer.map { it.copy(isNew = true) }, updater.releases.take(2))
+        assertEquals("the first version", "1.7", updater.releases.last().version)
+        assertFalse(updater.releases.drop(2).any { it.isNew })
         val details =
             notifications.allNotifications
                 .single()
                 .extras
                 .getCharSequence(Notification.EXTRA_BIG_TEXT)
-        assertEquals("• Show the wind\n• Show 7 (or more) days", details.toString())
+        assertEquals("• See the wind\n• Minor bug fixes", details.toString())
     }
 
     @Test
-    fun `lists what changed so far while there is no update`() {
+    fun `lists the versions up to this one while there is no update`() {
         val updater = updater(newest = installed)
         updater.check()
-        assertTrue("Keep offering an update that the phone did not install" in updater.releaseNotes)
+        assertEquals(updater.installedVersion, updater.releases.first().version)
+        assertTrue(updater.releases.any { it.version == "1.149" && it.notes == listOf("Minor bug fixes") })
+        assertFalse(updater.releases.any { it.isNew || it.notes.isEmpty() })
     }
 
     @Test
-    fun `offers a build that changes nothing the person sees`() {
-        val updater = updater(newest = installed + 1)
-        updater.check()
-        assertEquals(emptyList<String>(), updater.releaseNotes)
-        assertEquals(1, notifications.size())
+    fun `lists the newest version before its update is downloaded, and later offline`() {
+        val newer = listOf(Release("1.1001", listOf("See the wind")))
+        assertTrue(updater(newest = installed + 1, newer = newer).refreshReleases())
+        val offline = Updater(context, { throw IOException("offline") })
+        assertFalse(offline.refreshReleases())
+        assertEquals(newer.first().copy(isNew = true), offline.releases.first())
+        assertNull(offline.readyVersion)
+        assertEquals(0, downloads)
     }
 
     @Test
@@ -103,7 +120,8 @@ class UpdaterTest {
         val silent = updater(newest = installed + 1, versionJson = """{"versionCode":${installed + 1}}""")
         assertTrue(silent.check())
         assertEquals("1.${installed + 1}", silent.readyVersion)
-        assertEquals(emptyList<String>(), silent.releaseNotes)
+        assertFalse(silent.releases.any { it.isNew })
+        assertEquals(1, notifications.size())
     }
 
     @Test
@@ -203,8 +221,8 @@ class UpdaterTest {
     private fun updater(
         newest: Long,
         downloaded: Long = newest,
-        changes: List<String> = emptyList(),
-        versionJson: String = versionJson(context, newest, changes),
+        newer: List<Release> = emptyList(),
+        versionJson: String = versionJson(context, newest, newer),
     ) = Updater(context, { versionJson }) { _, file ->
         downloads++
         file.writeText("build $downloaded")

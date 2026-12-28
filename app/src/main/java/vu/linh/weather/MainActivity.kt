@@ -11,12 +11,17 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
+import android.text.SpannableStringBuilder
+import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.TextWatcher
+import android.text.style.BulletSpan
+import android.text.style.StyleSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -151,9 +156,17 @@ class MainActivity : Activity() {
         showFavorites()
 
         findViewById<View>(R.id.update).setOnClickListener {
-            if (updater.readyVersion == null) checkForUpdate() else installUpdate()
+            if (updater.readyVersion == null) {
+                checkForUpdate()
+                showReleaseNotes()
+            } else {
+                installUpdate()
+            }
         }
         findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
+        findViewById<View>(R.id.website).setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${getString(R.string.website)}")))
+        }
         showFailedUpdate(updater.failure)
         failedUpdates =
             updater.onFailure {
@@ -331,23 +344,49 @@ class MainActivity : Activity() {
 
     private fun showUpdate() {
         val ready = updater.readyVersion
-        findViewById<TextView>(R.id.update).text =
-            if (ready == null) {
-                getString(R.string.check_for_update, updater.installedVersion)
-            } else {
-                getString(R.string.install_update, ready)
-            }
+        val title = findViewById<TextView>(R.id.update_title)
+        val action = findViewById<TextView>(R.id.update_action)
+        if (ready == null) {
+            title.text = getString(R.string.version, updater.installedVersion)
+            action.setText(R.string.check_for_update)
+        } else {
+            title.setText(R.string.update_available)
+            action.text = getString(R.string.install_update, ready)
+        }
     }
 
+    /** At once with what is known, and then with the newest version if it can be reached. */
     private fun showReleaseNotes() {
-        val ready = updater.readyVersion
-        val notes = updater.releaseNotes
-        AlertDialog
-            .Builder(this)
-            .setTitle(if (ready == null) getText(R.string.release_notes) else getString(R.string.new_in_version, ready))
-            .setMessage(if (notes.isEmpty()) getText(R.string.nothing_noticeable) else bulleted(notes))
-            .setPositiveButton(R.string.close, null)
-            .show()
+        val known = updater.releases
+        val dialog =
+            AlertDialog
+                .Builder(this)
+                // As plain text, without the link's underline.
+                .setTitle(getString(R.string.release_notes))
+                .setMessage(releaseNotes(known))
+                .setPositiveButton(R.string.close, null)
+                .show()
+        // Not after the updates, which can be busy with a download.
+        refreshes.runThenShow(updater::refreshReleases) {
+            val newest = updater.releases
+            // The person may have scrolled, which a new text undoes.
+            if (newest != known) dialog.setMessage(releaseNotes(newest))
+        }
+    }
+
+    private fun releaseNotes(releases: List<Release>): CharSequence {
+        val text = SpannableStringBuilder()
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        for (release in releases) {
+            if (text.isNotEmpty()) text.append("\n\n")
+            val heading = if (release.isNew) R.string.new_version else R.string.version
+            text.append(getString(heading, release.version), StyleSpan(Typeface.BOLD), SPAN_EXCLUSIVE_EXCLUSIVE)
+            for (note in release.notes) {
+                text.append("\n")
+                text.append(note, BulletSpan(gap), SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        return text
     }
 
     private fun showFailedUpdate(reason: String?) =
