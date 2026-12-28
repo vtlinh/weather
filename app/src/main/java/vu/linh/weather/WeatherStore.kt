@@ -125,7 +125,7 @@ class WeatherStore(
             saveFavorites(favorites.map { if (it == old) Favorite(old.id, label, city) else it })
             if (old.city.place != city.place) forgetWeatherOf(old.id)
         }
-        // Who follows no phone and picked no city still has one place that notifications are about.
+        // Who follows no phone and picked no city has the first favorite as the main place, also when that moves.
         if (!followsPhone && (place == null || place == old?.city?.place)) pickCity(city.place)
     }
 

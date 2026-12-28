@@ -236,7 +236,7 @@ class WeatherWidget : AppWidgetProvider() {
                 R.color.widget_text,
                 R.color.widget_text_light,
                 R.id.place,
-                R.id.home_temperature,
+                R.id.beside_temperature,
                 R.id.message,
                 R.id.temperature,
             )
@@ -281,7 +281,7 @@ class WeatherWidget : AppWidgetProvider() {
             }
             if (forecast == null || days.isEmpty()) {
                 showPlace(shown?.name.orEmpty())
-                views.setVisible(R.id.home, false)
+                views.setVisible(R.id.beside, false)
                 val choosePlace = shown == null && !store.followsPhone
                 look.setText(
                     context,
@@ -324,14 +324,14 @@ class WeatherWidget : AppWidgetProvider() {
             val onTap = if (warnings.isEmpty()) openApp(context) else DayActivity.openFirst(context)
             views.setOnClickPendingIntent(R.id.weather, onTap)
 
-            val home = store.shownBeside
-            val homeWeather = home?.let { store.forecastOf(it.id) }?.takeIf { it.covers(now) }?.weatherAt(now)
-            views.setVisible(R.id.home, homeWeather != null)
-            if (homeWeather != null) {
-                val degrees = unit.degrees(homeWeather.temperature)
-                val homeText = context.getString(R.string.place_temperature, home.name, degrees)
-                look.setText(context, views, R.id.home_temperature, homeText)
-                look.setIcon(context, views, R.id.home_icon, homeWeather.condition, homeWeather.currentMoon(now))
+            val beside = store.shownBeside
+            val besideWeather = beside?.let { store.forecastOf(it.id) }?.takeIf { it.covers(now) }?.weatherAt(now)
+            views.setVisible(R.id.beside, besideWeather != null)
+            if (besideWeather != null) {
+                val degrees = unit.degrees(besideWeather.temperature)
+                val besideText = context.getString(R.string.place_temperature, beside.name, degrees)
+                look.setText(context, views, R.id.beside_temperature, besideText)
+                look.setIcon(context, views, R.id.beside_icon, besideWeather.condition, besideWeather.currentMoon(now))
             }
 
             val dayLine = days.lineFrom(start.day, store.daysPerLine)

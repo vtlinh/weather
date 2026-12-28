@@ -712,7 +712,7 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `shows home only in another state or country`() {
+    fun `shows a favorite beside the place only in another state or country`() {
         store.pickCity(NEW_YORK)
         saveFavorite("Home", BOSTON, Condition.CLEAR)
         store.idShownWhenAway = store.favorites.single().id
@@ -773,12 +773,14 @@ class WeatherWidgetTest {
         store.pickCity(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         saveFavorite("Home", BOSTON)
+        // Which makes the days higher.
+        store.showsChanceOfRain = true
         for (hours in listOf(0, 12)) {
             store.hoursShown = hours
             val widget = draw(384f, WeatherWidget.designHeight(context), "widget-place-tap-$hours")
             val density = context.resources.displayMetrics.density
             val tap = widget.placeOf(widget.findViewById(R.id.next_place))
-            assertTrue("${tap.height() / density} high", tap.height() >= 39 * density)
+            assertTrue("${tap.height() / density} high", tap.height() >= 36 * density)
             assertTrue(tap.contains(widget.placeOf(widget.findViewById(R.id.place)).apply { right = tap.right }))
             assertTrue(tap.bottom < widget.placeOf(widget.findViewById(R.id.icon)).top)
             val day = widget.findViewById<ViewGroup>(R.id.days).columns().first()

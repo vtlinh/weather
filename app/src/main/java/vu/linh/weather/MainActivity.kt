@@ -583,12 +583,12 @@ class MainActivity : Activity() {
         if (favorite != null) {
             dialog.setNeutralButton(R.string.remove) { _, _ -> changeFavorites { store.removeFavorite(favorite.id) } }
         }
-        val save = dialog.show().getButton(AlertDialog.BUTTON_POSITIVE)
-        save.isEnabled = address.text.isNotBlank()
+        val saveButton = dialog.show().getButton(AlertDialog.BUTTON_POSITIVE)
+        saveButton.isEnabled = address.text.isNotBlank()
         address.addTextChangedListener(
             object : TextWatcher {
                 override fun afterTextChanged(text: Editable) {
-                    save.isEnabled = text.isNotBlank()
+                    saveButton.isEnabled = text.isNotBlank()
                 }
 
                 override fun beforeTextChanged(
@@ -612,7 +612,7 @@ class MainActivity : Activity() {
         change()
         showFavorites()
         WeatherWidget.redrawAll(this)
-        // A new name needs no new weather.
+        // A new name needs no new weather. A new address has none yet, so that it is due.
         if (store.isRefreshDue()) refresh() else showWeather()
     }
 

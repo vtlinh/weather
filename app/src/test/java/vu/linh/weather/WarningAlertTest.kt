@@ -163,6 +163,21 @@ class WarningAlertTest {
     }
 
     @Test
+    fun `drops the warnings of a favorite that was removed meanwhile`() {
+        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        val home = store.favorites.single()
+        WarningUpdater.refresh(context, SAMPLE_TIME) { url ->
+            if ("42.36" in url) store.removeFavorite(home.id)
+            sample("us_warnings.json")
+        }
+        assertEquals("of the main place", 2, store.warnings().size)
+        // It gets the same number.
+        store.saveFavorite("Home", home.city)
+        assertEquals(home.id, store.favorites.single().id)
+        assertEquals(emptyList<Warning>(), store.warnings(home.id))
+    }
+
+    @Test
     fun `asks the weather service of the United States about places there`() {
         val asked = mutableListOf<String>()
         WarningUpdater.refresh(context, SAMPLE_TIME) { url ->

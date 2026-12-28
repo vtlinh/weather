@@ -21,7 +21,8 @@ object WarningUpdater {
         val store = WeatherStore(context)
         for ((favoriteId, place) in store.placesToFetch) {
             val warnings = warningsAt(place, context, now, get) ?: continue
-            store.saveWarnings(place, warnings, favoriteId)
+            // The person may have changed the place meanwhile.
+            if (store.placesToFetch[favoriteId] == place) store.saveWarnings(place, warnings, favoriteId)
             // Each at once, because the next can take long.
             WeatherWidget.redrawAll(context)
         }
