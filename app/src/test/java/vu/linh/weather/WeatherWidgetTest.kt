@@ -952,8 +952,8 @@ class WeatherWidgetTest {
             return launcher.findViewById<View>(R.id.hours).isShownIn(launcher)
         }
         // Up and down again, as while the person drags its edge.
-        for (height in listOf(100, 145, 155, 178, 213, 155, 145, 100)) {
-            assertEquals("$height", height > 150, showsHoursAt(height))
+        for (height in listOf(100, 145, 150, 155, 178, 213, 155, 145, 100)) {
+            assertEquals("$height", height >= 150, showsHoursAt(height))
         }
     }
 
