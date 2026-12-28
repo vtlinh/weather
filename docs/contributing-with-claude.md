@@ -2,7 +2,7 @@
 
 Agents in a Claude project on claude.ai can take a change to `vtlinh/weather` from idea to merged
 pull request. For example, you write "Add a dark mode toggle to settings" in the project chat. A
-worker thread opens a pull request, reviews it after every push, and asks you to merge it once the
+worker thread opens a pull request, reviews it after every push, and merges it once the
 required checks and its own reviews pass. The agents follow
 [`PROJECTS.md`](../PROJECTS.md).
 
@@ -57,8 +57,7 @@ You do this once per project.
   links. To limit how many workers run or how many tokens they spend, tell the coordinator.
 - Answer the decision cards that workers post in their threads. They ask when a choice changes what
   you asked for, or needs access only you can give.
-- Every pull request waits for you to merge it, because `PROJECTS.md` names no sign-off review. If
-  you add one there, pull requests for work you asked for merge on their own once the checks and
-  reviews pass, except those that change a file that sets the rules
-  ([Autoland](../.agents/projects/autoland.md) lists them).
+- Pull requests for work you asked for merge on their own once the checks and reviews pass. Those
+  that change a file that sets the rules wait for you to merge them
+  ([Autoland](../.agents/projects/autoland.md) lists these files).
 - For checks on a phone, link your computer to the project.

@@ -18,8 +18,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   the APK twice: on the `android-latest` release, and with `site/` at weather.linh.vu (GitHub Pages).
 - The app updates itself from that release (`Updater.kt`): it compares the release's `version.json` with
   its own `versionCode`. Keep the names of both files, because installed apps look for them.
-- The app's release notes are the titles of the pull requests that changed `app/src/main` since the installed
-  version (`listChanges` in `app/build.gradle.kts`). So write such a title for the person: what they will notice.
+- A pull request that publishes a version (see `versionCode`) adds what it brings to the app's release notes: a new file
+  `release-notes/<topic>.txt`, one line for each change. Write for someone who knows nothing about technology: say what they can
+  do or see now, in one short sentence without a period. For anything technical and for bug fixes write only "Minor bug fixes",
+  "Improving app stability" or the like. A version without such a file says "Minor bug fixes". Don't rename these files: a
+  file belongs to the first version that had it (`listReleases` in `app/build.gradle.kts`), known from the tags that CI sets.
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for a credit and
   link. The owner wants none in the app or on the website, so `README.md` holds them.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station
@@ -38,6 +41,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
 - Opening the app refreshes, or looks for the phone, only when the chosen interval has passed since the last time. The button and a new place refresh at once.
+- The weather of every favorite is fetched with that of the main place (where the phone is, or the picked city), so that a tap on
+  the place switches at once, also offline. The choice holds for all widgets, the app's preview and a tapped day (`WeatherStore.shown`), but
+  notifications stay with the main place (`WeatherStore.place`).
+- With following the phone off, nothing may ask Android for a location, in the background either, and a search under way stops
+  (`WeatherUpdater.stopLookingForPhone`). Turning it off makes the first favorite the main place.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size
   the launcher reports: on the owner's phone that hid the city and the days. The person chooses how many days
   and hours a line shows.
@@ -70,7 +78,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   waits an animation's `startOffset` again before every repeat, so don't repeat one: let the flipper do it.
 - A widget can't scroll sideways: Android offers no view for it. So its arrows send the widget a broadcast,
   which redraws it with other days or hours. Any other redraw starts again from today.
-- Addresses are suggested while the person types home, by the phone's own geocoder and by Photon (photon.komoot.io),
+- Addresses are suggested while the person types a favorite's, and the settings' search box finds one on Enter
+  when Open-Meteo knows no such city: both by the phone's own geocoder and by Photon (photon.komoot.io),
   which needs no key. Photon's server is only for occasional searches, and OpenStreetMap's license asks for the credit
   in `README.md`. Google's suggestions would need a key, which this public repository can't hold.
 - The example place everywhere is New York, NY.

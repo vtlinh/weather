@@ -1,3 +1,5 @@
+import groovy.json.JsonOutput
+
 plugins {
     id("com.android.application")
 }
@@ -57,35 +59,83 @@ android {
     }
 }
 
-/** Writes the titles of the pull requests that changed the app, newest first, into the app. */
-abstract class ListChanges : DefaultTask() {
+/**
+ * Writes what each version brought, newest first, into the app as `releases.json`. A file added to release-notes/ belongs
+ * to the first version that had it, which git knows because CI tags what it publishes.
+ */
+abstract class ListReleases : DefaultTask() {
     @get:Input
-    abstract val titles: Property<String>
+    abstract val version: Property<String>
+
+    @get:Input
+    abstract val gitLog: Property<String>
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val notes: DirectoryProperty
 
     @get:OutputDirectory
     abstract val assets: DirectoryProperty
 
     @TaskAction
-    fun write() =
-        assets
-            .file("changes.txt")
+    fun write() {
+        val releases = linkedMapOf(version.get() to mutableListOf<String>())
+        var notesOfVersion = releases.getValue(version.get())
+        for (line in gitLog.get().lines()) {
+            TAG.find(line)?.let { notesOfVersion = releases.getOrPut(it.groupValues[1]) { mutableListOf() } }
+            // The text comes from the file as it is now, so that it can still be corrected.
+            ADDED_NOTES.find(line)?.let {
+                val file = notes.file(it.groupValues[1]).get().asFile
+                if (file.exists()) notesOfVersion += file.readLines().filter(String::isNotBlank)
+            }
+        }
+        releases.values.filter { it.isEmpty() }.forEach { it += "Minor bug fixes" }
+        // From before CI tagged them.
+        for (line in notes
+            .file("before-tags.tsv")
             .get()
             .asFile
-            .writeText(titles.get())
+            .readLines()) {
+            val (oldVersion, note) = line.split('\t')
+            releases.getOrPut(oldVersion) { mutableListOf() } += note
+        }
+        val json = JsonOutput.toJson(releases.map { (version, notes) -> mapOf("version" to version, "notes" to notes) })
+        assets
+            .file("releases.json")
+            .get()
+            .asFile
+            .writeText(json)
+    }
+
+    private companion object {
+        val TAG = Regex("""^tag: (1\.\d+)""")
+        val ADDED_NOTES = Regex("""^A\trelease-notes/(.+\.txt)$""")
+    }
 }
 
-val listChanges =
-    tasks.register<ListChanges>("listChanges") {
-        titles =
+val listReleases =
+    tasks.register<ListReleases>("listReleases") {
+        version = "1.$buildNumber"
+        notes = rootProject.layout.projectDirectory.dir("release-notes")
+        gitLog =
             providers
                 .exec {
                     workingDir = rootDir
-                    commandLine("git", "log", "--no-merges", "--format=%s", "--", "app/src/main")
+                    commandLine(
+                        "git",
+                        "log",
+                        "--first-parent",
+                        "--diff-merges=first-parent",
+                        "--no-renames",
+                        "--name-status",
+                        "--decorate-refs=refs/tags/1.*",
+                        "--format=%D",
+                    )
                 }.standardOutput.asText
     }
 
 androidComponents {
-    onVariants { it.sources.assets?.addGeneratedSourceDirectory(listChanges, ListChanges::assets) }
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(listReleases, ListReleases::assets) }
 }
 
 dependencies {

@@ -120,6 +120,14 @@
         <item name="android:textSize">14sp</item>
     </style>
 
+    <!-- Below the title of the update. -->
+    <style name="UpdateDetail">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:textColor">@color/on_tonal</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
     <!--
       A moving picture in the widget's background, which only the launcher can move. A progress bar without a known end
       does that by itself: it goes through the levels of its picture again and again, also after the launcher took it off
