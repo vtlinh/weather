@@ -67,7 +67,8 @@ since=$(date '+%F %T')
 reload() { pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 12; }
 reload; state placed
 sys 'click button 1 of window 1'; sleep 1
-where() { build/windows | tr -s ' \n' ' ' | grep -o 'Weather [01] { Height = 180; Width = 360; X = [0-9]*; Y = [0-9]*' | tail -1; }
+# The app's own: the only wide one on the right half.
+where() { build/windows | tr -s ' \n' ' ' | grep -o 'Height = 180; Width = 360; X = [4-9][0-9][0-9]; Y = [0-9]*' | head -1; }
 for n in 1 2 3 4; do
   at=$(where); echo "at: $at"; [ -z "$at" ] && break
   x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
@@ -81,6 +82,7 @@ settings; sleep 1; mouse click 449 400; sleep 25; state refreshed
 reload; state restarted; sleep 30; shot restarted
 killall chronod; sleep 20; state chronod
 reload; state end; shot end
+sleep 150; state "much later"; shot much-later
 echo "== log"
 log show --start "$since" --style compact --predicate 'eventMessage contains "PROBE"' | cut -c1-200
 echo "== chrono"
