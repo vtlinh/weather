@@ -34,33 +34,47 @@ ls -d /System/Library/CoreServices/*idget* /Applications/Xcode.app/Contents/Appl
 open "/System/Library/CoreServices/WidgetKit Simulator.app"
 sleep 8
 sim='tell application "System Events" to tell process "WidgetKit Simulator"'
-osascript -e "$sim to get entire contents of window 1" | sed 's/, /\n/g' | cut -c1-200 | grep -v "Batteries\|Calculator" | head -60
+rows='rows of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1'
 osascript -e "$sim
-  set n to 0
-  repeat with e in (entire contents of window 1)
+  set seen to {}
+  set found to {}
+  set i to 0
+  repeat with r in $rows
+    set i to i + 1
+    set t to static text 1 of UI element 1 of r
+    set v to \"\"
     try
-      if (class of e) is row then
-        set t to entire contents of e
-        repeat with x in t
-          try
-            if (value of x) is \"Weather\" then
-              select e
-              set n to n + 1
-              log (get properties of e)
-            end if
-          end try
-        end repeat
-      end if
+      set v to (value of t) as text
     end try
+    if v is \"\" or v is \"missing value\" then set v to (name of t) as text
+    set end of seen to v
+    if v is \"Weather\" then set end of found to i
   end repeat
-  n
+  {seen, found}
 end tell"
-sleep 6
-screencapture -x "$shots/screen-4.png"
-osascript -e "$sim to click button \"Open\" of window 1"
-sleep 8
-screencapture -x "$shots/screen-5.png"
-osascript -e "$sim to get entire contents of window 1" | sed 's/, /\n/g' | cut -c1-200 | head -60
+picture=4
+for row in $(osascript -e "$sim
+  set found to \"\"
+  set i to 0
+  repeat with r in $rows
+    set i to i + 1
+    set t to static text 1 of UI element 1 of r
+    if ((value of t) as text) is \"Weather\" or ((name of t) as text) is \"Weather\" then set found to found & i & \" \"
+  end repeat
+  found
+end tell"); do
+  osascript -e "$sim to set selected of row $row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 to true"
+  sleep 6
+  screencapture -x "$shots/screen-$picture.png"
+  picture=$((picture + 1))
+done
+osascript -e "$sim to get every button of window 1"
+osascript -e "$sim to get every UI element of group 1 of window 1"
+osascript -e 'tell application "System Events" to key code 36'
+sleep 10
+screencapture -x "$shots/screen-6.png"
 echo "--- log"
-log show --last 2m --style compact --predicate 'process == "WeatherWidget" OR (process == "chronod" AND eventMessage CONTAINS "vu.linh")' | cut -c1-260 | tail -60
+log show --last 3m --style compact --predicate 'process == "WeatherWidget" AND NOT subsystem CONTAINS "com.apple.weather"' | grep -v "content layers\|(522)" | cut -c1-260 | tail -30
+echo "--- chronod"
+log show --last 3m --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS "vu.linh"' | cut -c1-300 | tail -40
 ls ~/Library/Logs/DiagnosticReports
