@@ -13,8 +13,11 @@ A menu bar app and a desktop widget, for Macs with an Apple chip and macOS 14 or
   shared code draws, with something to click on wherever that says so. The menu bar's widget (`WidgetSurface.swift`) shows
   the layers instead, and Core Animation moves them.
 
-The desktop's widget is one of Apple's, which the owner chose although nothing can move in it. The Mac app leaves out
-notifications and the hours of a tapped day. A Mac has no GPS, so it believes
+The desktop's widget is one of Apple's, which the owner chose although nothing can move in it. Apple also puts one color
+behind it, so there it ignores the transparency the person chose. It is see-through only when all of the Mac's widgets are: with
+"Clear" as their style in System Settings, where Apple takes its background away.
+
+The Mac app leaves out notifications and the hours of a tapped day. A Mac has no GPS, so it believes
 what macOS says about where it is.
 
 Everything but the Swift part compiles on Linux too, but only a Mac can run it:
