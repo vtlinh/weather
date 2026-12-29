@@ -572,6 +572,15 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `a tap on the only place doesn't open the clock beside it`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.clockPlace = ClockPlace.TOP_RIGHT
+        val widget = draw(384f, 118f, "widget-clock-one-place")
+        val place = widget.placeOf(widget.findViewById(R.id.place))
+        assertTrue(widget.placeOf(widget.findViewById(R.id.open_clock)).left >= place.right - 1)
+    }
+
+    @Test
     fun `the clock has the phone's hours, the widget's look, and opens the alarms`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         SystemClock.setCurrentTimeMillis(SAMPLE_TIME.plus(Duration.ofHours(4)).toEpochMilli())

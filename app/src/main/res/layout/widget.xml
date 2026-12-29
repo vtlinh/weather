@@ -508,13 +508,19 @@
             android:orientation="horizontal"
             android:paddingEnd="14dp">
 
+            <!-- These two keep their places, also while there is nothing to tap in them. -->
             <FrameLayout
-                android:id="@+id/next_place"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="62"
-                android:contentDescription="@string/next_place"
-                android:visibility="gone" />
+                android:layout_weight="62">
+
+                <FrameLayout
+                    android:id="@+id/next_place"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/next_place"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <FrameLayout
                 android:layout_width="0dp"
