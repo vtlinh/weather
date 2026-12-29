@@ -29,6 +29,8 @@ targets:
       - path: ../build/AppIcon.icns
         buildPhase: resources
         optional: true
+      - path: ../build/releases.json
+        buildPhase: resources
     dependencies:
       - target: WeatherWidget
     settings:

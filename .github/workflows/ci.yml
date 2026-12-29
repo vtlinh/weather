@@ -14,6 +14,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether each app differs from its last published version. Only then it gets a new one.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.changes.outputs.android }}
+      mac: ${{ steps.changes.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changes
+        run: |
+          changed() {
+            last=$(git describe --tags --abbrev=0 --match "$1") && git diff --quiet "$last" -- "${@:2}" ":!*.md" &&
+              echo false || echo true
+          }
+          # Tests, and what only the Android app reads of the resources, are no part of what is published.
+          android=$(changed "1.*" app shared gradle '*.gradle.kts' gradle.properties signing.p12 \
+            ":!apple" ":!app/src/test")
+          mac=$(changed "mac-1.*" apple shared app/src/main/res site/icon.svg ":!apple/src/appleTest" \
+            ":!app/src/main/res/xml" ":!app/src/main/res/drawable-nodpi" ":!app/src/main/res/layout/activity_day.xml" \
+            ":!app/src/main/res/layout/activity_feature_request.xml")
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "Android: $android, Mac: $mac"
+
   # PROJECTS.md names this job as the check every pull request must pass.
   build:
     runs-on: ubuntu-latest
@@ -54,10 +80,14 @@ jobs:
             version.json
 
   mac:
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -77,20 +107,14 @@ jobs:
       - name: Pack
         run: |
           ditto -c -k --keepParent apple/build/Weather.app Weather.zip
-          echo "{\"versionCode\": $GITHUB_RUN_NUMBER, \"versionName\": \"1.$GITHUB_RUN_NUMBER\"}" > version.json
+          jq '{versionCode: env.GITHUB_RUN_NUMBER | tonumber, versionName: .[0].version, releases: .}' \
+            apple/build/releases.json > version.json
       - uses: actions/upload-artifact@v7
         with:
           name: mac
           path: |
             Weather.zip
             version.json
-      # TEMPORARY, not to be merged.
-      - if: ${{ !cancelled() }}
-        run: |
-          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
-          apple/try.sh || true
-          cd apple/build/pictures && /tmp/v/bin/python ../../../apple/sheet.py
-        timeout-minutes: 11
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -118,10 +142,16 @@ jobs:
           gh release upload mac-latest Weather.zip --clobber
           # Last, so that no Mac hears of a build before it is there.
           gh release upload mac-latest version.json --clobber
+      # The next build lists only newer release notes as its own.
+      - name: Tag the version
+        run: |
+          tag="mac-$(jq -r .versionName version.json)"
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" ||
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
 
   publish:
     if: github.event_name == 'push'
-    needs: build
+    needs: [changes, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -135,9 +165,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
+        if: needs.changes.outputs.android == 'true'
         with:
           name: apk
       - name: Replace the APK on the android-latest release
+        if: needs.changes.outputs.android == 'true'
         run: |
           gh release view android-latest >/dev/null 2>&1 ||
             gh release create android-latest --title "Latest Android build" --notes "Built from main."
@@ -146,6 +178,7 @@ jobs:
           gh release upload android-latest version.json --clobber
       # The next build lists only newer release notes as its own.
       - name: Tag the version
+        if: needs.changes.outputs.android == 'true'
         run: |
           tag="$(jq -r .versionName version.json)"
           git ls-remote --exit-code origin "refs/tags/$tag" ||
@@ -153,7 +186,7 @@ jobs:
       # The repository's Pages settings hold the domain, weather.linh.vu.
       - name: Put the APK and the widget's picture beside the page
         run: |
-          cp weather.apk site/
+          gh release download android-latest --pattern weather.apk --dir site
           cp app/src/main/res/drawable-nodpi/widget_preview.png site/widget.png
       - uses: actions/upload-pages-artifact@v5
         with:

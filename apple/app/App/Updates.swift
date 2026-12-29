@@ -11,12 +11,20 @@ final class Updates: ObservableObject {
     private static let folder = "https://github.com/vtlinh/weather/releases/download/mac-latest/"
 
     @Published private var ready: Version?
+    /// The newest version's file, as it came.
+    @Published private var published: String?
     @Published private(set) var isInstalling = false
 
     private let installed = Bundle.main.infoDictionary!
 
     var installedText: String {
         weather.text(name: "version", value: installed["CFBundleShortVersionString"] as! String)
+    }
+
+    /// What each version brought, newest first.
+    var releases: [Release] {
+        let installed = try! String(contentsOf: Bundle.main.url(forResource: "releases", withExtension: "json")!, encoding: .utf8)
+        return weather.releases(installed: installed, published: published)
     }
 
     var actionText: String? {
@@ -31,6 +39,7 @@ final class Updates: ObservableObject {
                 let newest = try? JSONDecoder().decode(Version.self, from: data)
             else { return }
             let isNew = newest.versionCode > Int(installed["CFBundleVersion"] as! String) ?? 0
+            published = String(decoding: data, as: UTF8.self)
             ready = isNew ? newest : nil
         }
     }

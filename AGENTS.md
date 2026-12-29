@@ -21,15 +21,18 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   with another key.
 - This repository is public: no secrets, and no location or city of the owner's in code, tests,
   screenshots or pull requests.
-- `versionCode` is the CI run number. Every push to `main` that changes more than Markdown publishes
-  the APK twice: on the `android-latest` release, and with `site/` at weather.linh.vu (GitHub Pages).
-- The app updates itself from that release (`Updater.kt`): it compares the release's `version.json` with
-  its own `versionCode`. Keep the names of both files, because installed apps look for them.
-- A pull request that publishes a version (see `versionCode`) adds what it brings to the app's release notes: a new file
-  `release-notes/<topic>.txt`, one line for each change. Write for someone who knows nothing about technology: say what they can
+- `versionCode` is the CI run number. Each app gets a new version only when something in it changed since its last one, which
+  CI marks with a tag: `1.<run>` for Android, `mac-1.<run>` for the Mac. The `changes` job in `ci.yml` knows which files belong
+  to which app. A push to `main` publishes the APK twice: on the `android-latest` release, and with `site/` at
+  weather.linh.vu (GitHub Pages). The Mac app is on the `mac-latest` release.
+- Both apps update themselves from their release (`Updater.kt`, `Updates.swift`): they compare the release's `version.json`
+  with their own `versionCode`. Keep the names of the files there, because installed apps look for them.
+- Each app has its own release notes, about what changed in that app only. A pull request that publishes a version adds what
+  it brings: a new file `<topic>.txt`, one line for each change, in `release-notes/` when it is the same for both apps, else in
+  `release-notes/android/` or `release-notes/mac/`. Write for someone who knows nothing about technology: say what they can
   do or see now, in one short sentence without a period. For anything technical and for bug fixes write only "Minor bug fixes",
-  "Improving app stability" or the like. A version without such a file says "Minor bug fixes". Don't rename these files: a
-  file belongs to the first version that had it (`listReleases` in `app/build.gradle.kts`), known from the tags that CI sets.
+  "Improving app stability" or the like. A version without such a file says "Minor bug fixes". Don't rename or move these
+  files: a file belongs to the first version that had it (`scripts/list-releases.py`).
 - The weather comes from Open-Meteo's free API, without a key. Its license asks for a credit and
   link. The owner wants none in the app or on the website, so `README.md` holds them.
 - Its current weather is a model's estimate, so the current sky comes from the nearest airport station

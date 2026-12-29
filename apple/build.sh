@@ -4,6 +4,9 @@ set -eu
 cd "$(dirname "$0")"
 code="${1:-1}"
 
+mkdir -p build
+python3 ../scripts/list-releases.py mac "1.$code" > build/releases.json
+
 ../gradlew -p . linkReleaseFrameworkMacosArm64
 
 # The logo, in the shape and with the margin of a Mac's icons.
