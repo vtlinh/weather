@@ -59,8 +59,8 @@ for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String:
 }
 S
 swiftc windows.swift -o build/windows
-where() { build/windows | tr -s ' \n' ' ' | grep -o '1 { Height = 180; Width = 360; X = [4-9][0-9][0-9]; Y = [0-9]*' | head -1; }
-is() { echo "== $1 $(date +%T): shows $(defaults read vu.linh.weather showsInMenuBar), item $(defaults read vu.linh.weather 'NSStatusItem VisibleCC Item-0'), widget at $(where)"; shot "$1"; }
+where() { build/windows | tr -s ' \n' ' ' | grep -o '1 { Height = 180; Width = 360; X = [0-9][0-9][0-9]; Y = [0-9]*' | head -1; }
+is() { echo "== $1 $(date +%T): shows $(defaults read vu.linh.weather showsInMenuBar), widget at $(where)"; shot "$1"; }
 key() { osascript -e "tell application \"System Events\" to $1"; }
 sleep 12; mouse click 449 513; sleep 2; is switched-off
 sys 'click button 1 of window 1'; sleep 25; is still-off
