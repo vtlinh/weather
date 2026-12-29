@@ -22,7 +22,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Toggle("Show in menu bar", isOn: $showsInMenuBar)
+                    if model.hasWidget == true { Toggle("Show in menu bar", isOn: $showsInMenuBar) }
                     Toggle("Open at login", isOn: $opensAtLogin)
                         .onChange(of: opensAtLogin) { _, isOn in openAtLogin(isOn) }
                     LabeledContent(updates.installedText) {

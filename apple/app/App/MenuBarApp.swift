@@ -34,12 +34,33 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
             button.observe(\.effectiveAppearance) { [weak self] _, _ in
                 DispatchQueue.main.async { self?.showSummary() }
             },
-            UserDefaults.standard.publisher(for: \.showsInMenuBar).sink { [weak self] in self?.item.isVisible = $0 },
+            // Without a widget either, nothing would be left of the app.
+            UserDefaults.standard.publisher(for: \.showsInMenuBar).combineLatest(Model.shared.$hasWidget)
+                .sink { [weak self] isWanted, hasWidget in self?.item.isVisible = isWanted || hasWidget == false },
         ]
         Model.shared.start()
+        if !weather.hasPlace && !weather.followsLocation { showSettings() }
         // Else someone who opens the app would see nothing of it.
-        let isHidden = !UserDefaults.standard.showsInMenuBar && !wasOpenedByLogin
-        if isHidden || (!weather.hasPlace && !weather.followsLocation) { showSettings() }
+        if !wasOpenedByLogin {
+            changes.append(
+                Model.shared.$hasWidget.compactMap { $0 }.first().receive(on: DispatchQueue.main).sink { [weak self] _ in
+                    if self?.item.isVisible == false { self?.showSettings() }
+                }
+            )
+        }
+        lookForWidget()
+    }
+
+    private func lookForWidget() {
+        Model.shared.lookForWidget()
+        let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let mayHide = !UserDefaults.standard.showsInMenuBar
+                if mayHide || self?.window?.isVisible == true { Model.shared.lookForWidget() }
+            }
+        }
+        timer.tolerance = 2
+        RunLoop.main.add(timer, forMode: .common)
     }
 
     /// Only while the app starts.
@@ -114,6 +135,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
             window.center()
             self.window = window
         }
+        Model.shared.lookForWidget()
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }

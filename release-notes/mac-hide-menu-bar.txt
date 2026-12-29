@@ -1,1 +1,1 @@
-On a Mac, you can hide the weather from the menu bar and keep only the desktop's widget
+On a Mac with the widget on its desktop, you can hide the weather from the menu bar
