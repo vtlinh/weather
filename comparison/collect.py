@@ -33,10 +33,21 @@ def fetch(url):
         return response.read()
 
 
+def fetch_airports(url):
+    """Tries again when it fails, because a run can save nothing without knowing the airports."""
+    for seconds in (10, 30, 60):
+        try:
+            return fetch(url)
+        except (OSError, http.client.HTTPException) as error:
+            print(f"::warning::aviationweather.gov failed: {type(error).__name__}", file=sys.stderr)
+            time.sleep(seconds)
+    return fetch(url)
+
+
 def fetch_chosen_airports():
     """The position of each airport in the secret, by its code. The first is the place that matters."""
     codes = os.environ["COMPARISON_STATIONS"].replace(" ", "")
-    airports = json.loads(fetch(f"https://aviationweather.gov/api/data/stationinfo?ids={codes}&format=json"))
+    airports = json.loads(fetch_airports(f"https://aviationweather.gov/api/data/stationinfo?ids={codes}&format=json"))
     positions = {airport["icaoId"]: (airport["lat"], airport["lon"]) for airport in airports}
     stations = codes.split(",")
     # A KeyError would show the airport in the log.
@@ -47,7 +58,7 @@ def fetch_chosen_airports():
 
 def fetch_open_airports():
     """The position of each airport in the world that reported its weather in the last hour or so, by its code."""
-    table = gzip.decompress(fetch("https://aviationweather.gov/data/cache/metars.cache.csv.gz")).decode()
+    table = gzip.decompress(fetch_airports("https://aviationweather.gov/data/cache/metars.cache.csv.gz")).decode()
     header = table.index("raw_text,station_id,")
     return {
         row["station_id"]: (float(row["latitude"]), float(row["longitude"]))
