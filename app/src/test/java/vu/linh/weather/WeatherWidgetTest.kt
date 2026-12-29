@@ -576,8 +576,9 @@ class WeatherWidgetTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         store.clockPlace = ClockPlace.TOP_RIGHT
         val widget = draw(384f, 118f, "widget-clock-one-place")
-        val place = widget.placeOf(widget.findViewById(R.id.place))
-        assertTrue(widget.placeOf(widget.findViewById(R.id.open_clock)).left >= place.right - 1)
+        val place = widget.findViewById<TextView>(R.id.place)
+        val endOfText = widget.placeOf(place).right - place.paddingRight
+        assertTrue(widget.placeOf(widget.findViewById(R.id.open_clock)).left >= endOfText)
     }
 
     @Test
