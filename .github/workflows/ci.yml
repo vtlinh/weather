@@ -35,7 +35,7 @@ jobs:
             ":!apple" ":!app/src/test")
           mac=$(changed "mac-1.*" apple shared app/src/main/res ":!apple/src/appleTest" \
             ":!app/src/main/res/xml" ":!app/src/main/res/drawable-nodpi" ":!app/src/main/res/layout/activity_day.xml" \
-            ":!app/src/main/res/layout/activity_feature_request.xml" ":!app/src/main/res/layout/clock_*.xml")
+            ":!app/src/main/res/layout/clock_*.xml")
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "Android: $android, Mac: $mac"

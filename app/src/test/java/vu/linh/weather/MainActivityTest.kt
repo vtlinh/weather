@@ -17,6 +17,7 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
@@ -50,6 +51,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.io.IOException
@@ -191,6 +193,19 @@ class MainActivityTest {
         activity.window.decorView.saveScreenshot("settings-end")
         activity.findViewById<View>(R.id.website).performClick()
         assertEquals("https://weather.linh.vu", shadowOf(activity).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun `a feature request is a new issue on GitHub that names the app and phone`() {
+        ShadowBuild.setManufacturer("Google")
+        ShadowBuild.setModel("Pixel 9")
+        val activity = offlineActivity().setup().get()
+        activity.findViewById<View>(R.id.feature_request).performClick()
+        val issue = checkNotNull(shadowOf(activity).nextStartedActivity.data)
+        assertEquals("https://github.com/vtlinh/weather/issues/new", issue.toString().substringBefore("?"))
+        val phone = "Android ${Build.VERSION.RELEASE}, Google Pixel 9"
+        val version = Updater(activity).installedVersion
+        assertEquals("\n\n$phone, version $version", issue.getQueryParameter("body"))
     }
 
     private fun openReleaseNotes(screenshot: String): String {
