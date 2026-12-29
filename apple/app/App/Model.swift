@@ -1,5 +1,6 @@
 import CoreLocation
 import Network
+import os
 import SwiftUI
 import WidgetKit
 import notify
@@ -71,6 +72,8 @@ final class Model: NSObject, ObservableObject {
     func lookForWidget() {
         WidgetCenter.shared.getCurrentConfigurations { found in
             let hasWidget = (try? found.get())?.isEmpty == false
+            let probe = (try? found.get())?.map { "\($0.kind) \($0.family)" }.joined(separator: ", ") ?? "failed"
+            Logger(subsystem: "probe", category: "probe").notice("PROBE app [\(probe, privacy: .public)]")
             Task { @MainActor in if self.hasWidget != hasWidget { self.hasWidget = hasWidget } }
         }
     }

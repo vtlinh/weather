@@ -47,14 +47,30 @@ mouse click 205 424; sleep 4; mouse drag 495 379 540 130; sleep 3
 mouse click 205 384; sleep 4; mouse drag 495 379 880 130; sleep 3; shot dragged
 mouse click 834 737; sleep 5; shot placed
 settings() { open "vu.linh.weather:settings"; sleep 4; sys 'set position of window 1 to {20, 40}'; sys 'set size of window 1 to {480, 1000}'; sleep 1; mouse scroll 250 650 -400; sleep 2; }
-settings; shot with-widget
-mouse click 449 544; sleep 2; shot off
-defaults read vu.linh.weather
-sys 'click button 1 of window 1'; sleep 1; shot closed
-pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 6; shot restarted-hidden
+cat > windows.swift <<'S'
+import CoreGraphics
+import Foundation
+for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]] {
+    let owner = w["kCGWindowOwnerName"] as? String ?? ""
+    if owner.contains("otification") || owner.contains("idget") || owner == "chronod" {
+        print(owner, w["kCGWindowLayer"] ?? "", w["kCGWindowName"] ?? "-", w["kCGWindowIsOnscreen"] ?? 0, w["kCGWindowBounds"] ?? "")
+    }
+}
+S
+swiftc windows.swift -o build/windows
+state() { echo "== $1 $(date +%T)"; build/windows | tr -s ' \n' ' '; echo; pgrep -fl 'Weather.*appex|WeatherWidget'; }
+defaults write vu.linh.weather showsInMenuBar -bool false
+since=$(date '+%F %T')
+reload() { pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 12; }
+reload; state placed
+remove() { mouse right $1 130; sleep 2; osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1; osascript -e 'tell application "System Events" to key code 36'; sleep 2; }
 sys 'click button 1 of window 1'; sleep 1
-remove() { mouse right $1 130; sleep 2; osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1; shot remove-$1; osascript -e 'tell application "System Events" to key code 36'; sleep 2; }
-remove 540; remove 860; shot just-removed; sleep 13; shot widget-removed
-settings; shot without-widget
-pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 6; shot restarted-shown
-ls ~/Library/Logs/DiagnosticReports
+remove 540; state removed; sleep 45; state later; shot removed
+settings; sleep 1; mouse click 449 400; sleep 25; shot refreshed; state refreshed
+reload; state restarted
+killall chronod; sleep 25; state chronod
+reload; state end; shot end
+echo "== log"
+log show --start "$since" --style compact --predicate 'eventMessage contains "PROBE"' | cut -c1-200
+echo "== chrono"
+log show --start "$since" --info --style compact --predicate 'process == "chronod" and eventMessage contains "vu.linh.weather"' | cut -c1-330 | head -150
