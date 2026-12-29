@@ -50,10 +50,19 @@ object WidgetDrawing {
     private const val DAYS_WEIGHTS = 90f
     private const val DAYS_WEIGHTS_WITH_CHANCE = 74f
 
-    /** In dp, on a usual phone. What the lines fill, and a column just wide enough for its texts. */
-    private const val HOURS_WIDTH = 348f
-    private const val DAYS_WIDTH = 202f
+    /** In dp, on a usual phone. */
+    private const val PHONE_WIDTH = 384f
+
+    /** In dp, at both sides of the lines together, and what widget.xml gives the days of the rest. */
+    private const val SIDES = 36f
+    private const val DAYS_SHARE = 0.58f
+
+    /** In dp, just wide enough for the texts of a column. */
     private const val COLUMN_WIDTH = 48f
+
+    /** In dp, where a device lets the widget be as wide as it needs. A high beside a low is wider than the rest. */
+    private const val ROOMY_DAY_WIDTH = 62f
+    private const val ROOMY_HOUR_WIDTH = 58f
 
     /** More get too small to read. */
     private const val MAX_HIGHLIGHTS = 2
@@ -100,7 +109,8 @@ object WidgetDrawing {
      * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
      *
      * [start] says which days and hours come first. While [isRefreshing], the refresh button turns.
-     * Without [showsHours], the line of hours is left out, also if the person wants it. [clock] is the view [R.id.clock], on
+     * Without [showsHours], the line of hours is left out, also if the person wants it. [width] is about how wide it is,
+     * in dp, and decides how the columns share it. [clock] is the view [R.id.clock], on
      * a device that has one, and goes where the person wants it. [onDay] gets the view of each day, and
      * [onArrow] that of each arrow with what it leads to.
      */
@@ -111,6 +121,7 @@ object WidgetDrawing {
         isRefreshing: Boolean = false,
         showsHours: Boolean = true,
         look: WidgetLook = WeatherStore(context).look,
+        width: Float = PHONE_WIDTH,
         clock: RemoteViews? = null,
         onDay: RemoteViews.(column: Int, day: Day) -> Unit = { _, _ -> },
         onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
@@ -250,10 +261,11 @@ object WidgetDrawing {
         val showsChance = store.showsChanceOfRain
         val daysWeights = if (showsChance) DAYS_WEIGHTS_WITH_CHANCE else DAYS_WEIGHTS
         views.setFloat(R.id.days_box, "setWeightSum", daysWeights)
+        val hoursWidth = width - SIDES
         views.removeAllViews(R.id.days)
         dayLine.shown.forEach { day ->
             // Also before the first, which stands beside the current weather.
-            views.addGaps(context, R.id.days, gapsFor(DAYS_WIDTH, dayLine.shown.size, dayLine.shown.size))
+            views.addGaps(context, R.id.days, gapsFor(hoursWidth * DAYS_SHARE, dayLine.shown.size, dayLine.shown.size))
             val column = drawDay(context, look, day, weather.moonAt(now), unit)
             column.onDay(R.id.column, day)
             if (showsChance) column.showChance(context, look, R.string.percent, day.chanceOfRain)
@@ -264,7 +276,7 @@ object WidgetDrawing {
 
         // Where the chance of rain goes, a sunset has its name. Level on every part of the timeline.
         val hasChanceRow = showsChance || timeline.any { it is SunEvent }
-        showTimeline(context, look, views, weather, hourLine.shown, store, hasChanceRow)
+        showTimeline(context, look, views, weather, hourLine.shown, store, hasChanceRow, hoursWidth)
         showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
         showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
         return views
@@ -337,6 +349,7 @@ object WidgetDrawing {
         shown: List<Moment>,
         store: WeatherStore,
         hasChanceRow: Boolean,
+        width: Float,
     ) {
         views.removeAllViews(R.id.hours)
         if (shown.isEmpty()) return
@@ -346,7 +359,7 @@ object WidgetDrawing {
         val hasIcons = store.showsHourIcons || !isColored
         val colors = store.lineColors
         val hotFrom = store.hotFrom
-        val gaps = if (shown.size == 1) 0 else gapsFor(HOURS_WIDTH, shown.size, shown.size - 1)
+        val gaps = if (shown.size == 1) 0 else gapsFor(width, shown.size, shown.size - 1)
         val curve =
             TemperatureCurve(
                 shown.map { moment ->
@@ -387,7 +400,7 @@ object WidgetDrawing {
                         column.lowerBy(DEPTH_WITHOUT_LINE)
                     }
                     // Beside an umbrella, the number would get too small in a narrow column.
-                    val hasRoom = shown.size * COLUMN_WIDTH <= HOURS_WIDTH
+                    val hasRoom = shown.size * COLUMN_WIDTH <= width
                     val format = if (hasRoom) R.string.umbrella_percent else R.string.percent
                     if (store.showsChanceOfRain) column.showChance(context, look, format, moment.chanceOfRain)
                 }
@@ -400,7 +413,7 @@ object WidgetDrawing {
         if (!hasLine) return
         val thickness = if (hasIcons) LINE_THICKNESS else LINE_THICKNESS_WITHOUT_ICONS
         look.setPicture(context, views, R.id.curve) { isOnLight ->
-            Icon.createWithBitmap(curve.draw(context, HOURS_WIDTH, thickness, COLUMN_WEIGHT, gaps, isOnLight))
+            Icon.createWithBitmap(curve.draw(context, width, thickness, COLUMN_WEIGHT, gaps, isOnLight))
         }
     }
 
@@ -450,6 +463,14 @@ object WidgetDrawing {
     /** In dp, how high the widget is meant to be. */
     fun designHeight(context: Context): Float =
         DESIGN_HEIGHT + if (WeatherStore(context).hoursShown > 0) HOURS_LINE_HEIGHT else 0f
+
+    /** In dp, how wide the widget has to be for all that the person wants on its lines. */
+    fun roomyWidth(context: Context): Float {
+        val store = WeatherStore(context)
+        val days = minOf(store.daysPerLine, store.daysShown) * ROOMY_DAY_WIDTH / DAYS_SHARE
+        val hours = minOf(store.hoursPerLine, store.hoursShown) * ROOMY_HOUR_WIDTH
+        return SIDES + maxOf(days, hours)
+    }
 
     /**
      * How many gaps belong in each of the [places] between the [count] columns of a line. The fewer columns, the more:

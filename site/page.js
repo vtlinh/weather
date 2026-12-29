@@ -4,6 +4,13 @@ import { LABELS, newYorkWeather, ONLY_POSSIBLE, sunHeight } from "./weather.js";
 import { SAMPLE } from "./sample.js";
 import { showWidget } from "./widget.js";
 
+const copy = document.querySelector(".brew button");
+copy.addEventListener("click", async () => {
+  await navigator.clipboard.writeText(document.querySelector(".brew code").textContent);
+  copy.textContent = "Copied";
+  setTimeout(() => (copy.textContent = "Copy"), 2000);
+});
+
 // Counts the download, in the log that vtlinh/linh.vu keeps (server/index.ts there).
 for (const link of document.querySelectorAll(".download")) {
   link.addEventListener("click", () => navigator.sendBeacon("https://linh.vu/log?event=download&name=Weather"));

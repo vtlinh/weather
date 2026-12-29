@@ -7,7 +7,7 @@ import WidgetKit
 struct WeatherWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "weather", provider: Provider()) { EntryView(entry: $0) }
-            .configurationDisplayName(weather.text(name: "app_name"))
+            .configurationDisplayName(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String)
             .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
             .contentMarginsDisabled()
     }

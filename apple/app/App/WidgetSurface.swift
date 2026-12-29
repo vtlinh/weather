@@ -3,10 +3,8 @@ import SwiftUI
 
 /// The widget, which draws itself again whenever something changes, moves and can be clicked.
 final class WidgetSurface: NSView {
-    /// As wide as the widget is meant to be, in points.
-    static let designWidth = 440.0
-
-    static var designSize: NSSize { NSSize(width: designWidth, height: weather.designHeight) }
+    /// As large as the widget is meant to be, in points.
+    static var designSize: NSSize { NSSize(width: weather.designWidth, height: weather.designHeight) }
 
     /// What a click opens that isn't on anything else. Without it, such a click does nothing.
     private let showSettings: (() -> Void)?

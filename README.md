@@ -9,11 +9,20 @@ Download the app at **[weather.linh.vu](https://weather.linh.vu)**, or as an
 [APK from the latest release](https://github.com/vtlinh/weather/releases/download/android-latest/weather.apk),
 on a phone with Android 12 or later. A newer download installs over the old one.
 
-For a Mac with an Apple chip and macOS 14 or later, download
+For a Mac with an Apple chip and macOS 14 or later, install "Weather by Vu" with [Homebrew](https://brew.sh):
+
+```sh
+brew tap vtlinh/weather https://github.com/vtlinh/weather && brew install --cask vtlinh/weather/weather-by-vu
+```
+
+The app isn't signed with a paid Apple account, so macOS would block its first start. The
+[cask](Casks/weather-by-vu.rb) takes away the mark that makes macOS check the app. Or download
 [Weather.zip](https://github.com/vtlinh/weather/releases/download/mac-latest/Weather.zip) and move the app to the
-Applications folder. macOS blocks the first start, because the app isn't signed with a paid Apple account: open System
-Settings > Privacy & Security and choose "Open Anyway". To add the desktop widget, right-click the desktop and choose
-"Edit Widgets".
+Applications folder. Then macOS blocks the first start: open System Settings > Privacy & Security and choose "Open
+Anyway". To add the desktop widget, right-click the desktop and choose "Edit Widgets".
+
+On a Mac, `~/.config/weather-by-vu/settings.json` holds all settings and places. The app takes them in when it starts and
+whenever the file changes, so a copy of it sets up another Mac. It holds the addresses of your favorites, so keep it private.
 
 Open the app and choose your location, a city or an address, then add the widget to the home screen.
 You can also save favorite places there, and switch between them with a tap on the place's name in the widget.

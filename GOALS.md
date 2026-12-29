@@ -3,6 +3,7 @@
 Weather is a personal Android app whose home screen widget shows the weather at a glance. It is
 built for one person, its owner, and installs from weather.linh.vu. On a Mac, the same widget is on the desktop and opens
 from the menu bar, which shows the current weather's icon and temperature. With the widget on the desktop, the person can hide it from the menu bar.
+On a Mac the app is called "Weather by Vu", has an icon of its own, and keeps the settings in a file among the person's dotfiles.
 
 The widget is one row wide, black with rounded corners unless the person chooses a light theme, another color,
 a look of frosted glass, or the weather there is now, which can also move: falling rain or snow, drifting clouds, wind.

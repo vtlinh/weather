@@ -57,6 +57,7 @@ final class Model: NSObject, ObservableObject {
         let timer = Timer(timeInterval: 60, repeats: true) { _ in
             Task { @MainActor in
                 self.version += 1
+                SettingsFile.shared.read()
                 self.refreshIfDue()
             }
         }
@@ -146,7 +147,7 @@ final class Model: NSObject, ObservableObject {
             self.retryAt = isRefreshed ? .distantPast : Date() + Self.retryAfter
             if isAsked { self.status = weather.text(name: isRefreshed ? "weather_refreshed" : "showing_saved_weather") }
             self.showNewWeather()
-            if self.isOutdated { self.changedByPerson() }
+            if self.isOutdated { self.useSettings() }
         }
     }
 
@@ -157,6 +158,12 @@ final class Model: NSObject, ObservableObject {
 
     /// After the person changed a setting or a place.
     func changedByPerson() {
+        SettingsFile.shared.write()
+        useSettings()
+    }
+
+    /// After any of them changed.
+    func useSettings() {
         if !weather.followsLocation { locations.stopMonitoringSignificantLocationChanges() }
         isOutdated = isRefreshing
         retryAt = .distantPast

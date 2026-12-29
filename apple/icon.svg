@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<!-- The Mac app's icon, in the shape and with the margin of a Mac's: the widget's line through the temperatures, with the sun on it. -->
+<defs>
+<linearGradient id="night" gradientUnits="userSpaceOnUse" x1="512" y1="100" x2="512" y2="924"><stop stop-color="#2B3550"/><stop offset="1" stop-color="#0B0F1A"/></linearGradient>
+<linearGradient id="line" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="924" y2="0"><stop offset=".08" stop-color="#FFC93C"/><stop offset=".38" stop-color="#FF8A4C"/><stop offset=".66" stop-color="#B07CFF"/><stop offset=".95" stop-color="#5AB6FF"/></linearGradient>
+<linearGradient id="below" gradientUnits="userSpaceOnUse" x1="512" y1="430" x2="512" y2="880"><stop stop-color="#8E7BFF" stop-opacity=".5"/><stop offset="1" stop-color="#8E7BFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="300" y1="250" x2="440" y2="490"><stop stop-color="#FFE58F"/><stop offset="1" stop-color="#FFA51F"/></linearGradient>
+<clipPath id="shape"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+</defs>
+<g clip-path="url(#shape)">
+<path fill="url(#night)" d="M100,100 H924 V924 H100 Z"/>
+<path fill="url(#below)" d="M80,640 C200,600 250,400 372,400 C520,400 540,690 690,690 C800,690 850,600 944,560 V924 H80 Z"/>
+<path fill="none" stroke="url(#line)" stroke-width="56" stroke-linecap="round" d="M80,640 C200,600 250,400 372,400 C520,400 540,690 690,690 C800,690 850,600 944,560"/>
+<circle cx="372" cy="400" r="178" fill="#FFC93C" fill-opacity=".2"/>
+<circle cx="372" cy="400" r="124" fill="url(#sun)"/>
+<circle cx="690" cy="690" r="52" fill="#FFFFFF"/>
+</g>
+</svg>
