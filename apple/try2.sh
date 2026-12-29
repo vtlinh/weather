@@ -55,16 +55,12 @@ osascript -e 'tell application "System Events" to name of every process whose ba
 osascript -e 'tell application "System Events" to name of every process whose name contains "otif" or name contains "idget"'
 osascript -e 'tell application "System Events" to keystroke "Weather"'
 sleep 5; shot searched
-osascript -e 'tell application "System Events" to tell (first process whose name contains "otification")
-  set out to {}
-  repeat with w in windows
-    repeat with e in (entire contents of w)
-      try
-        set end of out to ((class of e) as text) & " | " & (name of e) & " | " & (description of e) & " | " & (item 1 of (position of e as list)) & "," & (item 2 of (position of e as list))
-      end try
-    end repeat
-  end repeat
-  out
-end tell' | sed 's/, /\n/g' | head -80
-osascript -e 'tell application "System Events" to key code 53'
-
+mouse click 205 424; sleep 4; shot ours
+mouse drag 495 379 640 190; sleep 3; shot dragged
+mouse click 834 737; sleep 6; shot placed
+osascript -e 'tell application "Finder" to activate'; sleep 2; shot front
+for t in 0 100; do
+  put background_transparency $t
+  rm -f "$data"/forecast*
+  pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 14; shot "t$t"
+done
