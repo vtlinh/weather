@@ -281,7 +281,7 @@ object WidgetDrawing {
         val isInCorner = place == ClockPlace.TOP_RIGHT
         views.setVisible(R.id.clock_middle_box, isInMiddle)
         views.setVisible(R.id.open_clock_middle, isInMiddle)
-        // Empty, it keeps a clock in the middle there, unless a favorite's weather does.
+        // Beside a clock in the middle, it is an empty room, until a favorite's weather takes that.
         views.setVisible(R.id.clock_corner_box, isInMiddle || isInCorner)
         views.setVisible(R.id.open_clock_corner, isInCorner)
         views.removeAllViews(R.id.clock_middle_box)

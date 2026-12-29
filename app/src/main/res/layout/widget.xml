@@ -127,7 +127,7 @@
                     android:clipChildren="false" />
             </LinearLayout>
 
-            <!-- The clock in the place of the above. Empty, it keeps one in the middle there. -->
+            <!-- The clock in the place of the above. Beside a clock in the middle, an empty room as wide as the above. -->
             <FrameLayout
                 android:id="@+id/clock_corner_box"
                 android:layout_width="0dp"
