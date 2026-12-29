@@ -231,6 +231,10 @@ class PicturesTest {
         assertEquals(store.look, other.store.look)
         assertTrue(other.store.showsSunTimes)
         assertEquals(file, other.settingsText(mapOf("opens_at_login" to true)))
+
+        other.readSettings("""{"days_shown": 6}""")
+        assertEquals(emptyList(), other.store.favorites)
+        assertNull(other.store.idShownWhenAway)
     }
 
     @Test
@@ -238,7 +242,8 @@ class PicturesTest {
         store.daysShown = 6
         assertNull(app.readSettings("{ days_shown"))
         assertEquals(6, store.daysShown)
-        val some = """{"days_shown": 5, "days_per_line": 0, "icon_pack": "NONE", "favorites": [1], "mac": {"a": 1}}"""
+        val some =
+            """{"days_shown": 5, "days_per_line": 0, "icon_pack": "NONE", "favorites": [1], "../x": 1, "mac": {"a": 1}}"""
         assertEquals(emptyMap(), app.readSettings(some))
         assertEquals(5, store.daysShown)
         assertEquals(4, store.daysPerLine)

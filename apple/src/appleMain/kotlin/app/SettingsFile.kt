@@ -25,18 +25,10 @@ internal class SettingsFile(
 
     /** [own] is saved too, under [MAC]. */
     fun write(own: Map<String, Boolean>): String {
-        val all =
-            settings().mapValues { readable(it.value) } + (MAC to JsonObject(own.mapValues { JsonPrimitive(it.value) }))
-        return FORMAT.encodeToString(
-            JsonElement.serializer(),
-            JsonObject(
-                all.entries.sortedBy { it.key }.associate {
-                    it.key to
-                        it.value
-                },
-            ),
-        ) +
-            "\n"
+        val all = settings().mapValues { readable(it.value) }.toMutableMap()
+        all[MAC] = JsonObject(own.mapValues { JsonPrimitive(it.value) })
+        val inOrder = JsonObject(all.keys.sorted().associateWith(all::getValue))
+        return FORMAT.encodeToString(JsonElement.serializer(), inOrder) + "\n"
     }
 
     /** Takes in [text] and gives back what was under [MAC]. Leaves out what makes no sense, and all when nothing does: null. */
@@ -47,14 +39,11 @@ internal class SettingsFile(
             } catch (_: SerializationException) {
                 null
             } ?: return null
+        val new = all.filterKeys(::isSetting).mapValues { (it.value as? JsonPrimitive)?.content ?: it.value.toString() }
+        // It names one of the favorites, so it comes after them, and must not hold on to one that is gone.
+        save(SHOWN_WHEN_AWAY, null)
         val old = settings()
-        val new =
-            all.filterKeys(::isSetting).mapValues { (_, value) ->
-                (value as? JsonPrimitive)?.content
-                    ?: value.toString()
-            }
-        // The favorites first, because another setting names one of them.
-        for (key in (old.keys + new.keys).sortedBy { it != "favorites" }) {
+        for (key in (old.keys + new.keys).sortedBy { it == SHOWN_WHEN_AWAY }) {
             if (old[key] == new[key]) continue
             save(key, new[key])
             if (!isUsable()) save(key, old[key])
@@ -85,6 +74,7 @@ internal class SettingsFile(
     private companion object {
         /** What only the Mac has. */
         const val MAC = "mac"
+        const val SHOWN_WHEN_AWAY = "shown_when_away"
 
         /** What the names of everything begin with that the app found out by itself. */
         val FOUND_OUT =
@@ -102,7 +92,10 @@ internal class SettingsFile(
 
         val FORMAT = Json { prettyPrint = true }
 
-        fun isSetting(key: String) = key != MAC && FOUND_OUT.none(key::startsWith)
+        /** Each is saved in a file of that name. */
+        val NAME = Regex("[A-Za-z_]+")
+
+        fun isSetting(key: String) = key != MAC && NAME.matches(key) && FOUND_OUT.none(key::startsWith)
 
         /** A number, a switch, a place or a list as such, and not as a text. */
         fun readable(value: String): JsonElement {
