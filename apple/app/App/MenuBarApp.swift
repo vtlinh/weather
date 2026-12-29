@@ -2,8 +2,17 @@ import Combine
 import SwiftUI
 
 /// The icon and temperature in the menu bar, what a click on them shows, and the window with the settings.
+@main
 @MainActor
 final class MenuBarApp: NSObject, NSApplicationDelegate {
+    /// Held here, because the application itself only holds it weakly.
+    private static let delegate = MenuBarApp()
+
+    static func main() {
+        NSApplication.shared.delegate = delegate
+        NSApplication.shared.run()
+    }
+
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var window: NSWindow?

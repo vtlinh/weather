@@ -1,6 +1,7 @@
 #!/bin/sh
 # TEMPORARY, not to be merged: starts the app on a CI Mac and takes pictures of the screen.
 cd "$(dirname "$0")"
+[ -d build/Weather.app ] || exit 0
 # Never longer than half a minute each.
 osascript() { perl -e 'alarm 30; exec @ARGV' /usr/bin/osascript "$@"; }
 shots=build/pictures
@@ -30,6 +31,8 @@ pluginkit -m -v -i vu.linh.weather.widget
 ls /System/Library/CoreServices | grep -i widget
 ls "$data"
 ls -d /System/Library/CoreServices/*idget* /Applications/Xcode.app/Contents/Applications/* /Applications/Xcode.app/Contents/Developer/Applications/*
+open /System/Library/CoreServices/NotificationCenter.app
+sleep 3
 osascript -e 'tell application "System Events" to tell process "ControlCenter" to get description of menu bar items of menu bar 1'
 osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")'
 sleep 3
@@ -50,6 +53,9 @@ screencapture -x "$shots/screen-5.png"
 osascript -e 'tell application "System Events" to keystroke "Weather"'
 sleep 5
 screencapture -x "$shots/screen-6.png"
+open "/System/Library/CoreServices/WidgetKit Simulator.app"
+sleep 6
+screencapture -x "$shots/screen-7.png"
 echo "--- log"
-log show --last 2m --style compact --predicate 'process == "Weather" OR process == "WeatherWidget" OR (process == "chronod" AND eventMessage CONTAINS "linh")' | tail -60
+log show --last 2m --style compact --predicate 'eventMessage CONTAINS "vu.linh" OR subsystem CONTAINS "vu.linh"' | grep -v "com.apple.weather" | cut -c1-300 | tail -90
 ls ~/Library/Logs/DiagnosticReports
