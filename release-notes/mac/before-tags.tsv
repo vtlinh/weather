@@ -1,7 +1,7 @@
-1.241	The widget can show a clock in six styles
+1.244	Minor bug fixes
 1.241	Hide the name of your favorite place while it is the only one
 1.241	The line of a sunny day turns from yellow to red as it gets hot, and you choose what is hot
-1.233	Minor bug fixes
+1.233	The widget finds the closest town more often when you are at sea
 1.228	The weather in the background and the icons can move in the menu bar's widget
 1.228	The menu bar's widget has no frame around it any more, and can be see-through
 1.228	A long warning is no longer cut off

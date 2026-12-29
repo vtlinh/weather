@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 # What the tags of an app's versions start with, and the commits to look at. The versions before those are in before-tags.tsv.
-APPS = {"android": ("", "HEAD"), "mac": ("mac-", "5e7a6cb76366..HEAD")}
+APPS = {"android": ("", "HEAD"), "mac": ("mac-", "8258152c3597..HEAD")}
 
 app, version = sys.argv[1:]
 tag_start, commits = APPS[app]

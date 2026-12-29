@@ -35,7 +35,7 @@ jobs:
             ":!apple" ":!app/src/test")
           mac=$(changed "mac-1.*" apple shared app/src/main/res site/icon.svg ":!apple/src/appleTest" \
             ":!app/src/main/res/xml" ":!app/src/main/res/drawable-nodpi" ":!app/src/main/res/layout/activity_day.xml" \
-            ":!app/src/main/res/layout/activity_feature_request.xml")
+            ":!app/src/main/res/layout/activity_feature_request.xml" ":!app/src/main/res/layout/clock_*.xml")
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "Android: $android, Mac: $mac"
@@ -81,7 +81,8 @@ jobs:
 
   mac:
     needs: changes
-    if: needs.changes.outputs.mac == 'true'
+    # A pull request can also change how the app is tested and built.
+    if: github.event_name == 'pull_request' || needs.changes.outputs.mac == 'true'
     runs-on: macos-26
     timeout-minutes: 25
     steps:
