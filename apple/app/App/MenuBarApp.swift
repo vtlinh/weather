@@ -34,9 +34,19 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
             button.observe(\.effectiveAppearance) { [weak self] _, _ in
                 DispatchQueue.main.async { self?.showSummary() }
             },
+            UserDefaults.standard.publisher(for: \.showsInMenuBar).sink { [weak self] in self?.item.isVisible = $0 },
         ]
         Model.shared.start()
-        if !weather.hasPlace && !weather.followsLocation { showSettings() }
+        // Else someone who opens the app would see nothing of it.
+        let isHidden = !UserDefaults.standard.showsInMenuBar && !wasOpenedByLogin
+        if isHidden || (!weather.hasPlace && !weather.followsLocation) { showSettings() }
+    }
+
+    /// Only while the app starts.
+    private var wasOpenedByLogin: Bool {
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        return event?.eventID == kAEOpenApplication
+            && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     /// Nobody sees it, but without it no text field knows Command-V and the like.
@@ -107,4 +117,9 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
+}
+
+extension UserDefaults {
+    /// The settings save it under this name.
+    @objc fileprivate dynamic var showsInMenuBar: Bool { object(forKey: "showsInMenuBar") as? Bool ?? true }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject private var model = Model.shared
     @StateObject private var updates = Updates()
+    @AppStorage("showsInMenuBar") private var showsInMenuBar = true
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -21,6 +22,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    Toggle("Show in menu bar", isOn: $showsInMenuBar)
                     Toggle("Open at login", isOn: $opensAtLogin)
                         .onChange(of: opensAtLogin) { _, isOn in openAtLogin(isOn) }
                     LabeledContent(updates.installedText) {
