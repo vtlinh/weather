@@ -59,14 +59,14 @@ final class WidgetSurface: NSView {
         // Nothing should move, or be drawn, where nobody can see it.
         guard let window, window.occlusionState.contains(.visible), bounds.width > 0 else {
             layer?.sublayers = nil
+            start = Start()
             return
         }
-        let scale = window.backingScaleFactor
         let drawing = weather.drawLayers(
             time: Date().timeIntervalSince1970,
             width: bounds.width,
             height: bounds.height,
-            scale: scale,
+            scale: window.backingScaleFactor,
             isNight: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
             firstDay: Int32(start.day),
             firstHour: Int32(start.hour),
@@ -76,7 +76,7 @@ final class WidgetSurface: NSView {
         self.drawing = drawing
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.sublayers = drawing.layers.map { CALayer.showing($0, scale: scale) }
+        layer?.sublayers = drawing.layers.map { CALayer.showing($0) }
         CATransaction.commit()
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -148,7 +148,7 @@ extension ClickArea {
 
 extension CALayer {
     /// What the shared code drew, moving as it says.
-    fileprivate static func showing(_ drawn: DrawnLayer, scale: CGFloat) -> CALayer {
+    fileprivate static func showing(_ drawn: DrawnLayer) -> CALayer {
         let layer = CALayer()
         layer.anchorPoint = .zero
         layer.frame = CGRect(x: drawn.x, y: drawn.y, width: drawn.width, height: drawn.height)
@@ -159,7 +159,7 @@ extension CALayer {
         if let png = drawn.png, let picture = NSBitmapImageRep(data: png)?.cgImage {
             layer.addSublayer(.tiles(of: picture, size: CGSize(width: drawn.tileWidth, height: drawn.tileHeight), filling: layer.bounds.size))
         }
-        drawn.layers.forEach { layer.addSublayer(.showing($0, scale: scale)) }
+        drawn.layers.forEach { layer.addSublayer(.showing($0)) }
         if let movement = drawn.movement { layer.move(movement) }
         return layer
     }
@@ -190,7 +190,7 @@ extension CALayer {
         for animation in [turning, fading] {
             animation.duration = movement.seconds
             animation.repeatCount = .infinity
-            // Long ago, so that it goes on where it was after the widget is drawn again. 0 would mean now.
+            // When the Mac started, so that it goes on where it was after the widget is drawn again. 0 would mean now.
             animation.beginTime = 0.001
             add(animation, forKey: animation.keyPath)
         }
