@@ -39,12 +39,14 @@ private data class Line<T>(
 
 /** What the widget shows, the same on every device. */
 object WidgetDrawing {
-    /** In dp. In a lower widget, a line of hours would leave everything too small to read. */
-    const val MIN_HEIGHT_WITH_HOURS = 150f
+    /** In dp. In a lower widget, a line of hours would leave everything too small to read. A line for the clock needs more. */
+    private const val MIN_HEIGHT_WITH_HOURS = 150f
+    private const val MIN_CLOCK_LINE_HEIGHT = 30f
 
-    /** In dp, the height widget.xml is drawn for, and what the hours add. */
+    /** In dp, the height widget.xml is drawn for, and what the hours and the clock add. */
     private const val DESIGN_HEIGHT = 118f
     private const val HOURS_LINE_HEIGHT = 102f
+    private const val CLOCK_LINE_HEIGHT = 42f
 
     /** The weights that widget.xml shares out to a line of days, for 58 of them: more of its height with a chance of rain. */
     private const val DAYS_WEIGHTS = 90f
@@ -100,7 +102,8 @@ object WidgetDrawing {
      * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
      *
      * [start] says which days and hours come first. While [isRefreshing], the refresh button turns.
-     * Without [showsHours], the line of hours is left out, also if the person wants it. [onDay] gets the view of each day, and
+     * Without [showsHours], the line of hours is left out, also if the person wants it. [clock] is the view [R.id.clock], on
+     * a device that has one, and goes where the person wants it. [onDay] gets the view of each day, and
      * [onArrow] that of each arrow with what it leads to.
      */
     fun draw(
@@ -110,6 +113,7 @@ object WidgetDrawing {
         isRefreshing: Boolean = false,
         showsHours: Boolean = true,
         look: WidgetLook = WeatherStore(context).look,
+        clock: RemoteViews? = null,
         onDay: RemoteViews.(column: Int, day: Day) -> Unit = { _, _ -> },
         onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
     ): RemoteViews {
@@ -136,6 +140,8 @@ object WidgetDrawing {
             )
         }
         showButtons(context, store, look, views, isRefreshing)
+        val clockPlace = if (clock == null) ClockPlace.OFF else store.clockPlace
+        showClock(context, look, views, clock, clockPlace)
         val forecast = store.shownForecast
         val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
         val hasWeather = forecast != null && days.isNotEmpty()
@@ -143,7 +149,6 @@ object WidgetDrawing {
         // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
         val hasOtherPlaces = store.places.size > 1
         views.setVisible(R.id.next_place, hasOtherPlaces)
-        views.setVisible(R.id.top, hasWeather || hasOtherPlaces)
         views.setVisible(R.id.weather, hasWeather)
         views.setVisible(R.id.message, !hasWeather)
         val timeline =
@@ -167,6 +172,7 @@ object WidgetDrawing {
         }
         if (forecast == null || days.isEmpty()) {
             showPlace(shown?.name.orEmpty())
+            views.setVisible(R.id.top, hasOtherPlaces || clockPlace == ClockPlace.TOP_RIGHT)
             views.setVisible(R.id.beside, false)
             val choosePlace = shown == null && !store.followsPhone
             look.setText(
@@ -180,7 +186,10 @@ object WidgetDrawing {
 
         val staleAfter = store.refreshEvery + REFRESH_MARGIN
         val isCurrent = Duration.between(forecast.fetchedAt, now) < staleAfter
-        showPlace(placeLine(context, forecast, isCurrent, now))
+        // Until its own weather is there, the name says whose this is.
+        val isOfFavorite = store.isOnlyAtFavorite && forecast.placeName == shown?.name
+        val hidesPlace = store.hidesOnlyPlace && isOfFavorite && isCurrent
+        showPlace(if (hidesPlace) "" else placeLine(context, forecast, isCurrent, now))
 
         val unit = store.temperatureUnit
         val weather = forecast.weatherAt(now)
@@ -208,7 +217,7 @@ object WidgetDrawing {
         val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
         views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
 
-        val beside = store.shownBeside
+        val beside = store.shownBeside.takeIf { clockPlace != ClockPlace.TOP_RIGHT }
         val besideWeather = beside?.let { store.forecastOf(it.id) }?.takeIf { it.covers(now) }?.weatherAt(now)
         views.setVisible(R.id.beside, besideWeather != null)
         if (besideWeather != null) {
@@ -217,6 +226,12 @@ object WidgetDrawing {
             look.setText(context, views, R.id.beside_temperature, besideText)
             look.setIcon(context, views, R.id.beside_icon, besideWeather.condition, besideWeather.currentMoon(now))
         }
+
+        // Its room goes to the others once it is empty.
+        val hasMoreAtTop =
+            besideWeather != null || clockPlace == ClockPlace.TOP_RIGHT ||
+                store.showsRefreshButton || store.showsSettingsButton
+        views.setVisible(R.id.top, !hidesPlace || hasMoreAtTop)
 
         val dayLine = days.lineFrom(start.day, store.daysPerLine)
         val hourLine = timeline.lineFrom(start.hour, store.hoursPerLine)
@@ -254,6 +269,28 @@ object WidgetDrawing {
         showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
         showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
         return views
+    }
+
+    private fun showClock(
+        context: Context,
+        look: WidgetLook,
+        views: RemoteViews,
+        clock: RemoteViews?,
+        place: ClockPlace,
+    ) {
+        val isOnLine = place == ClockPlace.OWN_LINE
+        val isInCorner = place == ClockPlace.TOP_RIGHT
+        views.setVisible(R.id.clock_line, isOnLine)
+        views.setVisible(R.id.top_buttons_clock, isOnLine)
+        views.setVisible(R.id.clock_corner_box, isInCorner)
+        views.setVisible(R.id.open_clock, isInCorner)
+        views.removeAllViews(R.id.clock_line_box)
+        views.removeAllViews(R.id.clock_corner_box)
+        if (clock == null || place == ClockPlace.OFF) return
+        look.paintTexts(context, clock, R.color.widget_text, R.color.widget_text_light, R.id.clock)
+        val side = if (isOnLine) Gravity.CENTER_HORIZONTAL else Gravity.END
+        clock.setInt(R.id.clock, "setGravity", side or Gravity.CENTER_VERTICAL)
+        views.addView(if (isOnLine) R.id.clock_line_box else R.id.clock_corner_box, clock)
     }
 
     private fun showButtons(
@@ -308,6 +345,7 @@ object WidgetDrawing {
         val isColored = hasLine && store.colorsLineByWeather
         val hasIcons = store.showsHourIcons || !isColored
         val colors = store.lineColors
+        val hotFrom = store.hotFrom
         val gaps = if (shown.size == 1) 0 else gapsFor(HOURS_WIDTH, shown.size, shown.size - 1)
         val curve =
             TemperatureCurve(
@@ -316,7 +354,7 @@ object WidgetDrawing {
                         val degrees = unit.degrees(it.temperature)
                         if (isColored) {
                             val condition = weather.shownDuring(it)
-                            val color = colors.getValue(LineColor.of(condition, it.isDay))
+                            val color = LineColor.colorOf(colors, condition, it.isDay, degrees, unit, hotFrom)
                             val strength = LineColor.strengthOf(condition, it.chanceOfRain)
                             TemperatureCurve.Point(degrees, color, strength)
                         } else {
@@ -410,8 +448,17 @@ object WidgetDrawing {
     }
 
     /** In dp, how high the widget is meant to be. */
-    fun designHeight(context: Context): Float =
-        DESIGN_HEIGHT + if (WeatherStore(context).hoursShown > 0) HOURS_LINE_HEIGHT else 0f
+    fun designHeight(context: Context): Float {
+        val store = WeatherStore(context)
+        val hours = if (store.hoursShown > 0) HOURS_LINE_HEIGHT else 0f
+        return DESIGN_HEIGHT + hours + if (store.clockPlace == ClockPlace.OWN_LINE) CLOCK_LINE_HEIGHT else 0f
+    }
+
+    /** In dp, how high a widget has to be to show the hours. */
+    fun minHeightWithHours(context: Context): Float {
+        val hasClockLine = WeatherStore(context).clockPlace == ClockPlace.OWN_LINE
+        return MIN_HEIGHT_WITH_HOURS + if (hasClockLine) MIN_CLOCK_LINE_HEIGHT else 0f
+    }
 
     /**
      * How many gaps belong in each of the [places] between the [count] columns of a line. The fewer columns, the more:

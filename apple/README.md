@@ -17,7 +17,7 @@ The desktop's widget is one of Apple's, which the owner chose although nothing c
 behind it, so there it ignores the transparency the person chose. It is see-through only when all of the Mac's widgets are: with
 "Clear" as their style in System Settings, where Apple takes its background away.
 
-The Mac app leaves out notifications and the hours of a tapped day. A Mac has no GPS, so it believes
+The Mac app leaves out notifications, the hours of a tapped day, the clock, and opening the settings by holding the widget. A Mac has no GPS, so it believes
 what macOS says about where it is.
 
 Everything but the Swift part compiles on Linux too, but only a Mac can run it:

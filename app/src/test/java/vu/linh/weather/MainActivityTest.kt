@@ -3,10 +3,12 @@ package vu.linh.weather
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.POST_NOTIFICATIONS
+import android.app.Activity
 import android.app.AlertDialog
 import android.app.Application
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.graphics.Color
@@ -932,6 +934,67 @@ class MainActivityTest {
             activity.resources.getStringArray(R.array.unit_choices).size,
         )
         assertFalse(activity.findViewById<View>(R.id.refresh_now).isEnabled)
+    }
+
+    private fun Activity.choose(
+        id: Int,
+        position: Int,
+    ) {
+        findViewById<Spinner>(id).setSelection(position)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `offers round numbers for how hot is hot, in the chosen unit`() {
+        val activity = offlineActivity().setup().get()
+        val store = WeatherStore(activity)
+        val hot = activity.findViewById<Spinner>(R.id.hot_from)
+        assertEquals("30°", hot.selectedItem)
+        activity.choose(R.id.units, 1)
+        assertEquals("90°", hot.selectedItem)
+        activity.choose(R.id.hot_from, 0)
+        assertEquals(70, store.hotFrom)
+        activity.choose(R.id.units, 0)
+        assertEquals("30°", hot.selectedItem)
+        activity.findViewById<Switch>(R.id.line_colors).performClick()
+        assertFalse(hot.isShown)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h2200dp-xhdpi")
+    fun `offers a clock, a favorite without its name, and settings by holding the widget`() {
+        val activity = offlineActivity().setup().get()
+        val store = WeatherStore(activity)
+        assertFalse(activity.findViewById<View>(R.id.clock_style).isShown)
+        assertFalse("without a favorite", activity.findViewById<View>(R.id.hides_only_place).isShown)
+        store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
+        val again = offlineActivity().setup().get()
+        again.findViewById<Switch>(R.id.hides_only_place).performClick()
+        again.findViewById<Switch>(R.id.hold_for_settings).performClick()
+        assertTrue(store.hidesOnlyPlace && store.holdsForSettings)
+        assertTrue(again.findViewById<View>(R.id.shown_when_away).isShown)
+        again.choose(R.id.clock_place, 2)
+        assertFalse("the clock takes its place", again.findViewById<View>(R.id.shown_when_away).isShown)
+        again.choose(R.id.clock_place, 1)
+        assertTrue(again.findViewById<View>(R.id.shown_when_away).isShown)
+        again.choose(R.id.clock_style, 5)
+        assertEquals(ClockPlace.OWN_LINE to ClockStyle.HANDWRITTEN, store.clockPlace to store.clockStyle)
+        assertEquals(ClockPlace.entries.size, again.resources.getStringArray(R.array.clock_choices).size)
+        again.window.decorView.saveScreenshot("app-new-settings")
+    }
+
+    @Test
+    fun `opens from the menu of a widget, and keeps one that a launcher adds with it`() {
+        val asked =
+            Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)
+        val activity =
+            Robolectric
+                .buildActivity(MainActivity::class.java, asked)
+                .also { opened += it }
+                .create()
+                .get()
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertEquals(7, shadowOf(activity).resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
     }
 
     @Test

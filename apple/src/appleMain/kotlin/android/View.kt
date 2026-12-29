@@ -16,6 +16,7 @@ object Gravity {
     const val TOP = 0x30
     const val BOTTOM = 0x50
     const val START = LEFT
+    const val END = RIGHT
     const val CENTER = CENTER_HORIZONTAL or CENTER_VERTICAL
     private const val HORIZONTAL = 0x07
     private const val VERTICAL = 0x70

@@ -14,12 +14,18 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Looper
 import android.os.Parcel
+import android.os.SystemClock
+import android.provider.AlarmClock
+import android.provider.Settings
+import android.text.Spanned
+import android.text.style.TextAppearanceSpan
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.RemoteViews
+import android.widget.TextClock
 import android.widget.TextView
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -389,7 +395,21 @@ class WeatherWidgetTest {
                     val drawn = (0 until picture.height).map { picture.getPixel(x, it) }.filter { Color.alpha(it) > 64 }
                     val middle = drawn[drawn.size / 2]
                     val isDay = hourly.getJSONArray("is_day").getInt(1 + page * 6 + columns.indexOf(column)) == 1
-                    val color = store.lineColors.getValue(LineColor.of(condition, isDay))
+                    val degrees =
+                        column
+                            .textsIn(R.id.temperatures)
+                            .single()
+                            .removeSuffix("°")
+                            .toInt()
+                    val color =
+                        LineColor.colorOf(
+                            store.lineColors,
+                            condition,
+                            isDay,
+                            degrees,
+                            TemperatureUnit.CELSIUS,
+                            store.hotFrom,
+                        )
                     for (part in listOf(Color::red, Color::green, Color::blue)) {
                         assertEquals("$name $condition", part(color).toFloat(), part(middle).toFloat(), 8f)
                     }
@@ -428,6 +448,226 @@ class WeatherWidgetTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a sunny line gets redder with the heat, from the round number of the unit on`() {
+        val colors = LineColor.entries.associateWith(LineColor::standard)
+        for ((unit, degrees) in listOf(
+            TemperatureUnit.CELSIUS to listOf(5, 20, 23, 26, 30, 40),
+            TemperatureUnit.FAHRENHEIT to listOf(40, 70, 76, 83, 90, 110),
+        )) {
+            store.temperatureUnit = unit
+
+            fun colorAt(
+                degrees: Int,
+                condition: Condition = Condition.CLEAR,
+                isDay: Boolean = true,
+            ) = LineColor.colorOf(colors, condition, isDay, degrees, unit, store.hotFrom)
+            val greens = degrees.map { Color.green(colorAt(it)) }
+            assertEquals(LineColor.SUNNY.standard, colorAt(degrees[1]))
+            assertEquals(LineColor.HOT.standard, colorAt(degrees[4]))
+            assertEquals("$unit $greens", greens.distinct().sortedDescending(), greens.distinct())
+            assertEquals("$unit $greens", 4, greens.distinct().size)
+            assertEquals(LineColor.CLEAR_NIGHT.standard, colorAt(degrees[5], isDay = false))
+            assertEquals(LineColor.CLOUDY.standard, colorAt(degrees[5], Condition.CLOUDY))
+        }
+        assertEquals("each unit has its own", 90, store.hotFrom)
+        store.hotFrom = 80
+        store.temperatureUnit = TemperatureUnit.CELSIUS
+        assertEquals(30, store.hotFrom)
+        for (unit in TemperatureUnit.entries) assertTrue(unit.standardHot in unit.hotChoices)
+    }
+
+    @Test
+    fun `shows a hot day on the line`() {
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+        listOf(18, 21, 24, 27, 30, 34).forEachIndexed { index, degrees ->
+            hourly.getJSONArray("temperature_2m").put(1 + index, degrees)
+            hourly.getJSONArray("weather_code").put(1 + index, 0)
+            hourly.getJSONArray("precipitation").put(1 + index, 0.0)
+        }
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        store.hoursShown = 6
+        store.showsSunTimes = false
+        for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
+            store.look = WidgetLook(theme)
+            draw(384f, 220f, "widget-hot-${theme.name.lowercase()}").assertNothingClipped("hot")
+        }
+    }
+
+    @Test
+    fun `a tap opens the settings only until the person holds the widget for them`() {
+        val manager = shadowOf(AppWidgetManager.getInstance(context))
+        val id = manager.createWidget(WeatherWidget::class.java, R.layout.widget)
+
+        fun tap(view: Int): String? {
+            WeatherWidget.redrawAll(context)
+            manager.getViewFor(id).findViewById<View>(view).performClick()
+            return shadowOf(context).nextStartedActivity?.component?.className
+        }
+        val settings = MainActivity::class.java.name
+        store.holdsForSettings = true
+        assertEquals("there is no place to show yet", settings, tap(R.id.message))
+        store.pickCity(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.holdsForSettings = false
+        assertEquals(settings, tap(android.R.id.background))
+        // On the widget that is already there.
+        store.holdsForSettings = true
+        assertNull(tap(android.R.id.background))
+        store.showsSettingsButton = true
+        assertEquals(settings, tap(R.id.open_settings))
+        store.holdsForSettings = false
+        assertEquals(settings, tap(android.R.id.background))
+    }
+
+    private fun View.clock(): TextClock? = findViewById<TextClock>(R.id.clock)?.takeIf { it.isShownIn(this) }
+
+    @Test
+    fun `shows a clock in every style on its own line or at the top right`() {
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        saveFavorite("Home", Place("Paris, France", 48.85, 2.35))
+        store.idShownWhenAway = store.favorites.single().id
+        assertNull(draw(384f, 118f, "widget-clock-off").clock())
+        val density = context.resources.displayMetrics.density
+        for (style in ClockStyle.entries) {
+            store.clockStyle = style
+            for (hours in listOf(0, 12)) {
+                store.hoursShown = hours
+                val case = "${style.name.lowercase()}-$hours"
+                store.clockPlace = ClockPlace.OWN_LINE
+                val line = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-line-$case")
+                line.assertNothingClipped(case)
+                assertTrue(line.placeOf(line.clock()!!).bottom <= line.placeOf(line.findViewById(R.id.place)).top)
+                assertTrue("Home 25°" in line.shownTexts())
+                val next = line.placeOf(line.findViewById(R.id.next_place))
+                val clockLine = line.placeOf(line.findViewById(R.id.clock_line))
+                assertEquals("the taps don't overlap", clockLine.bottom.toFloat(), next.top.toFloat(), 1.5f)
+
+                store.clockPlace = ClockPlace.TOP_RIGHT
+                val corner = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-corner-$case")
+                corner.assertNothingClipped(case)
+                assertFalse("Home 25°" in corner.shownTexts())
+                val clock = corner.placeOf(corner.clock()!!)
+                assertEquals(corner.width - 18 * density, clock.right.toFloat(), 1.5f)
+                assertTrue(
+                    corner.placeOf(corner.findViewById(R.id.open_clock)).contains(clock.centerX(), clock.centerY()),
+                )
+            }
+        }
+        store.showsRefreshButton = true
+        store.showsSettingsButton = true
+        for (place in listOf(ClockPlace.OWN_LINE, ClockPlace.TOP_RIGHT)) {
+            store.clockPlace = place
+            val widget = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-buttons-$place")
+            val sign = widget.placeOf(widget.findViewById(R.id.refresh_sign))
+            val name = widget.placeOf(widget.findViewById(R.id.place))
+            assertEquals("the buttons stay beside the place", name.top.toFloat(), sign.top.toFloat(), 1.5f)
+            if (place == ClockPlace.TOP_RIGHT) assertTrue(widget.placeOf(widget.clock()!!).right <= sign.left)
+        }
+    }
+
+    @Test
+    fun `a tap on the only place doesn't open the clock beside it`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.clockPlace = ClockPlace.TOP_RIGHT
+        val widget = draw(384f, 118f, "widget-clock-one-place")
+        val place = widget.findViewById<TextView>(R.id.place)
+        val endOfText = widget.placeOf(place).right - place.paddingRight
+        assertTrue(widget.placeOf(widget.findViewById(R.id.open_clock)).left >= endOfText)
+    }
+
+    @Test
+    fun `the clock has the phone's hours, the widget's look, and opens the alarms`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        SystemClock.setCurrentTimeMillis(SAMPLE_TIME.plus(Duration.ofHours(4)).toEpochMilli())
+        store.clockPlace = ClockPlace.OWN_LINE
+        store.clockStyle = ClockStyle.PLAIN
+        for ((hours, text) in listOf("12" to "6:00", "24" to "18:00")) {
+            Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, hours)
+            val seeThrough = WidgetLook(WidgetTheme.LIGHT, transparency = 100)
+            for ((name, look) in listOf("solid" to WidgetLook(), "clear" to seeThrough)) {
+                val clock = drawLook("widget-clock-$hours-$name", look).clock()!!
+                assertEquals(text, clock.text.toString())
+                val shadows = (clock.text as? Spanned)?.getSpans(0, text.length, TextAppearanceSpan::class.java)
+                assertEquals("shadow over all of it", look.transparency > 0, !shadows.isNullOrEmpty())
+                if (!shadows.isNullOrEmpty()) {
+                    val spanned = clock.text as Spanned
+                    assertEquals(
+                        0 to text.length,
+                        shadows.single().let {
+                            spanned.getSpanStart(it) to
+                                spanned.getSpanEnd(it)
+                        },
+                    )
+                }
+            }
+        }
+        for ((place, view) in listOf(
+            ClockPlace.OWN_LINE to R.id.clock_line,
+            ClockPlace.TOP_RIGHT to R.id.open_clock,
+        )) {
+            store.clockPlace = place
+            draw(384f, 220f, "widget-clock-tapped").findViewById<View>(view).performClick()
+            assertEquals(AlarmClock.ACTION_SHOW_ALARMS, shadowOf(context).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun `moves the clock on the widget that is already there`() {
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
+        for ((place, box) in listOf(
+            ClockPlace.OWN_LINE to R.id.clock_line_box,
+            ClockPlace.TOP_RIGHT to R.id.clock_corner_box,
+            ClockPlace.OFF to null,
+        )) {
+            store.clockPlace = place
+            WeatherWidget.draw(context, now = SAMPLE_TIME).reapply(context, widget)
+            assertEquals("$place", box, (widget.clock()?.parent as View?)?.id)
+        }
+    }
+
+    @Test
+    fun `hides the name of a favorite only while there is no other place to show`() {
+        store.followPhone()
+        store.savePhonePlace(BOSTON)
+        store.saveForecast(FetchedForecast(BOSTON.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hidesOnlyPlace = true
+
+        fun topOf(
+            name: String,
+            now: Instant = SAMPLE_TIME,
+        ): String {
+            val widget = draw(384f, 118f, "widget-only-place-$name", now)
+            widget.assertNothingClipped(name)
+            return widget.shownTexts().first()
+        }
+        assertEquals("a city isn't known without its name", "Boston, MA", topOf("city"))
+        saveFavorite("Home", BOSTON)
+        assertEquals("25°", topOf("home"))
+        assertTrue("old weather", topOf("old", SAMPLE_TIME.plus(Duration.ofHours(4))).startsWith("Home · "))
+
+        store.showsSettingsButton = true
+        val widget = draw(384f, 118f, "widget-only-place-button")
+        val days = widget.placeOf(widget.findViewById<ViewGroup>(R.id.days).columns().first())
+        assertTrue(widget.placeOf(widget.findViewById(R.id.settings_sign)).bottom <= days.top)
+        store.showsSettingsButton = false
+
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        assertEquals("New York, NY\u00A0›", topOf("away"))
+        store.savePhonePlace(BOSTON)
+        assertEquals("still the weather of the last place", "New York, NY", topOf("back"))
+        store.stopFollowingPhone()
+        store.saveForecast(FetchedForecast(BOSTON.name, sample("forecast.json"), SAMPLE_TIME))
+        assertEquals("25°", topOf("only-favorite"))
+        saveFavorite("Work", NEW_YORK)
+        assertEquals("Home\u00A0›", topOf("two"))
     }
 
     @Test
@@ -968,6 +1208,11 @@ class WeatherWidgetTest {
         // Up and down again, as while the person drags its edge.
         for (height in listOf(100, 145, 150, 155, 178, 213, 155, 145, 100)) {
             assertEquals("$height", height >= 150, showsHoursAt(height))
+        }
+        store.clockPlace = ClockPlace.OWN_LINE
+        launcher.updateAppWidget(WeatherWidget.drawForLauncher(context, 1).asSentToLauncher())
+        for (height in listOf(145, 175, 180, 213, 262)) {
+            assertEquals("$height with a clock", height >= 180, showsHoursAt(height))
         }
     }
 

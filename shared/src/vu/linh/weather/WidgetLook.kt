@@ -73,10 +73,16 @@ data class WidgetLook(
         views: RemoteViews,
         id: Int,
         text: CharSequence,
-    ) {
+    ) = views.setTextViewText(id, shadowed(context, text))
+
+    /** This [text], with a shadow when it needs one. */
+    fun shadowed(
+        context: Context,
+        text: CharSequence,
+    ): CharSequence {
+        if (!isSeeThrough) return text
         // Unlike a color, the shadow can't switch with the phone's theme until the widget is drawn again.
-        val style = if (isLight(context)) R.style.ShadowOnLight else R.style.ShadowOnDark
-        views.setTextViewText(id, if (isSeeThrough) text.withShadow(context, style) else text)
+        return text.withShadow(context, if (isLight(context)) R.style.ShadowOnLight else R.style.ShadowOnDark)
     }
 
     /** Gives the picture [id] the color [dark] on a dark widget and [light] on a light one. */
