@@ -1,6 +1,5 @@
 import AppIntents
 import notify
-import os
 import SwiftUI
 import WidgetKit
 
@@ -28,7 +27,6 @@ struct Provider: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: Date())) }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        Logger(subsystem: "probe", category: "probe").notice("PROBE timeline \(context.isPreview) \(String(describing: context.family), privacy: .public)")
         let now = Date()
         var entries = [Entry(date: now, start: Turned.start(at: now))]
         for _ in 0..<Self.hoursAhead {

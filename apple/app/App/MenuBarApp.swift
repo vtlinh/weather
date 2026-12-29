@@ -143,5 +143,8 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
 
 extension UserDefaults {
     /// The settings save it under this name.
-    @objc fileprivate dynamic var showsInMenuBar: Bool { object(forKey: "showsInMenuBar") as? Bool ?? true }
+    @objc dynamic var showsInMenuBar: Bool {
+        get { object(forKey: "showsInMenuBar") as? Bool ?? true }
+        set { set(newValue, forKey: "showsInMenuBar") }
+    }
 }

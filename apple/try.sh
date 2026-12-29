@@ -48,8 +48,6 @@ mouse click 205 384; sleep 4; mouse drag 495 379 880 130; sleep 3; shot dragged
 mouse click 834 737; sleep 5; shot placed
 settings() { open "vu.linh.weather:settings"; sleep 4; sys 'set position of window 1 to {20, 40}'; sys 'set size of window 1 to {480, 1000}'; sleep 1; mouse scroll 250 650 -400; sleep 2; }
 settings; shot with-widget
-mouse click 80 620; sleep 2; shot release-notes
-osascript -e 'tell application "System Events" to key code 36'; sleep 1
 cat > windows.swift <<'S'
 import CoreGraphics
 import Foundation
@@ -61,38 +59,18 @@ for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String:
 }
 S
 swiftc windows.swift -o build/windows
-state() { echo "== $1 $(date +%T)"; build/windows | tr -s ' \n' ' '; echo; pgrep -fl 'Weather.*appex|WeatherWidget'; }
-defaults write vu.linh.weather showsInMenuBar -bool false
-since=$(date '+%F %T')
-reload() { pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 12; }
-reload; state placed
-sys 'click button 1 of window 1'; sleep 1
-# The app's own: the only wide one on the right half.
-where() { build/windows | tr -s ' \n' ' ' | grep -o 'Height = 180; Width = 360; X = [4-9][0-9][0-9]; Y = [0-9]*' | head -1; }
-plists() {
-  echo "== plists $1"
-  for f in $(find ~/Library/Preferences ~/Library/Containers ~/Library/Group\ Containers -name "*notificationcenter*.plist" 2>/dev/null | tr ' ' '?'); do
-    ls -l $f; plutil -convert xml1 -o /tmp/p.xml $f; wc -c /tmp/p.xml; plutil -p $f | cut -c1-160 | head -40
-    python3 - $f <<'P'
-import plistlib, sys
-def walk(v, path):
-    if isinstance(v, dict): [walk(x, path + "/" + k) for k, x in v.items()]
-    elif isinstance(v, list): [walk(x, f"{path}/{n}") for n, x in enumerate(v)]
-    elif isinstance(v, bytes) and b"vu.linh" in v: print("OURS", path, len(v))
-    elif isinstance(v, str) and "vu.linh" in v: print("OURS", path, v[:80])
-walk(plistlib.load(open(sys.argv[1], "rb")), "")
-P
-  done
-}
-plists placed
-at=$(where); echo "at: $at"
-x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
-mouse right $((x + 30)) $((y + 165)); sleep 2
-osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1
-osascript -e 'tell application "System Events" to key code 36'; sleep 3
-removed=$(date '+%F %T'); echo "== removed $removed"; shot removed; sleep 20; plists removed
-defaults write vu.linh.weather probeFile -bool true; date; sleep 14; shot file
-defaults write vu.linh.weather probeFile -bool false
-echo "== restart Notification Center $(date)"; killall NotificationCenter; sleep 35; pgrep -fl NotificationCenter; shot center-restarted
-echo "== log"
-log show --start "$since" --style compact --predicate 'subsystem == "probe"' | cut -c12-260
+where() { build/windows | tr -s ' \n' ' ' | grep -o '1 { Height = 180; Width = 360; X = [4-9][0-9][0-9]; Y = [0-9]*' | head -1; }
+is() { echo "== $1 $(date +%T): shows $(defaults read vu.linh.weather showsInMenuBar), item $(defaults read vu.linh.weather 'NSStatusItem VisibleCC Item-0'), widget at $(where)"; shot "$1"; }
+key() { osascript -e "tell application \"System Events\" to $1"; }
+sleep 12; mouse click 449 513; sleep 2; is switched-off
+sys 'click button 1 of window 1'; sleep 25; is still-off
+at=$(where); x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
+mouse drag $((x + 180)) $((y + 15)) $((x + 60)) 450; sleep 25; is moved
+open -a TextEdit; sleep 4; key 'keystroke "n" using command down'; sleep 2; key 'keystroke "f" using {control down, command down}'; sleep 25; is full-screen
+key 'keystroke "f" using {control down, command down}'; sleep 4; pkill -x TextEdit; sleep 22; is back
+pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 6; is restarted; sys 'click button 1 of window 1'; sleep 12
+at=$(where); x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
+mouse right $((x + 30)) $((y + 165)); sleep 2; key 'keystroke "Remove"'; sleep 1; key 'key code 36'; sleep 3; is just-removed
+sleep 22; is removed
+settings; is settings-after
+ls ~/Library/Logs/DiagnosticReports

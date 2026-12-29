@@ -1,6 +1,5 @@
 import CoreLocation
 import Network
-import os
 import SwiftUI
 import WidgetKit
 import notify
@@ -16,6 +15,8 @@ final class Model: NSObject, ObservableObject {
 
     /// Whether the desktop has one of the app's widgets. Nil until that is known.
     @Published private(set) var hasWidget: Bool?
+    private var widgets = 0
+    private var isOneMissing = false
 
     /// How the last thing the person asked for went.
     @Published var status: String?
@@ -71,33 +72,43 @@ final class Model: NSObject, ObservableObject {
     /// Apple doesn't tell when the person adds a widget or removes it.
     func lookForWidget() {
         WidgetCenter.shared.getCurrentConfigurations { found in
-            let hasWidget = (try? found.get())?.isEmpty == false
-            let probe = (try? found.get())?.map { "\($0.kind) \($0.family)" }.joined(separator: ", ") ?? "failed"
-            var lines = ["app [\(probe)]"]
-            let center = "com.apple.notificationcenterui"
-            func has(_ value: Any?) -> String {
-                guard let value else { return "nil" }
-                let bytes = (try? PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0)) ?? Data()
-                return "\(bytes.count) bytes, ours \(bytes.range(of: Data("vu.linh.weather".utf8)) != nil)"
-            }
-            CFPreferencesAppSynchronize(center as CFString)
-            lines.append("prefs widgets " + has(CFPreferencesCopyAppValue("widgets" as CFString, center as CFString)))
-            lines.append("prefs keys \(CFPreferencesCopyKeyList(center as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as Any)".replacingOccurrences(of: "\n", with: " "))
-            let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-            for window in list where (window["kCGWindowLayer"] as? Int ?? 0) < -2_147_483_000 {
-                let bounds = window["kCGWindowBounds"] as? [String: Any] ?? [:]
-                lines.append("window \(window["kCGWindowNumber"] ?? "") \(window["kCGWindowOwnerName"] ?? "") \(window["kCGWindowLayer"] ?? "") name \(window["kCGWindowName"] ?? "-") on \(window["kCGWindowIsOnscreen"] ?? 0) \(bounds["Width"] ?? "")x\(bounds["Height"] ?? "") at \(bounds["X"] ?? "")")
-            }
-            if UserDefaults.standard.bool(forKey: "probeFile") {
-                let home = FileManager.default.homeDirectoryForCurrentUser.path
-                for path in ["/Library/Preferences/\(center).plist", "/Library/Containers/\(center)/Data/Library/Preferences/\(center).plist"] {
-                    do { lines.append("file \(path) \(try Data(contentsOf: URL(fileURLWithPath: home + path)).range(of: Data("vu.linh.weather".utf8)) != nil)") }
-                    catch { lines.append("file \(path) \(error.localizedDescription)") }
-                }
-            }
-            for line in lines { Logger(subsystem: "probe", category: "probe").notice("PROBE \(line, privacy: .public)") }
-            Task { @MainActor in if self.hasWidget != hasWidget { self.hasWidget = hasWidget } }
+            let isNamed = (try? found.get())?.isEmpty == false
+            Task { @MainActor in self.found(isNamed: isNamed) }
         }
+    }
+
+    /// Until the next login, Apple goes on naming a widget that was removed. So what counts is whether one is to be seen.
+    private func found(isNamed: Bool) {
+        guard isNamed else { return set(widgets: 0) }
+        guard let count = widgetsOnDesktop() else { return }
+        let isHidden = !UserDefaults.standard.showsInMenuBar
+        if isHidden && count < max(widgets, hasWidget == nil ? 1 : 0) {
+            // Not at once, because one is gone for a moment while the person drags it, and all are after the login.
+            isOneMissing.toggle()
+            if isOneMissing { return }
+            // It can also be another app's. Then the person can hide the menu bar item again.
+            if count > 0 { UserDefaults.standard.showsInMenuBar = true }
+        }
+        set(widgets: count)
+    }
+
+    private func set(widgets count: Int) {
+        isOneMissing = false
+        widgets = count
+        if hasWidget != (count > 0) { hasWidget = count > 0 }
+    }
+
+    /// How many could be this app's, which has no small ones. Without permission to record the screen, macOS doesn't say
+    /// more about them. Nil while the desktop is out of view, as behind an app that fills the screen.
+    private func widgetsOnDesktop() -> Int? {
+        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[CFString: Any]] ?? []
+        func widths(of app: String) -> [Double] {
+            let id = NSRunningApplication.runningApplications(withBundleIdentifier: app).first?.processIdentifier
+            return windows.filter { $0[kCGWindowOwnerPID] as? pid_t == id && ($0[kCGWindowLayer] as? Int ?? 0) < 0 }
+                .compactMap { ($0[kCGWindowBounds] as? [String: Double])?["Width"] }
+        }
+        guard !widths(of: "com.apple.finder").isEmpty else { return nil }
+        return widths(of: "com.apple.notificationcenterui").filter { $0 > 250 }.count
     }
 
     /// Shows what is new now, in the widgets too.
