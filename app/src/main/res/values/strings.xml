@@ -126,7 +126,7 @@
     <!-- In the order of ClockPlace. -->
     <string-array name="clock_choices">
         <item>Off</item>
-        <item>On its own line</item>
+        <item>In the middle</item>
         <item>Top right</item>
     </string-array>
     <string name="clock_style">Clock style</string>

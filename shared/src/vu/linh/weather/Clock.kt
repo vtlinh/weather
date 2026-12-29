@@ -3,7 +3,9 @@ package vu.linh.weather
 /** Where the widget has a clock. */
 enum class ClockPlace {
     OFF,
-    OWN_LINE,
+
+    /** Between the place and a favorite's weather. */
+    MIDDLE,
 
     /** Where otherwise a favorite's weather is while the person is away. */
     TOP_RIGHT,

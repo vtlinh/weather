@@ -525,8 +525,15 @@ class WeatherWidgetTest {
 
     private fun View.clock(): TextClock? = findViewById<TextClock>(R.id.clock)?.takeIf { it.isShownIn(this) }
 
+    /** Of the whole widget, and where a tap opens it. */
+    private fun View.assertClockInMiddle(case: String) {
+        val clock = placeOf(clock()!!)
+        assertEquals(case, width / 2f, clock.exactCenterX(), width * 0.02f)
+        assertTrue(case, placeOf(findViewById(R.id.open_clock_middle)).contains(clock.centerX(), clock.centerY()))
+    }
+
     @Test
-    fun `shows a clock in every style on its own line or at the top right`() {
+    fun `shows a clock in every style in the middle or at the top right`() {
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
@@ -539,14 +546,11 @@ class WeatherWidgetTest {
             for (hours in listOf(0, 12)) {
                 store.hoursShown = hours
                 val case = "${style.name.lowercase()}-$hours"
-                store.clockPlace = ClockPlace.OWN_LINE
-                val line = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-line-$case")
-                line.assertNothingClipped(case)
-                assertTrue(line.placeOf(line.clock()!!).bottom <= line.placeOf(line.findViewById(R.id.place)).top)
-                assertTrue("Home 25°" in line.shownTexts())
-                val next = line.placeOf(line.findViewById(R.id.next_place))
-                val clockLine = line.placeOf(line.findViewById(R.id.clock_line))
-                assertEquals("the taps don't overlap", clockLine.bottom.toFloat(), next.top.toFloat(), 1.5f)
+                store.clockPlace = ClockPlace.MIDDLE
+                val middle = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-middle-$case")
+                middle.assertNothingClipped(case)
+                assertTrue("Home 25°" in middle.shownTexts())
+                middle.assertClockInMiddle(case)
 
                 store.clockPlace = ClockPlace.TOP_RIGHT
                 val corner = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-corner-$case")
@@ -555,37 +559,77 @@ class WeatherWidgetTest {
                 val clock = corner.placeOf(corner.clock()!!)
                 assertEquals(corner.width - 18 * density, clock.right.toFloat(), 1.5f)
                 assertTrue(
-                    corner.placeOf(corner.findViewById(R.id.open_clock)).contains(clock.centerX(), clock.centerY()),
+                    corner
+                        .placeOf(
+                            corner.findViewById(R.id.open_clock_corner),
+                        ).contains(clock.centerX(), clock.centerY()),
                 )
             }
         }
         store.showsRefreshButton = true
         store.showsSettingsButton = true
-        for (place in listOf(ClockPlace.OWN_LINE, ClockPlace.TOP_RIGHT)) {
+        for (place in listOf(ClockPlace.MIDDLE, ClockPlace.TOP_RIGHT)) {
             store.clockPlace = place
             val widget = draw(384f, WidgetDrawing.designHeight(context), "widget-clock-buttons-$place")
             val sign = widget.placeOf(widget.findViewById(R.id.refresh_sign))
             val name = widget.placeOf(widget.findViewById(R.id.place))
             assertEquals("the buttons stay beside the place", name.top.toFloat(), sign.top.toFloat(), 1.5f)
-            if (place == ClockPlace.TOP_RIGHT) assertTrue(widget.placeOf(widget.clock()!!).right <= sign.left)
+            assertTrue(widget.placeOf(widget.clock()!!).right <= sign.left)
         }
     }
 
     @Test
     fun `a tap on the only place doesn't open the clock beside it`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        store.clockPlace = ClockPlace.TOP_RIGHT
-        val widget = draw(384f, 118f, "widget-clock-one-place")
-        val place = widget.findViewById<TextView>(R.id.place)
-        val endOfText = widget.placeOf(place).right - place.paddingRight
-        assertTrue(widget.placeOf(widget.findViewById(R.id.open_clock)).left >= endOfText)
+        for ((clockPlace, tap) in listOf(
+            ClockPlace.MIDDLE to R.id.open_clock_middle,
+            ClockPlace.TOP_RIGHT to R.id.open_clock_corner,
+        )) {
+            store.clockPlace = clockPlace
+            val widget = draw(384f, 118f, "widget-clock-one-place-$clockPlace")
+            val place = widget.placeOf(widget.findViewById(R.id.place))
+            assertTrue("$clockPlace", widget.placeOf(widget.findViewById(tap)).left >= place.right - 1)
+        }
+    }
+
+    @Test
+    fun `keeps the clock in the middle beside any place, or none`() {
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.clockPlace = ClockPlace.MIDDLE
+        draw(384f, 118f, "widget-clock-middle-no-weather").assertClockInMiddle("no weather")
+        for (name in listOf("New York, NY", "Rancho Santa Margarita, CA")) {
+            store.saveForecast(FetchedForecast(name, sample("forecast.json"), SAMPLE_TIME))
+            for (width in listOf(300f, 384f, 480f)) {
+                val case = "$name-${width.toInt()}"
+                val widget = draw(width, 118f, "widget-clock-middle-$case")
+                widget.assertNothingClipped(case)
+                widget.assertClockInMiddle(case)
+            }
+        }
+        store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.hidesOnlyPlace = true
+        val nameless = draw(384f, 118f, "widget-clock-middle-nameless")
+        assertFalse("Home" in nameless.shownTexts())
+        nameless.assertClockInMiddle("nameless")
+    }
+
+    @Test
+    fun `a clock that had a line of its own goes to the middle`() {
+        context
+            .getSharedPreferences("weather", 0)
+            .edit()
+            .putString("clock_place", "OWN_LINE")
+            .commit()
+        assertEquals(ClockPlace.MIDDLE, store.clockPlace)
     }
 
     @Test
     fun `the clock has the phone's hours, the widget's look, and opens the alarms`() {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         SystemClock.setCurrentTimeMillis(SAMPLE_TIME.plus(Duration.ofHours(4)).toEpochMilli())
-        store.clockPlace = ClockPlace.OWN_LINE
+        store.clockPlace = ClockPlace.MIDDLE
         store.clockStyle = ClockStyle.PLAIN
         for ((hours, text) in listOf("12" to "6:00", "24" to "18:00")) {
             Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, hours)
@@ -608,8 +652,8 @@ class WeatherWidgetTest {
             }
         }
         for ((place, view) in listOf(
-            ClockPlace.OWN_LINE to R.id.clock_line,
-            ClockPlace.TOP_RIGHT to R.id.open_clock,
+            ClockPlace.MIDDLE to R.id.open_clock_middle,
+            ClockPlace.TOP_RIGHT to R.id.open_clock_corner,
         )) {
             store.clockPlace = place
             draw(384f, 220f, "widget-clock-tapped").findViewById<View>(view).performClick()
@@ -622,7 +666,7 @@ class WeatherWidgetTest {
         store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
         val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
         for ((place, box) in listOf(
-            ClockPlace.OWN_LINE to R.id.clock_line_box,
+            ClockPlace.MIDDLE to R.id.clock_middle_box,
             ClockPlace.TOP_RIGHT to R.id.clock_corner_box,
             ClockPlace.OFF to null,
         )) {
@@ -1208,11 +1252,6 @@ class WeatherWidgetTest {
         // Up and down again, as while the person drags its edge.
         for (height in listOf(100, 145, 150, 155, 178, 213, 155, 145, 100)) {
             assertEquals("$height", height >= 150, showsHoursAt(height))
-        }
-        store.clockPlace = ClockPlace.OWN_LINE
-        launcher.updateAppWidget(WeatherWidget.drawForLauncher(context, 1).asSentToLauncher())
-        for (height in listOf(145, 175, 180, 213, 262)) {
-            assertEquals("$height with a clock", height >= 180, showsHoursAt(height))
         }
     }
 

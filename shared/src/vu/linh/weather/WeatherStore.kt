@@ -348,7 +348,15 @@ class WeatherStore(
         set(value) = preferences.edit().putBoolean("holds_for_settings", value).apply()
 
     var clockPlace: ClockPlace
-        get() = ClockPlace.valueOf(preferences.getString("clock_place", null) ?: "OFF")
+        get() =
+            when (val saved = preferences.getString("clock_place", null)) {
+                null -> ClockPlace.OFF
+
+                // From the first version with a clock, where it had a line of its own.
+                "OWN_LINE" -> ClockPlace.MIDDLE
+
+                else -> ClockPlace.valueOf(saved)
+            }
         set(value) = preferences.edit().putString("clock_place", value.name).apply()
 
     var clockStyle: ClockStyle
