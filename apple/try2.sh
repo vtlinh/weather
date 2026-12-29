@@ -36,37 +36,16 @@ i.save('/tmp/wall.png')"
 osascript -e 'tell application "System Events" to set picture of every desktop to "/tmp/wall.png"'
 mkdir -p ~/Applications
 ditto build/Weather.app ~/Applications/Weather.app
-echo "--- update"
-pkill -x Weather; sleep 1
-put city "$newyork"
-rm -f "$data"/forecast*
-old=$HOME/Applications/Old/Weather.app
-mkdir -p "$(dirname "$old")"
-ditto build/Weather.app "$old"
-plutil -replace CFBundleVersion -string 1 "$old/Contents/Info.plist"
-plutil -replace CFBundleShortVersionString -string 1.1 "$old/Contents/Info.plist"
-codesign --force --sign - "$old"
-codesign --verify --deep --strict "$old" && echo signed
-xattr -l "$old"
-rm -rf ~/Applications/Weather.app
-open "$old"; sleep 8
-open -a "$old" "vu.linh.weather:settings"; sleep 5
-sys 'set position of window 1 to {200, 40}'
-sys 'set size of window 1 to {480, 1000}'
-sleep 1
-mouse scroll 430 650 -400
-sleep 2; shot update
-mouse click 601 617
-sleep 1; shot installing; sleep 5; shot installing; sleep 20; shot updated
-plutil -p "$old/Contents/Info.plist" | grep Version
-ps ax -o pid,lstart,command | grep "[W]eather.app"
-log show --last 1m --style compact --predicate 'eventMessage CONTAINS "vu.linh.weather" AND (process == "tccd" OR process == "syspolicyd")' | cut -c1-250 | tail -15
-echo "--- crashes"; ls ~/Library/Logs/DiagnosticReports
-
 pkill -x Weather
 ditto build/Weather.app ~/Applications/Weather.app
 open ~/Applications/Weather.app; sleep 12
 echo "--- desktop"
+u=gui/$(id -u)
+launchctl print-disabled $u | grep -i notif
+launchctl enable $u/com.apple.notificationcenterui.agent; launchctl enable $u/com.apple.notificationcenterui
+launchctl bootstrap $u /System/Library/LaunchAgents/com.apple.notificationcenterui.plist
+launchctl kickstart $u/com.apple.notificationcenterui.agent
+sleep 3; pgrep -l NotificationCenter || { open /System/Library/CoreServices/NotificationCenter.app; sleep 3; pgrep -l NotificationCenter; }
 put background_transparency 50
 sleep 1
 mouse right 300 400; sleep 2; shot menu
@@ -76,7 +55,6 @@ osascript -e 'tell application "System Events" to name of every process whose ba
 osascript -e 'tell application "System Events" to name of every process whose name contains "otif" or name contains "idget"'
 osascript -e 'tell application "System Events" to keystroke "Weather"'
 sleep 5; shot searched
-osascript -e 'tell application "System Events" to get {name, count of windows} of every process whose (count of windows) > 0'
 osascript -e 'tell application "System Events" to tell (first process whose name contains "otification")
   set out to {}
   repeat with w in windows
