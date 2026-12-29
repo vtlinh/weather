@@ -40,6 +40,7 @@ open ~/Applications/Weather.app
 sleep 20
 toggle
 shot moving; sleep 0.3; shot moving; sleep 1; shot moving
+i=10; while [ $i -lt 34 ]; do screencapture -x -R 540,30,484,240 "$shots/frame-$i.png"; i=$((i + 1)); done; date
 toggle
 put city '{"name":"Bergen, Norway","latitude":60.39,"longitude":5.32,"country_code":"NO"}'
 rm -f "$data"/forecast*

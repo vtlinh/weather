@@ -25,6 +25,7 @@ def sheet(name, pattern, cols, scale):
         print("DATA " + data[k:k + 4000])
     print("END")
 
+sheet("frames", "frame-*.png", 1, 1)
 sheet("main", "widget*.png everything*.png without*.png", 2, 1)
 sheet("sky", "sky-*.png", 4, 0.5)
 for f in sorted(glob.glob("screen-*.png")):
