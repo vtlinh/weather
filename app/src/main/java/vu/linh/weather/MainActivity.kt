@@ -135,7 +135,7 @@ class MainActivity : Activity() {
         }
         findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
         findViewById<View>(R.id.feature_request).setOnClickListener {
-            startActivity(Intent(this, FeatureRequestActivity::class.java))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(newIssueUrl())))
         }
         findViewById<View>(R.id.website).setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${getString(R.string.website)}")))
@@ -298,6 +298,14 @@ class MainActivity : Activity() {
             action.text = getString(R.string.install_update, ready)
         }
         action.visibility = if (ready == null) View.GONE else View.VISIBLE
+    }
+
+    /** For a feature request or a bug. Everyone can read it, so it holds only what helps to understand it. */
+    private fun newIssueUrl(): String {
+        val phone = "Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}"
+        // Two lines above it are free to write in.
+        val body = "\n\n$phone, version ${updater.installedVersion}"
+        return "https://github.com/vtlinh/weather/issues/new?body=${Uri.encode(body)}"
     }
 
     /** At once with what is known, and then with the newest version if it can be reached. */

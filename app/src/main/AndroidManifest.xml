@@ -36,14 +36,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".FeatureRequestActivity"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
-            android:exported="false"
-            android:label="@string/feature_request"
-            android:parentActivityName=".MainActivity"
-            android:windowSoftInputMode="adjustResize|stateVisible" />
-
         <!-- Apart from the app's own screen, which would otherwise come up behind it. -->
         <activity
             android:name=".DayActivity"

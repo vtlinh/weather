@@ -21,7 +21,7 @@ class Resources(
 
     /** By type and name, such as "color/widget_text". */
     private val values: Map<String, Element> by lazy {
-        listOf("strings", "brand", "icon_packs", "styles", "dimens")
+        listOf("strings", "brand", "icon_packs", "styles")
             .map { parseXml(File(folder, "values/$it.xml").readText()) }
             .flatMap(Element::children)
             .associateBy {
