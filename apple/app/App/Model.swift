@@ -90,10 +90,14 @@ final class Model: NSObject, ObservableObject {
             self.isRefreshing = false
             self.retryAt = isRefreshed ? .distantPast : Date() + Self.retryAfter
             if isAsked { self.status = weather.text(name: isRefreshed ? "weather_refreshed" : "showing_saved_weather") }
-            self.changed()
-            self.run({ weather.refreshWarnings() }) { self.changed() }
+            self.showNewWeather()
             if self.isOutdated { self.changedByPerson() }
         }
+    }
+
+    private func showNewWeather() {
+        changed()
+        run({ weather.refreshWarnings() }) { self.changed() }
     }
 
     /// After the person changed a setting or a place.
@@ -139,7 +143,9 @@ extension Model: CLLocationManagerDelegate {
         Task { @MainActor in
             // Turned off meanwhile.
             guard weather.followsLocation else { return }
-            self.run({ weather.moveTo(latitude: place.latitude, longitude: place.longitude) }) { _ in self.changed() }
+            self.run({ weather.moveTo(latitude: place.latitude, longitude: place.longitude) }) { _ in
+                self.showNewWeather()
+            }
         }
     }
 

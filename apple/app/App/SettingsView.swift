@@ -32,6 +32,8 @@ struct SettingsView: View {
         }
         .frame(minWidth: 440, idealWidth: 440, minHeight: 480, idealHeight: 720)
         .onAppear(perform: updates.check)
+        // The window stays after it is closed, so it appears only once.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in updates.check() }
     }
 
     private func openAtLogin(_ isOn: Bool) {
@@ -150,25 +152,25 @@ private struct PlaceSearch: View {
 
 private struct FavoritesView: View {
     let addText: String
-    @State private var edited: Favorite?
-    @State private var isEditing = false
+    @State private var form: OpenForm?
+
+    /// With no favorite, for a new one.
+    private struct OpenForm: Identifiable {
+        let id = UUID()
+        let favorite: Favorite?
+    }
 
     var body: some View {
         ForEach(weather.favorites, id: \.id) { favorite in
             LabeledContent {
-                Button(weather.text(name: "edit")) { edit(favorite) }
+                Button(weather.text(name: "edit")) { form = OpenForm(favorite: favorite) }
             } label: {
                 Text(favorite.name)
                 Text(favorite.city.fullName)
             }
         }
-        Button(addText) { edit(nil) }
-            .sheet(isPresented: $isEditing) { FavoriteForm(favorite: edited) }
-    }
-
-    private func edit(_ favorite: Favorite?) {
-        edited = favorite
-        isEditing = true
+        Button(addText) { form = OpenForm(favorite: nil) }
+            .sheet(item: $form) { FavoriteForm(favorite: $0.favorite) }
     }
 }
 
