@@ -69,21 +69,30 @@ reload; state placed
 sys 'click button 1 of window 1'; sleep 1
 # The app's own: the only wide one on the right half.
 where() { build/windows | tr -s ' \n' ' ' | grep -o 'Height = 180; Width = 360; X = [4-9][0-9][0-9]; Y = [0-9]*' | head -1; }
-for n in 1 2 3 4; do
-  at=$(where); echo "at: $at"; [ -z "$at" ] && break
-  x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
-  mouse right $((x + 30)) $((y + 165)); sleep 2; shot menu-$n
-  osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1
-  osascript -e 'tell application "System Events" to key code 36'; sleep 3
-done
-removed=$(date '+%F %T')
-state removed; shot removed; sleep 60; state later
-settings; sleep 1; mouse click 449 400; sleep 25; state refreshed
-reload; state restarted; sleep 30; shot restarted
-killall chronod; sleep 20; state chronod
-reload; state end; shot end
-sleep 150; state "much later"; shot much-later
+plists() {
+  echo "== plists $1"
+  for f in $(find ~/Library/Preferences ~/Library/Containers ~/Library/Group\ Containers -name "*notificationcenter*.plist" 2>/dev/null | tr ' ' '?'); do
+    ls -l $f; plutil -convert xml1 -o /tmp/p.xml $f; wc -c /tmp/p.xml; plutil -p $f | cut -c1-160 | head -40
+    python3 - $f <<'P'
+import plistlib, sys
+def walk(v, path):
+    if isinstance(v, dict): [walk(x, path + "/" + k) for k, x in v.items()]
+    elif isinstance(v, list): [walk(x, f"{path}/{n}") for n, x in enumerate(v)]
+    elif isinstance(v, bytes) and b"vu.linh" in v: print("OURS", path, len(v))
+    elif isinstance(v, str) and "vu.linh" in v: print("OURS", path, v[:80])
+walk(plistlib.load(open(sys.argv[1], "rb")), "")
+P
+  done
+}
+plists placed
+at=$(where); echo "at: $at"
+x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
+mouse right $((x + 30)) $((y + 165)); sleep 2
+osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1
+osascript -e 'tell application "System Events" to key code 36'; sleep 3
+removed=$(date '+%F %T'); echo "== removed $removed"; shot removed; sleep 20; plists removed
+defaults write vu.linh.weather probeFile -bool true; date; sleep 14; shot file
+defaults write vu.linh.weather probeFile -bool false
+echo "== restart Notification Center $(date)"; killall NotificationCenter; sleep 35; pgrep -fl NotificationCenter; shot center-restarted
 echo "== log"
-log show --start "$since" --style compact --predicate 'eventMessage contains "PROBE"' | cut -c1-200
-echo "== chrono"
-log show --start "$removed" --info --style compact --predicate 'process == "chronod" and eventMessage contains "vu.linh.weather" and subsystem != "com.apple.runningboard"' | cut -c1-330 | head -120
+log show --start "$since" --style compact --predicate 'subsystem == "probe"' | cut -c12-260

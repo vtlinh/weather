@@ -73,7 +73,29 @@ final class Model: NSObject, ObservableObject {
         WidgetCenter.shared.getCurrentConfigurations { found in
             let hasWidget = (try? found.get())?.isEmpty == false
             let probe = (try? found.get())?.map { "\($0.kind) \($0.family)" }.joined(separator: ", ") ?? "failed"
-            Logger(subsystem: "probe", category: "probe").notice("PROBE app [\(probe, privacy: .public)]")
+            var lines = ["app [\(probe)]"]
+            let center = "com.apple.notificationcenterui"
+            func has(_ value: Any?) -> String {
+                guard let value else { return "nil" }
+                let bytes = (try? PropertyListSerialization.data(fromPropertyList: value, format: .binary, options: 0)) ?? Data()
+                return "\(bytes.count) bytes, ours \(bytes.range(of: Data("vu.linh.weather".utf8)) != nil)"
+            }
+            CFPreferencesAppSynchronize(center as CFString)
+            lines.append("prefs widgets " + has(CFPreferencesCopyAppValue("widgets" as CFString, center as CFString)))
+            lines.append("prefs keys \(CFPreferencesCopyKeyList(center as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as Any)".replacingOccurrences(of: "\n", with: " "))
+            let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+            for window in list where (window["kCGWindowLayer"] as? Int ?? 0) < -2_147_483_000 {
+                let bounds = window["kCGWindowBounds"] as? [String: Any] ?? [:]
+                lines.append("window \(window["kCGWindowNumber"] ?? "") \(window["kCGWindowOwnerName"] ?? "") \(window["kCGWindowLayer"] ?? "") name \(window["kCGWindowName"] ?? "-") on \(window["kCGWindowIsOnscreen"] ?? 0) \(bounds["Width"] ?? "")x\(bounds["Height"] ?? "") at \(bounds["X"] ?? "")")
+            }
+            if UserDefaults.standard.bool(forKey: "probeFile") {
+                let home = FileManager.default.homeDirectoryForCurrentUser.path
+                for path in ["/Library/Preferences/\(center).plist", "/Library/Containers/\(center)/Data/Library/Preferences/\(center).plist"] {
+                    do { lines.append("file \(path) \(try Data(contentsOf: URL(fileURLWithPath: home + path)).range(of: Data("vu.linh.weather".utf8)) != nil)") }
+                    catch { lines.append("file \(path) \(error.localizedDescription)") }
+                }
+            }
+            for line in lines { Logger(subsystem: "probe", category: "probe").notice("PROBE \(line, privacy: .public)") }
             Task { @MainActor in if self.hasWidget != hasWidget { self.hasWidget = hasWidget } }
         }
     }
