@@ -52,10 +52,12 @@ osascript -e "$sim
   end repeat
   {seen, found}
 end tell"
-osascript -e "$sim to set selected of row 27 of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 to true"
-sleep 5
-osascript -e 'tell application "System Events" to key code 36'
-sleep 8
+for row in 26 27; do
+  osascript -e "$sim to set selected of row $row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window \"Choose a Widget\" to true" || continue
+  sleep 5
+  osascript -e 'tell application "System Events" to key code 36'
+  sleep 5
+done
 osascript -e 'tell application "System Events" to click at {522, 130}'
 sleep 6
 screencapture -x "$shots/screen-4.png"
@@ -66,7 +68,7 @@ osascript -e "$sim
   set out to {}
   repeat with e in (entire contents of window 1)
     try
-      set end of out to ((class of e) as text) & \" | \" & (description of e) & \" | \" & ((position of e) as list)'s item 1 & \",\" & ((position of e) as list)'s item 2
+      set end of out to ((class of e) as text) & \" | \" & (description of e) & \" | \" & (item 1 of (get position of e)) & \" \" & (item 2 of (get position of e))
     end try
   end repeat
   out
