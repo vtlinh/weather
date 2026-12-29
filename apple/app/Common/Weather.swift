@@ -5,7 +5,10 @@ import Shared
 typealias City = Shared.City
 typealias ClickArea = Shared.ClickArea
 typealias Control = Shared.Control
+typealias Drawing = Shared.Drawing
+typealias DrawnLayer = Shared.Layer
 typealias Favorite = Shared.Favorite
+typealias Movement = Shared.Movement
 typealias Part = Shared.Part
 typealias Picture = Shared.Picture
 typealias SettingsRow = Shared.SettingsRow

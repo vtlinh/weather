@@ -11,7 +11,9 @@ struct SettingsView: View {
         // Read again whenever anything changes, because one setting can hide another.
         let sections = weather.settings()
         VStack(spacing: 0) {
-            WidgetView().padding()
+            WidgetPreview()
+                .frame(width: WidgetSurface.designWidth, height: weather.designHeight)
+                .padding()
             Form {
                 ForEach(sections, id: \.title) { section in
                     Section(section.title) {
@@ -26,11 +28,12 @@ struct SettingsView: View {
                             Button(action, action: updates.install).disabled(updates.isInstalling)
                         }
                     }
+                    Button("Quit") { NSApp.terminate(nil) }
                 }
             }
             .formStyle(.grouped)
         }
-        .frame(minWidth: 440, idealWidth: 440, minHeight: 480, idealHeight: 720)
+        .frame(minWidth: 480, idealWidth: 480, minHeight: 480, idealHeight: 720)
         .onAppear(perform: updates.check)
         // The window stays after it is closed, so it appears only once.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in updates.check() }
@@ -43,6 +46,12 @@ struct SettingsView: View {
             opensAtLogin = SMAppService.mainApp.status == .enabled
         }
     }
+}
+
+private struct WidgetPreview: NSViewRepresentable {
+    func makeNSView(context: Context) -> WidgetSurface { WidgetSurface() }
+
+    func updateNSView(_ surface: WidgetSurface, context: Context) {}
 }
 
 private struct RowView: View {

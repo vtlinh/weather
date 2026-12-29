@@ -4,6 +4,7 @@ package android.content.res
 
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.PictureReader
+import android.view.animation.Animation
 import org.w3c.dom.Element
 import org.w3c.dom.parseXml
 import vu.linh.weather.RESOURCE_NAMES
@@ -81,6 +82,12 @@ class Resources(
         val name = nameOf(id).substringAfter('/')
         return layouts.getOrPut(name) { parseXml(File(folder, "layout/$name.xml").readText()) }
     }
+
+    internal fun animationOf(name: String) =
+        Animation(parseXml(File(folder, "${name.removePrefix("@")}.xml").readText()), this)
+
+    internal fun interpolatorOf(name: String): Element =
+        parseXml(File(folder, "${name.removePrefix("@")}.xml").readText())
 
     /** With the attributes of its style and of what that builds on, where [element] has none of its own. */
     internal fun attributesOf(element: Element): Map<String, String> {

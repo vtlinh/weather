@@ -3,16 +3,25 @@
 package android.widget
 
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.graphics.TextLine
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.MovingDrawable
+import android.graphics.drawable.isOneColor
 import android.graphics.drawable.outlineOrNull
+import android.graphics.drawable.tileOrNull
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.view.Gravity
+import android.view.animation.Animation
+import android.view.animation.Movement
+import android.view.animation.Pose
 import org.w3c.dom.Element
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -51,6 +60,9 @@ internal class ViewNode(
     var gravity = Gravity.of(attribute("gravity"))
     var weightSum = attribute("weightSum")?.toFloat()
     var alpha = 1f
+
+    /** In degrees, around its middle. */
+    var rotation = 0f
     var tint: Int? = null
     var description =
         attribute(
@@ -59,11 +71,15 @@ internal class ViewNode(
     var click: String? = null
     var image: Drawable? = pictureOf("src")
     private val background = pictureOf("background")
+    private val moving = pictureOf("indeterminateDrawable") as MovingDrawable?
+    private val animation = attribute("inAnimation")?.let(resources::animationOf)
     private val layoutGravity = Gravity.of(attribute("layout_gravity"))
     private val weight = attribute("layout_weight")?.toFloat() ?: 0f
 
-    private var width = 0f
-    private var height = 0f
+    var width = 0f
+        private set
+    var height = 0f
+        private set
 
     /** In the view around it. */
     private var x = 0f
@@ -324,11 +340,16 @@ internal class ViewNode(
 
         fun line(size: Float) = TextLine(text, size, typeface)
         if (attribute("autoSizeTextType") != "uniform") return line(pixels("textSize"))
-        // Sizes and their texts grow together.
+        val smallest = pixels("autoSizeMinTextSize")
         val one = line(MEASURED)
-        val share = min(height / (one.ascent + one.descent), if (one.width > 0) width / one.width else Float.MAX_VALUE)
-        val size = floor(MEASURED * share)
-        return line(size.coerceIn(pixels("autoSizeMinTextSize"), pixels("autoSizeMaxTextSize")))
+        val size = floor(MEASURED * height / (one.ascent + one.descent))
+        var fitting = line(size.coerceIn(smallest, pixels("autoSizeMaxTextSize")))
+        // More than once, because Apple spaces the letters of a smaller text wider.
+        while (fitting.width > width && fitting.size > smallest) {
+            val smaller = min(fitting.size - 1, floor(fitting.size * width / fitting.width))
+            fitting = line(max(smaller, smallest))
+        }
+        return fitting
     }
 
     /** This text without its end, so that it fits into [width]. */
@@ -369,6 +390,119 @@ internal class ViewNode(
             else -> children.forEach { it.draw(canvas) }
         }
         canvas.restoreToCount(count)
+    }
+
+    private val hasMoving: Boolean
+        get() = isShown && (moving != null || animation != null || children.any { it.hasMoving })
+
+    /** This view as pictures from back to front, of which some move. */
+    fun layers(): List<Layer> =
+        Layers(density)
+            .also { layers ->
+                addTo(layers, layers.stillPicture(place()), true)
+            }.toList()
+
+    private fun place(
+        left: Float = 0f,
+        top: Float = 0f,
+    ) = RectF(left, top, left + width, top + height)
+
+    /**
+     * Adds to [layers] what moves in this view, and draws the rest on the picture [still] below that. [left] and [top] are
+     * where the view around it is, and [isCut] says whether nothing may leave this one.
+     */
+    private fun addTo(
+        layers: Layers,
+        still: Layers.Still,
+        isCut: Boolean,
+        left: Float = 0f,
+        top: Float = 0f,
+    ) {
+        if (!isShown || alpha == 0f) return
+        if (!hasMoving) return still.draw(left, top, ::draw)
+        val place = place(left + x, top + y)
+        val outline = background?.takeIf { attribute("clipToOutline") == "true" }
+        when {
+            moving != null -> {
+                layers.add(movingLayer(moving, place))
+            }
+
+            animation != null -> {
+                val inside = Layers(density)
+                children.forEach { inside.add(it.animatedLayer(animation, attribute("flipInterval"))) }
+                layers.add(Layer(place, density, isCut = isCut, layers = inside.toList()))
+            }
+
+            alpha < 1 || outline != null -> {
+                val inside = Layers(density)
+                val own = inside.stillPicture(place())
+                addPartsTo(inside, own, 0f, 0f)
+                val corner = if (outline == null) 0f else resources.sizeOf("@dimen/widget_corner") * density
+                layers.add(Layer(place, density, alpha, corner, isCut = outline != null, layers = inside.toList()))
+            }
+
+            else -> {
+                addPartsTo(layers, still, place.left, place.top)
+            }
+        }
+    }
+
+    private fun addPartsTo(
+        layers: Layers,
+        still: Layers.Still,
+        left: Float,
+        top: Float,
+    ) {
+        background?.let { background ->
+            background.place(place())
+            still.draw(left, top, background::draw)
+        }
+        var below = still
+        var isCovered = false
+        for (child in shownChildren) {
+            // In a line nothing lies over anything else.
+            if (isCovered && kind != "LinearLayout") {
+                below = layers.stillPicture(place(left, top))
+                isCovered = false
+            }
+            child.addTo(layers, below, attribute("clipChildren") != "false", left, top)
+            isCovered = isCovered || child.hasMoving
+        }
+    }
+
+    private fun movingLayer(
+        moving: MovingDrawable,
+        place: RectF,
+    ): Layer {
+        val round = checkNotNull(attribute("indeterminateDuration")).toDouble() / 1000
+        val goesBack = attribute("indeterminateBehavior") == "cycle"
+        val turned = Pose.turned(rotation.toDouble(), place.width / 2.0, place.height / 2.0)
+        val movement =
+            Movement(if (goesBack) 2 * round else round) { share ->
+                val level = if (goesBack) 1 - abs(1 - 2 * share) else share
+                (turned * moving.poseAt(level, place.width, place.height)).per(density.toDouble())
+            }
+        val picture = moving.picture
+        val tile = picture.tileOrNull() ?: RectF(0f, 0f, place.width, place.height)
+        // One color looks the same however large it is drawn.
+        val drawn = if (picture.isOneColor) RectF(0f, 0f, 1f, 1f) else tile
+        val bitmap = Bitmap.createBitmap(drawn.width.toInt(), drawn.height.toInt(), Bitmap.Config.ARGB_8888)
+        picture.place(drawn)
+        Canvas(bitmap).run { tinted(tint) { picture.draw(this) } }
+        return Layer(place, density, alpha, picture = bitmap, tile = tile, movement = movement)
+    }
+
+    private fun animatedLayer(
+        animation: Animation,
+        round: String?,
+    ): Layer {
+        val time = checkNotNull(round).toDouble()
+        val movement =
+            Movement(time / 1000) { animation.poseAt(it * time, width, height).per(density.toDouble()) }
+        val bitmap = Bitmap.createBitmap(ceil(width).toInt(), ceil(height).toInt(), Bitmap.Config.ARGB_8888)
+        draw(Canvas(bitmap).apply { translate(-x, -y) })
+        val place = RectF(x, y, x + bitmap.width, y + bitmap.height)
+        return Layer(place, density, picture = bitmap, movement = movement)
     }
 
     private fun insideWidth() = width - paddingOf(Axis.X)
@@ -429,7 +563,16 @@ internal class ViewNode(
         }
 
     private companion object {
-        val KINDS = setOf("LinearLayout", "FrameLayout", "RelativeLayout", "TextView", "ImageView", "ViewFlipper")
+        val KINDS =
+            setOf(
+                "LinearLayout",
+                "FrameLayout",
+                "RelativeLayout",
+                "TextView",
+                "ImageView",
+                "ViewFlipper",
+                "ProgressBar",
+            )
 
         /** In pixels, large to measure finely. */
         const val MEASURED = 100f

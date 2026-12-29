@@ -1,5 +1,6 @@
 package vu.linh.weather
 
+import android.widget.Layer
 import kotlinx.cinterop.toKString
 import platform.Foundation.NSData
 import platform.Foundation.NSTemporaryDirectory
@@ -15,6 +16,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun folder(name: String) = checkNotNull(getenv(name)).toKString()
 
@@ -105,6 +107,44 @@ class PicturesTest {
             }
         }
     }
+
+    @Test
+    fun movesWhatMovesOnAndroid() {
+        store.look = store.look.copy(sky = SkyBackground.MOVING, movesIcons = true, icons = IconPack.WATERCOLOR)
+        for (condition in Condition.entries) {
+            for (hours in listOf(3L, 14L)) {
+                seed(SAMPLE_TIME.plus(Duration.ofHours(hours)), condition)
+                val layers =
+                    app
+                        .drawLayers(
+                            time,
+                            384.0,
+                            220.0,
+                            2.0,
+                            true,
+                            0,
+                            0,
+                            mayMove = true,
+                            isRefreshing = false,
+                        ).layers
+                val moving = layers.flatMap { it.withInner() }.mapNotNull { it.movement }
+                assertTrue(moving.isNotEmpty(), condition.name)
+                assertTrue(
+                    moving.all { movement ->
+                        movement.poses.any {
+                            it.a != 1.0 || it.x != 0.0 || it.y != 0.0 ||
+                                it.opacity != 1.0
+                        }
+                    },
+                )
+            }
+        }
+        val still = app.drawLayers(time, 384.0, 220.0, 2.0, true, 0, 0, mayMove = false, isRefreshing = false).layers
+        assertEquals(1, still.size)
+        assertNull(still.single().movement)
+    }
+
+    private fun Layer.withInner(): List<Layer> = listOf(this) + layers.flatMap { it.withInner() }
 
     @Test
     fun saysWhenThereIsNoWeather() {
