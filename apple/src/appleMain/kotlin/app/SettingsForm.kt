@@ -71,20 +71,11 @@ internal class SettingsForm(
     private fun rowsOf(id: Int?): List<SettingsRow> =
         when (id) {
             null -> emptyList()
-
-            // Nothing moves in Apple's widgets.
-            R.id.moving_icons -> emptyList()
-
             R.id.follows_phone -> listOf(SettingsRow(Control.FOLLOW_LOCATION, label))
-
             R.id.search -> listOf(SettingsRow(Control.SEARCH_PLACE, context.getString(R.string.search_place)))
-
             R.id.add_favorite -> listOf(SettingsRow(Control.FAVORITES, label))
-
             R.id.refresh_now -> listOf(SettingsRow(Control.REFRESH, label))
-
             R.id.edit_line_colors -> if (settings.getValue(R.id.hour_icons).isNeeded()) lineColors() else emptyList()
-
             else -> listOfNotNull(settings[id]?.takeIf { it.isNeeded() }?.let(::rowOf))
         }
 
@@ -95,9 +86,7 @@ internal class SettingsForm(
                 setting.id == R.id.transparency -> Control.SLIDER
                 else -> Control.CHOICE
             }
-        val isSky = setting.id == R.id.sky_background
-        val choices = if (isSky) setting.choices.take(SkyBackground.MOVING.ordinal) else setting.choices
-        return SettingsRow(control, label, choices, setting::chosen) { setting.chosen = it }
+        return SettingsRow(control, label, setting.choices, setting::chosen) { setting.chosen = it }
     }
 
     private fun lineColors() =

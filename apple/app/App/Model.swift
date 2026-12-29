@@ -43,6 +43,10 @@ final class Model: NSObject, ObservableObject {
         notify_register_dispatch("vu.linh.weather.changed", &token, .main) { _ in
             Task { @MainActor in self.version += 1 }
         }
+        // Whether things may move is one of these.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { _ in Task { @MainActor in self.version += 1 } }
         // The hour, or how old the weather is, may be another one.
         let timer = Timer(timeInterval: 60, repeats: true) { _ in
             Task { @MainActor in

@@ -4,9 +4,8 @@ package vu.linh.weather
 import android.content.Context
 import java.time.Duration
 
-/** Nothing moves in Apple's widgets. */
-@Suppress("UNUSED_PARAMETER")
-fun mayMove(context: Context): Boolean = false
+/** Only on what the app itself shows, because nothing can move in Apple's widgets. */
+fun mayMove(context: Context): Boolean = context.mayMove
 
 /** The app around it draws the widgets anew when an update is done. */
 @Suppress("UNUSED_PARAMETER")

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Gradient
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -15,6 +16,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.size
 import android.view.Gravity
+import android.view.animation.Pose
+import android.view.animation.lengthOf
 import org.w3c.dom.Element
 import org.w3c.dom.parseXml
 import platform.CoreFoundation.CFDataRef
@@ -56,6 +59,77 @@ abstract class Drawable {
     fun draw(canvas: Canvas) = canvas.tinted(tint) { drawPlain(canvas) }
 
     protected abstract fun drawPlain(canvas: Canvas)
+}
+
+/** One that moves, as its level goes from 0 to 1. It is [picture], which stands as [poseAt] says. */
+internal abstract class MovingDrawable : Drawable() {
+    abstract val picture: Drawable
+    override val intrinsicWidth = -1
+    override val intrinsicHeight = -1
+
+    abstract fun poseAt(
+        level: Double,
+        width: Float,
+        height: Float,
+    ): Pose
+
+    override fun place(bounds: RectF) {
+        super.place(bounds)
+        picture.place(bounds)
+    }
+
+    override fun drawPlain(canvas: Canvas) = picture.draw(canvas)
+}
+
+private class RotateDrawable(
+    private val root: Element,
+    override val picture: Drawable,
+) : MovingDrawable() {
+    override fun poseAt(
+        level: Double,
+        width: Float,
+        height: Float,
+    ): Pose {
+        val from = root.android("fromDegrees").toDouble()
+        val degrees = from + (root.android("toDegrees").toDouble() - from) * level
+        return Pose.turned(degrees, root.lengthOf("pivotX", width), root.lengthOf("pivotY", height))
+    }
+}
+
+/** Always the same picture here, which is only more or less see-through at each level. */
+private class LevelListDrawable(
+    root: Element,
+    override val picture: Drawable,
+    opacityOf: (Element) -> Double,
+) : MovingDrawable() {
+    private val steps =
+        root.children.map { it.android("maxLevel").toDouble() / HIGHEST to opacityOf(it.children.single()) }
+
+    override fun poseAt(
+        level: Double,
+        width: Float,
+        height: Float,
+    ) = Pose(opacity = steps.first { (highest, _) -> level <= highest }.second)
+
+    private companion object {
+        const val HIGHEST = 10_000
+    }
+}
+
+private class ColorDrawable(
+    private val color: Int,
+) : Drawable() {
+    override val intrinsicWidth = -1
+    override val intrinsicHeight = -1
+
+    override fun drawPlain(canvas: Canvas) =
+        canvas.drawPath(
+            Path().apply { addRoundRect(bounds, 0f) },
+            Paint().also {
+                it.color =
+                    color
+            },
+        )
 }
 
 /** Its [layers] from back to front, all of the same size. */
@@ -110,7 +184,7 @@ private class ImageDrawable(
     sharpness: Float,
     density: Float,
     /** Beside and below each other instead of stretched. */
-    private val isRepeated: Boolean,
+    val isRepeated: Boolean,
 ) : Drawable() {
     @Suppress("unused")
     private val cleaner = createCleaner(image) { CGImageRelease(it) }
@@ -382,9 +456,30 @@ internal class PictureReader(
             "vector" -> VectorDrawable(root, resources)
             "shape" -> ShapeDrawable(root, resources)
             "layer-list" -> LayerListDrawable(root, this)
+            "rotate" -> RotateDrawable(root, pictureIn(root))
+            "level-list" -> levelsOf(root)
             "bitmap" -> read(root.android("src").substringAfter('/'), isRepeated = root.android("tileMode") == "repeat")
             else -> error("Pictures of the kind ${root.tagName} aren't known here")
         }
+
+    private fun levelsOf(root: Element): Drawable {
+        val first =
+            root.children
+                .first()
+                .children
+                .single()
+        if (first.tagName !=
+            "color"
+        ) {
+            return LevelListDrawable(root, drawableOf(first)) { it.android("alpha").toDouble() }
+        }
+
+        fun colorOf(item: Element) = resources.colorOf(item.android("color"))
+        return LevelListDrawable(
+            root,
+            ColorDrawable(colorOf(first) or Color.BLACK),
+        ) { Color.alpha(colorOf(it)) / 255.0 }
+    }
 
     private companion object {
         /** By folder, how many pixels a dp has in its pictures. */
@@ -393,6 +488,14 @@ internal class PictureReader(
 }
 
 private fun Element.android(name: String): String = getAttribute("android:$name")
+
+/** How large the picture is that is there again and again, if it is such a one. */
+internal fun Drawable.tileOrNull(): RectF? =
+    (this as? ImageDrawable)?.takeIf { it.isRepeated }?.run {
+        RectF(0f, 0f, intrinsicWidth.toFloat(), intrinsicHeight.toFloat())
+    }
+
+internal val Drawable.isOneColor get() = this is ColorDrawable
 
 /** What a view of this background cuts off, if anything. */
 internal fun Drawable.outlineOrNull(): Path? = (this as? ShapeDrawable)?.outline()

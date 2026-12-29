@@ -109,12 +109,12 @@ object WidgetDrawing {
         start: Start = Start(),
         isRefreshing: Boolean = false,
         showsHours: Boolean = true,
+        look: WidgetLook = WeatherStore(context).look,
         onDay: RemoteViews.(column: Int, day: Day) -> Unit = { _, _ -> },
         onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget)
         val store = WeatherStore(context)
-        val look = store.look
         look.paintTexts(
             context,
             views,

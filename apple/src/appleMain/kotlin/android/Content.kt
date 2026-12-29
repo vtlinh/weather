@@ -15,6 +15,8 @@ import java.io.IOException
 class Context(
     val folder: File,
     val resources: Resources,
+    /** Whether what the person wants to move may do so. */
+    val mayMove: Boolean = false,
 ) {
     val packageName = "vu.linh.weather"
     val cacheDir = File(folder, "cache")

@@ -63,7 +63,7 @@ class Typeface private constructor(
 /** One line of [text], as large and in the font that its spans say. Sizes are in pixels. */
 internal class TextLine(
     private val text: CharSequence,
-    private val size: Float,
+    val size: Float,
     private val typeface: Typeface,
 ) {
     val width: Float

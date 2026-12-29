@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.widget.Layer
+import android.widget.ViewNode
 import org.json.JSONException
 import platform.Foundation.NSData
 import java.io.File
@@ -26,6 +28,14 @@ class ClickArea(
 /** The widget as a picture, in PNG format. */
 class Picture(
     val png: NSData,
+    val clicks: List<ClickArea>,
+    /** For someone who can't see it. */
+    val description: String,
+)
+
+/** The widget as layers from back to front, of which some move. */
+class Drawing(
+    val layers: List<Layer>,
     val clicks: List<ClickArea>,
     /** For someone who can't see it. */
     val description: String,
@@ -65,7 +75,8 @@ class WeatherApp(
     private fun contextFor(
         density: Float,
         isNight: Boolean,
-    ) = Context(File(data), Resources(File(resources), density, isNight))
+        mayMove: Boolean = false,
+    ) = Context(File(data), Resources(File(resources), density, isNight), mayMove)
 
     val hasPlace: Boolean get() = store.place != null
     val followsLocation: Boolean get() = store.followsPhone
@@ -170,20 +181,9 @@ class WeatherApp(
         part: Part,
     ): Picture {
         val context = contextFor(scale.toFloat(), isNight)
-        val showsHours = height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS
-        val views =
-            WidgetDrawing.draw(
-                context,
-                instantOf(time),
-                Start(firstDay, firstHour),
-                showsHours = showsHours,
-            ) { arrow, next ->
-                setClick(arrow, "turn/${next.day}/${next.hour}")
-            }
-        views.setClick(R.id.next_place, "next_place")
-        views.setClick(R.id.refresh, "refresh")
-        views.setClick(R.id.open_settings, "settings")
-        val root = views.inflate(context)
+        // Behind its widgets Apple puts one color, on which light texts could not be read.
+        val look = store.look.copy(transparency = 0)
+        val root = widget(context, time, height, Start(firstDay, firstHour), look)
         if (part != Part.ALL) {
             root.children.retainAll { (it.id == R.id.background_layers) == (part == Part.BACKGROUND) }
         }
@@ -193,22 +193,64 @@ class WeatherApp(
         val cut = if (part == Part.BACKGROUND) corner else 0f
         root.layOut(bitmap.width + 2 * cut, bitmap.height + 2 * cut)
         root.draw(Canvas(bitmap).apply { translate(-cut, -cut) })
-        val clicks =
-            root.clicks().map { click ->
-                ClickArea(
-                    click.action,
-                    click.description,
-                    click.place.left / bitmap.width.toDouble(),
-                    click.place.top / bitmap.height.toDouble(),
-                    click.place.width / bitmap.width.toDouble(),
-                    click.place.height / bitmap.height.toDouble(),
-                )
-            }
-        val picture = Picture(bitmap.toPng(), clicks, root.texts().joinToString(", "))
+        val picture = Picture(bitmap.toPng(), root.clickAreas(), root.texts().joinToString(", "))
         // Apple stops a widget that uses more than about 30 MB.
         GC.collect()
         return picture
     }
+
+    /** As [draw], for what can also move. While [isRefreshing], the refresh button turns. */
+    @OptIn(NativeRuntimeApi::class)
+    fun drawLayers(
+        time: Double,
+        width: Double,
+        height: Double,
+        scale: Double,
+        isNight: Boolean,
+        firstDay: Int,
+        firstHour: Int,
+        mayMove: Boolean,
+        isRefreshing: Boolean,
+    ): Drawing {
+        val context = contextFor(scale.toFloat(), isNight, mayMove)
+        val root = widget(context, time, height, Start(firstDay, firstHour), store.look, isRefreshing)
+        root.layOut((width * scale).toFloat(), (height * scale).toFloat())
+        val drawing = Drawing(root.layers(), root.clickAreas(), root.texts().joinToString(", "))
+        // Kotlin doesn't know how much memory pictures take, and would keep them for long.
+        GC.collect()
+        return drawing
+    }
+
+    private fun widget(
+        context: Context,
+        time: Double,
+        height: Double,
+        start: Start,
+        look: WidgetLook,
+        isRefreshing: Boolean = false,
+    ): ViewNode {
+        val showsHours = height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS
+        val views =
+            WidgetDrawing.draw(context, instantOf(time), start, isRefreshing, showsHours, look) { arrow, next ->
+                setClick(arrow, "turn/${next.day}/${next.hour}")
+            }
+        views.setClick(R.id.next_place, "next_place")
+        views.setClick(R.id.refresh, "refresh")
+        views.setClick(R.id.open_settings, "settings")
+        return views.inflate(context)
+    }
+
+    private fun ViewNode.clickAreas() =
+        clicks().map { click ->
+            ClickArea(
+                click.action,
+                click.description,
+                click.place.left / width.toDouble(),
+                click.place.top / height.toDouble(),
+                click.place.width / width.toDouble(),
+                click.place.height / height.toDouble(),
+            )
+        }
 
     private companion object {
         /** In pixels, two for each point: as large as the menu bar's other icons look. */

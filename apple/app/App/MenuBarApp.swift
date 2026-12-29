@@ -1,7 +1,7 @@
 import Combine
 import SwiftUI
 
-/// The icon and temperature in the menu bar, what a click on them shows, and the window with the settings.
+/// The icon and temperature in the menu bar, the widget that a click on them opens, and the settings.
 @main
 @MainActor
 final class MenuBarApp: NSObject, NSApplicationDelegate {
@@ -14,20 +14,17 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
     }
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let popover = NSPopover()
+    private lazy var panel = WidgetPanel { [weak self] in self?.showSettings() }
     private var window: NSWindow?
     private var changes: [Any] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = mainMenu()
-        popover.behavior = .transient
-        popover.contentViewController = NSHostingController(
-            rootView: PopoverView { [weak self] in self?.showSettings() }
-        )
         let button = item.button!
         button.imagePosition = .imageLeading
         button.target = self
-        button.action = #selector(togglePopover)
+        button.action = #selector(clicked)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         changes = [
             Model.shared.$version.sink { [weak self] _ in
                 // Once it has changed, not just before.
@@ -63,9 +60,6 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// The widget opens the app like this.
-    func application(_ application: NSApplication, open urls: [URL]) { showSettings() }
-
     private func showSummary() {
         let button = item.button!
         let isNight = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -79,18 +73,29 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         button.setAccessibilityLabel(summary.map { "\($0.description_), \($0.temperature)" })
     }
 
-    @objc private func togglePopover() {
-        if popover.isShown { return popover.performClose(nil) }
-        let button = item.button!
-        // Else it first opens for another size, and keeps that distance from the menu bar.
-        if let size = popover.contentViewController?.view.fittingSize { popover.contentSize = size }
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+    /// The desktop's widget opens the app like this.
+    func application(_ application: NSApplication, open urls: [URL]) { showSettings() }
+
+    @objc private func clicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp { return showMenu() }
+        if panel.isVisible { return panel.close() }
+        panel.open(below: item.button!)
         Model.shared.refreshIfDue()
     }
 
-    private func showSettings() {
-        popover.performClose(nil)
+    private func showMenu() {
+        panel.close()
+        let menu = NSMenu()
+        menu.addItem(withTitle: weather.text(name: "settings"), action: #selector(showSettings), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate), keyEquivalent: "")
+        // Only for now, because the item would else show it at every click.
+        item.menu = menu
+        item.button?.performClick(nil)
+        item.menu = nil
+    }
+
+    @objc private func showSettings() {
+        panel.close()
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
             window.title = weather.text(name: "app_name")
@@ -101,59 +106,5 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
-    }
-}
-
-private struct PopoverView: View {
-    let showSettings: () -> Void
-
-    var body: some View {
-        VStack(spacing: 8) {
-            WidgetView(showSettings: showSettings)
-            HStack {
-                Button(weather.text(name: "settings"), action: showSettings)
-                Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
-            }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 8)
-        }
-        .padding(8)
-    }
-}
-
-/// The widget as the desktop shows it, working by itself.
-struct WidgetView: View {
-    var showSettings: () -> Void = {}
-    @ObservedObject private var model = Model.shared
-    @State private var start = Start()
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.displayScale) private var scale
-
-    /// In points, as wide as the widget is meant to be.
-    private static let width = 384.0
-
-    var body: some View {
-        let size = CGSize(width: Self.width, height: weather.designHeight)
-        let picture = weather.picture(size: size, scale: scale, isNight: colorScheme == .dark, start: start)
-        PictureView(picture: picture) { area in
-            Button { click(area.action) } label: { ClickableArea() }.buttonStyle(.plain)
-        }
-        .frame(width: size.width, height: size.height)
-    }
-
-    private func click(_ action: String) {
-        if let next = Start(action: action) {
-            start = next
-            return
-        }
-        switch action {
-        case "next_place":
-            weather.showNextPlace()
-            start = Start()
-            model.changed()
-        case "refresh": model.refresh()
-        default: showSettings()
-        }
     }
 }

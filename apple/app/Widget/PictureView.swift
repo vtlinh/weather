@@ -1,13 +1,19 @@
 import SwiftUI
+import WidgetKit
 
 /// The widget as the shared code draws it, with something to click on wherever it says so.
 struct PictureView<Target: View>: View {
     let picture: Picture
     @ViewBuilder let target: (ClickArea) -> Target
 
+    /// In its own colors, also when the person wants all widgets clear or tinted.
+    @ViewBuilder private var image: some View {
+        let image = Image(nsImage: NSImage(data: picture.png)!).resizable()
+        if #available(macOS 15, *) { image.widgetAccentedRenderingMode(.fullColor) } else { image }
+    }
+
     var body: some View {
-        Image(nsImage: NSImage(data: picture.png)!)
-            .resizable()
+        image
             .accessibilityLabel(picture.description_)
             .overlay {
                 GeometryReader { space in

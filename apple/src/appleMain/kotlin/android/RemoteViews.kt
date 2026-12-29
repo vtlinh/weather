@@ -84,6 +84,7 @@ class RemoteViews(
         when (method) {
             "setWeightSum" -> weightSum = value
             "setAlpha" -> alpha = value
+            "setRotation" -> rotation = value
             else -> unknown(method)
         }
     }
@@ -102,13 +103,13 @@ class RemoteViews(
         }
     }
 
-    /** Only for what moves, which nothing does here. */
+    /** Only for the picture of what moves. */
     fun setColorStateList(
         id: Int,
         method: String,
         byDay: ColorStateList,
         byNight: ColorStateList,
-    ): Unit = unknown(method)
+    ) = change(id) { tint = (if (it.isNight) byNight else byDay).color }
 
     fun setDisplayedChild(
         id: Int,
