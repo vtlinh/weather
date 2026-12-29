@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.AlarmClock
 import android.util.SizeF
 import android.widget.RemoteViews
 import java.time.Duration
@@ -143,7 +144,11 @@ class WeatherWidget : AppWidgetProvider() {
                         isRefreshing = isRefreshing,
                         showsHours = showsHours,
                     ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
-                views.setOnClickPendingIntent(android.R.id.background, openApp(context))
+                // Without an intent, a tap does nothing.
+                val holds = WeatherStore(context).holdsForSettings
+                views.setOnClickPendingIntent(android.R.id.background, if (holds) null else openApp(context))
+                // It says what is missing, which only the settings can change.
+                views.setOnClickPendingIntent(R.id.message, openApp(context))
                 views.setOnClickPendingIntent(R.id.next_place, broadcast(context, NEXT_PLACE))
                 views.setOnClickPendingIntent(R.id.refresh, broadcast(context, REFRESH))
                 views.setOnClickPendingIntent(R.id.open_settings, openApp(context))
@@ -155,7 +160,7 @@ class WeatherWidget : AppWidgetProvider() {
             return RemoteViews(
                 mapOf(
                     SizeF(1f, 1f) to withoutHours,
-                    SizeF(1f, WidgetDrawing.MIN_HEIGHT_WITH_HOURS) to drawn(showsHours = true),
+                    SizeF(1f, WidgetDrawing.minHeightWithHours(context)) to drawn(showsHours = true),
                 ),
             )
         }
@@ -176,7 +181,23 @@ class WeatherWidget : AppWidgetProvider() {
             return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         }
 
-        /** What [WidgetDrawing] draws, where a tap on a day opens it. */
+        /** On time by itself. */
+        private fun clock(context: Context): RemoteViews {
+            val store = WeatherStore(context)
+            val views = RemoteViews(context.packageName, store.clockStyle.layout)
+            // Android uses the one that the phone's settings ask for.
+            for ((format, pattern) in mapOf("setFormat12Hour" to "h:mm", "setFormat24Hour" to "HH:mm")) {
+                views.setCharSequence(R.id.clock, format, store.look.shadowed(context, pattern))
+            }
+            return views
+        }
+
+        private fun openClock(context: Context): PendingIntent {
+            val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        }
+
+        /** What [WidgetDrawing] draws, with a clock, where a tap on a day or the clock opens it. */
         fun draw(
             context: Context,
             now: Instant = Instant.now(),
@@ -184,15 +205,20 @@ class WeatherWidget : AppWidgetProvider() {
             isRefreshing: Boolean = false,
             showsHours: Boolean = true,
             onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
-        ): RemoteViews =
-            WidgetDrawing.draw(
-                context,
-                now,
-                start,
-                isRefreshing,
-                showsHours,
-                onDay = { column, day -> setOnClickPendingIntent(column, DayActivity.open(context, day)) },
-                onArrow = onArrow,
-            )
+        ): RemoteViews {
+            val views =
+                WidgetDrawing.draw(
+                    context,
+                    now,
+                    start,
+                    isRefreshing,
+                    showsHours,
+                    clock = clock(context),
+                    onDay = { column, day -> setOnClickPendingIntent(column, DayActivity.open(context, day)) },
+                    onArrow = onArrow,
+                )
+            for (id in listOf(R.id.clock_line, R.id.open_clock)) views.setOnClickPendingIntent(id, openClock(context))
+            return views
+        }
     }
 }

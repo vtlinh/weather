@@ -39,7 +39,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - A day's column shows the most common weather of its waking hours (`Weather.daysFrom`), so that rain at 1 AM never
   makes an afternoon look rainy.
 - The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. Where
-  there is none, as off a coast, it is the closest town within 50 miles (`closestTown`), and only without one the region,
+  there is none, as off a coast, it is the closest town within 50 miles, as the phone (`closestTown`) or else Photon says, and only without one the region,
   country or sea (`BigDataCloud.parsePlaceName`), as long as there is a forecast for it. When the
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
@@ -77,6 +77,11 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - Everything behind the weather belongs in `background_layers` of `widget.xml`, because the transparency fades that as a whole
   and at 100% nothing of it may be left. On a wallpaper, texts and pictures need a shadow (`Shadow.kt`), so set them through
   `WidgetLook`. A text's shadow doesn't switch with the phone's theme until the widget is drawn again.
+- The launcher keeps a long press on a widget for itself: no widget can catch one, or stop being moved by it. So holding
+  one down leads to the settings through the launcher's own menu (`widgetFeatures` in `weather_widget.xml`), always, and the
+  person's choice only turns off the tap (`WeatherStore.holdsForSettings`).
+- The clock is a `TextClock`, which the launcher keeps on time. The Mac app has none, because Apple's widgets can't
+  change every minute, and leaves out its settings (`SettingsForm.kt`). A font can't be set from code, so each style has a layout.
 - An app can't move anything in a widget, but the launcher runs a progress bar without end. So each moving part of the
   weather in the background (`Sky.kt`, `SkyLayer` in `styles.xml`) is one, whose drawable moves by exactly one tile of its
   picture, or twinkles or flashes in steps. An animation in a layout (`layoutAnimation`) works too, but is over for good

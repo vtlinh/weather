@@ -50,26 +50,45 @@ class Setting(
                 choice(
                     R.id.units,
                     context.textsOf(R.array.unit_choices),
-                    { store.temperatureUnit.ordinal },
+                    read = { store.temperatureUnit.ordinal },
                 ) { store.temperatureUnit = TemperatureUnit.entries[it] },
                 switch(R.id.feels_like, store::showsFeelsLike),
                 switch(R.id.chance_of_rain, store::showsChanceOfRain),
                 switch(R.id.temperature_line, store::showsTemperatureLine),
                 // Only a line can have colors, and only those can take the place of the icons.
                 switch(R.id.line_colors, store::colorsLineByWeather, store::showsTemperatureLine),
+                choice(
+                    R.id.hot_from,
+                    store.temperatureUnit.hotChoices.map { context.getString(R.string.degrees, it) },
+                    ::colorsLine,
+                    { store.temperatureUnit.hotChoices.indexOf(store.hotFrom) },
+                ) { store.hotFrom = store.temperatureUnit.hotChoices.elementAt(it) },
                 switch(R.id.hour_icons, store::showsHourIcons, ::colorsLine),
                 switch(R.id.sun_times, store::showsSunTimes),
                 switch(R.id.refresh_button, store::showsRefreshButton),
                 switch(R.id.settings_button, store::showsSettingsButton),
+                switch(R.id.hold_for_settings, store::holdsForSettings),
+                choice(
+                    R.id.clock_place,
+                    context.textsOf(R.array.clock_choices),
+                    read = { store.clockPlace.ordinal },
+                ) { store.clockPlace = ClockPlace.entries[it] },
+                choice(
+                    R.id.clock_style,
+                    ClockStyle.entries.map { context.getString(it.label) },
+                    { store.clockPlace != ClockPlace.OFF },
+                    { store.clockStyle.ordinal },
+                ) { store.clockStyle = ClockStyle.entries[it] },
+                switch(R.id.hides_only_place, store::hidesOnlyPlace) { store.favorites.isNotEmpty() },
                 choice(
                     R.id.widget_theme,
                     context.textsOf(R.array.theme_choices),
-                    { store.look.theme.ordinal },
+                    read = { store.look.theme.ordinal },
                 ) { look { copy(theme = WidgetTheme.entries[it]) } },
                 choice(
                     R.id.icon_pack,
                     IconPack.entries.map { context.getString(it.label) },
-                    { store.look.icons.ordinal },
+                    read = { store.look.icons.ordinal },
                 ) { look { copy(icons = IconPack.entries[it]) } },
                 Setting(
                     R.id.moving_icons,
@@ -79,7 +98,7 @@ class Setting(
                 choice(
                     R.id.sky_background,
                     context.textsOf(R.array.sky_choices),
-                    { store.look.sky.ordinal },
+                    read = { store.look.sky.ordinal },
                 ) { look { copy(sky = SkyBackground.entries[it]) } },
                 Setting(
                     R.id.background_colors,
@@ -92,7 +111,7 @@ class Setting(
                 choice(
                     R.id.transparency,
                     (0..100 step TRANSPARENCY_STEP).map { context.getString(R.string.transparency, it) },
-                    { store.look.transparency / TRANSPARENCY_STEP },
+                    read = { store.look.transparency / TRANSPARENCY_STEP },
                 ) { look { copy(transparency = it * TRANSPARENCY_STEP) } },
                 Setting(
                     R.id.is_frosted,
@@ -102,7 +121,7 @@ class Setting(
                 choice(
                     R.id.refresh_every,
                     context.textsOf(R.array.refresh_choices),
-                    { WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery) },
+                    read = { WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery) },
                 ) { store.refreshEvery = WeatherStore.REFRESH_CHOICES[it] },
             )
         }
@@ -117,7 +136,8 @@ class Setting(
             return Setting(
                 R.id.shown_when_away,
                 names,
-                isNeeded = { ids.size > 1 },
+                // A clock can take its place.
+                isNeeded = { ids.size > 1 && store.clockPlace != ClockPlace.TOP_RIGHT },
                 read = { ids.indexOf(store.idShownWhenAway) },
                 write = { store.idShownWhenAway = ids[it] },
             )
@@ -126,15 +146,20 @@ class Setting(
         private fun choice(
             id: Int,
             choices: List<String>,
+            isNeeded: () -> Boolean = { true },
             read: () -> Int,
             write: (Int) -> Unit,
-        ) = Setting(id, choices, read = read, write = write)
+        ) = Setting(id, choices, isNeeded, read, write)
 
         private fun number(
             id: Int,
             range: IntRange,
             setting: KMutableProperty0<Int>,
-        ) = choice(id, range.map(Int::toString), { setting.get() - range.first }) { setting.set(range.first + it) }
+        ) = choice(
+            id,
+            range.map(Int::toString),
+            read = { setting.get() - range.first },
+        ) { setting.set(range.first + it) }
 
         private fun switch(
             id: Int,

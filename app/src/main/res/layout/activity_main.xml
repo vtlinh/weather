@@ -124,6 +124,12 @@
                         android:layout_weight="1"
                         android:textAlignment="viewEnd" />
                 </LinearLayout>
+
+                <Switch
+                    android:id="@+id/hides_only_place"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/hides_only_place" />
             </LinearLayout>
 
             <TextView
@@ -251,6 +257,20 @@
                         android:text="@string/edit" />
                 </LinearLayout>
 
+                <LinearLayout
+                    android:id="@+id/hot_from_row"
+                    style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/hot_from"
+                        android:text="@string/hot_from" />
+
+                    <Spinner
+                        android:id="@id/hot_from"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
                 <Switch
                     android:id="@+id/hour_icons"
                     android:layout_width="match_parent"
@@ -274,6 +294,38 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_button" />
+
+                <Switch
+                    android:id="@+id/hold_for_settings"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/hold_for_settings" />
+
+                <LinearLayout style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/clock_place"
+                        android:text="@string/clock" />
+
+                    <Spinner
+                        android:id="@id/clock_place"
+                        style="@style/RowChoice" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/clock_style_row"
+                    style="@style/Row">
+
+                    <TextView
+                        style="@style/RowLabel"
+                        android:labelFor="@+id/clock_style"
+                        android:text="@string/clock_style" />
+
+                    <Spinner
+                        android:id="@id/clock_style"
+                        style="@style/RowChoice" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView

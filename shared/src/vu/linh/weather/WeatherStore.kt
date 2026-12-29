@@ -199,6 +199,15 @@ class WeatherStore(
             return places.find { it.favoriteId == favoriteShown } ?: places.firstOrNull()
         }
 
+    /** Whether the widget leaves out the name of a favorite while there is no other place to show. */
+    var hidesOnlyPlace: Boolean
+        get() = preferences.getBoolean("hides_only_place", false)
+        set(value) = preferences.edit().putBoolean("hides_only_place", value).apply()
+
+    /** Whether the only one of [places] is a favorite. With one, the phone's place is only alone while it is there. */
+    val isOnlyAtFavorite: Boolean
+        get() = favorites.isNotEmpty() && places.size == 1
+
     fun showNextPlace() {
         val places = places
         if (places.isEmpty()) return
@@ -308,6 +317,11 @@ class WeatherStore(
             editor.apply()
         }
 
+    /** From how many degrees of [temperatureUnit] on a sunny hour is hot. Each unit has its own round number. */
+    var hotFrom: Int
+        get() = temperatureUnit.run { preferences.getInt("hot_from_$name", standardHot) }
+        set(value) = preferences.edit().putInt("hot_from_${temperatureUnit.name}", value).apply()
+
     /** Whether the hours have weather icons. They do in any case when no colored curve shows the weather. */
     var showsHourIcons: Boolean
         get() = preferences.getBoolean("shows_hour_icons", true)
@@ -327,6 +341,19 @@ class WeatherStore(
     var showsSettingsButton: Boolean
         get() = preferences.getBoolean("shows_settings_button", false)
         set(value) = preferences.edit().putBoolean("shows_settings_button", value).apply()
+
+    /** Whether the widget opens the settings only when the person holds it down, and no longer when they tap it. */
+    var holdsForSettings: Boolean
+        get() = preferences.getBoolean("holds_for_settings", false)
+        set(value) = preferences.edit().putBoolean("holds_for_settings", value).apply()
+
+    var clockPlace: ClockPlace
+        get() = ClockPlace.valueOf(preferences.getString("clock_place", null) ?: "OFF")
+        set(value) = preferences.edit().putString("clock_place", value.name).apply()
+
+    var clockStyle: ClockStyle
+        get() = ClockStyle.valueOf(preferences.getString("clock_style", null) ?: "PLAIN")
+        set(value) = preferences.edit().putString("clock_style", value.name).apply()
 
     var look: WidgetLook
         get() =

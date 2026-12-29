@@ -1,8 +1,6 @@
 package vu.linh.weather
 
 import android.content.Context
-import org.json.JSONException
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -113,14 +111,4 @@ object WeatherUpdater {
         WeatherGov.parseHours(hours)
         return hours
     }
-
-    /** Null when [ask] can't get its answer or read it. */
-    private fun <T> orNull(ask: () -> T?): T? =
-        try {
-            ask()
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
-        }
 }

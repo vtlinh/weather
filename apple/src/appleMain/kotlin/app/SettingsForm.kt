@@ -71,11 +71,20 @@ internal class SettingsForm(
     private fun rowsOf(id: Int?): List<SettingsRow> =
         when (id) {
             null -> emptyList()
+
+            // Only an Android widget has a clock, and a menu that opens when it is held down.
+            R.id.clock_place, R.id.clock_style, R.id.hold_for_settings -> emptyList()
+
             R.id.follows_phone -> listOf(SettingsRow(Control.FOLLOW_LOCATION, label))
+
             R.id.search -> listOf(SettingsRow(Control.SEARCH_PLACE, context.getString(R.string.search_place)))
+
             R.id.add_favorite -> listOf(SettingsRow(Control.FAVORITES, label))
+
             R.id.refresh_now -> listOf(SettingsRow(Control.REFRESH, label))
+
             R.id.edit_line_colors -> if (settings.getValue(R.id.hour_icons).isNeeded()) lineColors() else emptyList()
+
             else -> listOfNotNull(settings[id]?.takeIf { it.isNeeded() }?.let(::rowOf))
         }
 

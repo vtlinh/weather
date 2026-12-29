@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The weights are the design's sizes in dp, on a widget 118dp high, and 102dp more with hours. They scale everything to the
+<!-- The weights are the design's sizes in dp, on a widget 118dp high, and 102dp more with hours and 42dp with a clock. They scale everything to the
      space the launcher gives, which the app can't know: some launchers report another size. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -45,6 +45,28 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
+
+        <!-- The clock on a line of its own. -->
+        <LinearLayout
+            android:id="@+id/clock_line"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="42"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="8" />
+
+            <FrameLayout
+                android:id="@+id/clock_line_box"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="34"
+                android:paddingHorizontal="18dp" />
+        </LinearLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -107,6 +129,15 @@
                     android:layout_weight="24"
                     android:clipChildren="false" />
             </LinearLayout>
+
+            <!-- The clock in the place of the above. -->
+            <FrameLayout
+                android:id="@+id/clock_corner_box"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="38"
+                android:paddingEnd="18dp"
+                android:visibility="gone" />
 
             <!-- They keep the texts off the buttons, which lie over this line. -->
             <FrameLayout
@@ -462,6 +493,13 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <FrameLayout
+            android:id="@+id/top_buttons_clock"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="42"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -470,18 +508,32 @@
             android:orientation="horizontal"
             android:paddingEnd="14dp">
 
+            <!-- These two keep their places, also while there is nothing to tap in them. -->
             <FrameLayout
-                android:id="@+id/next_place"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="62"
-                android:contentDescription="@string/next_place"
-                android:visibility="gone" />
+                android:layout_weight="62">
+
+                <FrameLayout
+                    android:id="@+id/next_place"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/next_place"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="38" />
+                android:layout_weight="38">
+
+                <FrameLayout
+                    android:id="@+id/open_clock"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/clock"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <LinearLayout
                 android:id="@+id/refresh"
