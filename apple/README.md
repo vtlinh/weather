@@ -5,13 +5,16 @@ A menu bar app and a desktop widget, for Macs with an Apple chip and macOS 14 or
 - `../shared/src` is the code it has in common with the Android app: see [its README](../shared/README.md).
 - `src/appleMain/kotlin/java`, `org` and `android` are stand-ins for the parts of Java and Android which that code uses, built
   on Apple's own. They have the same names, so that the shared code runs unchanged. `ViewNode.kt` lays out and draws
-  the Android app's `widget.xml`, as Android would.
+  the Android app's `widget.xml`, as Android would. What moves becomes a layer of its own (`Layers.kt`), with the movement that
+  the Android app's files give it (`Movement.kt`).
 - `src/appleMain/kotlin/app` is what the shared code leaves to each device, and `WeatherApp`, all that the Swift code calls.
 
 - `app` is the Swift part: the menu bar, the settings window, the location and the widget. It shows the pictures that the
-  shared code draws, with something to click on wherever that says so.
+  shared code draws, with something to click on wherever that says so. The menu bar's widget (`WidgetSurface.swift`) shows
+  the layers instead, and Core Animation moves them.
 
-The Mac app leaves out notifications, the hours of a tapped day and anything that moves. A Mac has no GPS, so it believes
+The desktop's widget is one of Apple's, which the owner chose although nothing can move in it. The Mac app leaves out
+notifications and the hours of a tapped day. A Mac has no GPS, so it believes
 what macOS says about where it is.
 
 Everything but the Swift part compiles on Linux too, but only a Mac can run it:

@@ -85,7 +85,9 @@ jobs:
             Weather.zip
             version.json
       - if: ${{ !cancelled() }}
-        run: apple/try.sh
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
+          apple/try.sh
         timeout-minutes: 8
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -95,7 +97,6 @@ jobs:
       # TEMPORARY, not to be merged: shows the pictures where artifacts can't be downloaded.
       - if: ${{ !cancelled() }}
         run: |
-          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
           cd apple/build/pictures && /tmp/v/bin/python ../../../apple/sheet.py
 
   # Apart, so that a problem with the Mac app never holds up the Android app.

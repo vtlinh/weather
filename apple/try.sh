@@ -21,6 +21,19 @@ put moves_icons true
 put icon_pack WATERCOLOR
 sys() { osascript -e "tell application \"System Events\" to tell process \"Weather\" to $1"; }
 toggle() { sys 'click menu bar item 1 of menu bar 2' || sys 'click menu bar item 1 of menu bar 1'; sleep 3; }
+swiftc -O mouse.swift -o build/mouse
+mouse() { build/mouse "$@"; }
+echo "reduce: $(defaults read com.apple.universalaccess reduceMotion) $(defaults read com.apple.universalaccess reduceTransparency)"
+defaults write com.apple.universalaccess reduceMotion -bool false
+defaults write com.apple.universalaccess reduceTransparency -bool false
+sudo defaults write com.apple.universalaccess reduceMotion -bool false
+ls "/System/Library/Desktop Pictures" | head -20
+/tmp/v/bin/python -c "
+from PIL import Image
+i=Image.new('RGB',(1024,768))
+i.putdata([(x//4, 120 if (x//64+y//64)%2 else 200, 255-y//4) for y in range(768) for x in range(1024)])
+i.save('/tmp/wall.png')"
+osascript -e 'tell application "System Events" to set picture of every desktop to "/tmp/wall.png"'
 mkdir -p ~/Applications
 ditto build/Weather.app ~/Applications/Weather.app
 open ~/Applications/Weather.app
@@ -48,12 +61,15 @@ open "vu.linh.weather:settings"; sleep 4; shot settings
 echo "--- desktop"
 put background_transparency 50
 osascript -e 'tell application "System Events" to tell process "Weather" to click button 1 of window 1'
-osascript -e 'tell application "Finder" to activate' -e 'tell application "System Events" to tell process "Finder" to perform action "AXShowMenu" of scroll area 1'
-sleep 3; shot menu
-osascript -e 'tell application "System Events" to tell process "Finder" to name of every menu item of menu 1 of scroll area 1'
-osascript -e 'tell application "System Events" to tell process "Finder" to click (first menu item of menu 1 of scroll area 1 whose name starts with "Edit Widgets")'
+sleep 1
+mouse right 300 400; sleep 2; shot menu
+osascript -e 'tell application "System Events" to keystroke "Edit W"' -e 'delay 1' -e 'tell application "System Events" to key code 36'
 sleep 8; shot gallery
-osascript -e 'tell application "System Events" to tell process "NotificationCenter"
+osascript -e 'tell application "System Events" to name of every process whose background only is false'
+osascript -e 'tell application "System Events" to name of every process whose name contains "otif" or name contains "idget"'
+osascript -e 'tell application "System Events" to keystroke "Weather"'
+sleep 5; shot searched
+osascript -e 'tell application "System Events" to tell (first process whose name contains "otification")
   set out to {}
   repeat with w in windows
     repeat with e in (entire contents of w)
@@ -84,13 +100,7 @@ open -a "$old" "vu.linh.weather:settings"; sleep 5
 sys 'set position of window 1 to {200, 40}'
 sys 'set size of window 1 to {480, 1000}'
 sleep 1
-osascript -e 'tell application "System Events" to tell process "Weather"
-  repeat with e in (entire contents of window 1)
-    try
-      if class of e is scroll bar then set value of e to 1
-    end try
-  end repeat
-end tell'
+mouse scroll 430 650 -400
 sleep 2; shot update
 osascript -e 'tell application "System Events" to tell process "Weather"
   set out to {}
