@@ -83,12 +83,7 @@ jobs:
     needs: changes
     # A pull request can also change how the app is tested and built.
     if: github.event_name == 'pull_request' || needs.changes.outputs.mac == 'true'
-    # TEMPORARY, not to be merged: whichever is free first.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -117,21 +112,14 @@ jobs:
             apple/build/releases.json > version.json
       - uses: actions/upload-artifact@v7
         with:
-          name: mac-${{ matrix.os }}
+          name: mac
           path: |
             Weather.zip
             version.json
-      # TEMPORARY, not to be merged.
-      - if: ${{ !cancelled() }}
-        run: |
-          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
-          apple/try.sh || true
-          cd apple/build/pictures && /tmp/v/bin/python ../../../apple/sheet.py
-        timeout-minutes: 11
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: mac-pictures-${{ matrix.os }}
+          name: mac-pictures
           path: apple/build/pictures/
 
   # Apart, so that a problem with the Mac app never holds up the Android app.
