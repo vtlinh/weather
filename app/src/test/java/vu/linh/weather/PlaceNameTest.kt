@@ -83,15 +83,15 @@ class PlaceNameTest {
 
     @Test
     fun `never shows the name of a sea zone`() {
-        for (zone in listOf("Portugal (Contiguous Zone)", "Portuguese jurisdictional waters", "Atlantic Ocean")) {
+        for (zone in listOf("United States (Contiguous Zone)", "American waters", "Atlantic Ocean")) {
             for (field in listOf("city", "locality", "principalSubdivision", "countryName")) {
                 val name = BigDataCloud.parsePlaceName("""{"$field":"$zone"}""", atSea = "At sea")
                 assertEquals("$zone as $field", PlaceName("At sea", null, isCity = false), name)
             }
-            val inCountry = """{"locality":"$zone","countryName":"$zone","countryCode":"PT"}"""
+            val inCountry = """{"locality":"$zone","countryName":"$zone","countryCode":"US"}"""
             assertEquals("At sea", BigDataCloud.parsePlaceName(inCountry, atSea = "At sea")?.text)
-            val offLeiria = inCountry.replace("{", """{"principalSubdivision":"Leiria",""")
-            assertEquals("Leiria, Portugal", BigDataCloud.parsePlaceName(offLeiria, atSea = "At sea")?.text)
+            val offNewYork = inCountry.replace("{", """{"principalSubdivision":"New York",""")
+            assertEquals("New York, NY", BigDataCloud.parsePlaceName(offNewYork, atSea = "At sea")?.text)
         }
     }
 
@@ -103,7 +103,7 @@ class PlaceNameTest {
             {"properties":{"osm_key":"boundary","name":"Marinha Grande","state":"Leiria","country":"Portugal",
             "countrycode":"PT"}}]}"""
         val asked = mutableListOf<String>()
-        var atSea = """{"locality":"Portuguese jurisdictional waters"}"""
+        var atSea = """{"locality":"Atlantic Ocean"}"""
 
         fun nameWith(photon: () -> String) =
             placeNameAt(context, spot) { url ->
