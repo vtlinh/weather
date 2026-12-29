@@ -15,7 +15,8 @@ final class Model: NSObject, ObservableObject {
 
     /// Whether the desktop has one of the app's widgets. Nil until that is known.
     @Published private(set) var hasWidget: Bool?
-    private var widgets = 0
+    /// One, as long as nobody could look.
+    private var widgets = 1
     private var isOneMissing = false
 
     /// How the last thing the person asked for went.
@@ -80,9 +81,12 @@ final class Model: NSObject, ObservableObject {
     /// Until the next login, Apple goes on naming a widget that was removed. So what counts is whether one is to be seen.
     private func found(isNamed: Bool) {
         guard isNamed else { return set(widgets: 0) }
-        guard let count = widgetsOnDesktop() else { return }
+        guard let count = widgetsOnDesktop() else {
+            if hasWidget == nil { set(widgets: widgets) }
+            return
+        }
         let isHidden = !UserDefaults.standard.showsInMenuBar
-        if isHidden && count < max(widgets, hasWidget == nil ? 1 : 0) {
+        if isHidden && count < widgets {
             // Not at once, because one is gone for a moment while the person drags it, and all are after the login.
             isOneMissing.toggle()
             if isOneMissing { return }
