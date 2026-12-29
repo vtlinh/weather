@@ -55,6 +55,28 @@
         android:orientation="vertical">
 
         <EditText
+            android:id="@+id/requester"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:autofillHints="name"
+            android:background="@null"
+            android:hint="@string/requester"
+            android:inputType="textPersonName|textCapWords"
+            android:maxLength="100"
+            android:minHeight="48dp"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="16sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="20dp"
+            android:background="@color/field" />
+
+        <EditText
             android:id="@id/request"
             android:layout_width="match_parent"
             android:layout_height="0dp"

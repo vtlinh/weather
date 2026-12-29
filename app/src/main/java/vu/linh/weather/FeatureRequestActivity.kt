@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
 class FeatureRequestActivity : Activity() {
     internal val work = Executors.newSingleThreadExecutor()
     private val text by lazy { findViewById<EditText>(R.id.request) }
+    private val name by lazy { findViewById<EditText>(R.id.requester) }
     private val status by lazy { findViewById<TextView>(R.id.request_status) }
     private var isSending = false
 
@@ -33,6 +34,7 @@ class FeatureRequestActivity : Activity() {
         findViewById<View>(R.id.back).setOnClickListener { finish() }
         findViewById<View>(R.id.add_screenshots).setOnClickListener { pickScreenshots() }
         findViewById<View>(R.id.send).setOnClickListener { send() }
+        name.setText(FeatureRequest.lastName(this))
         text.onTextChange { showWhatCanBeDone() }
         addScreenshots(savedInstanceState?.getStringArrayList(SCREENSHOTS).orEmpty().map(Uri::parse))
     }
@@ -122,6 +124,8 @@ class FeatureRequestActivity : Activity() {
 
     private fun send() {
         val wish = text.text.trim().toString()
+        val requester = name.text.trim().toString()
+        FeatureRequest.saveName(this, requester)
         val chosen = screenshots.toList()
         isSending = true
         showWhatCanBeDone()
@@ -129,7 +133,7 @@ class FeatureRequestActivity : Activity() {
         work.execute {
             val isSent =
                 try {
-                    val request = FeatureRequest(wish, chosen.map(contentResolver::compressScreenshot))
+                    val request = FeatureRequest(wish, requester, chosen.map(contentResolver::compressScreenshot))
                     post(FeatureRequest.SERVER, request.toJson(this).toString())
                     true
                 } catch (_: IOException) {
@@ -143,6 +147,8 @@ class FeatureRequestActivity : Activity() {
                 } else {
                     status.show(getText(R.string.request_not_sent))
                     showWhatCanBeDone()
+                    // The person went back meanwhile, and would think it was sent.
+                    if (isFinishing) Toast.makeText(this, R.string.request_not_sent, Toast.LENGTH_LONG).show()
                 }
             }
         }

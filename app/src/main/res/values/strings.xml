@@ -199,6 +199,7 @@
     <string name="update_failed_because">Could not install the update: %1$s</string>
 
     <string name="feature_request">Feature Request</string>
+    <string name="requester">Name (optional)</string>
     <string name="add_screenshots">Add screenshots</string>
     <string name="screenshot">Screenshot</string>
     <string name="remove_screenshot">Remove this screenshot</string>

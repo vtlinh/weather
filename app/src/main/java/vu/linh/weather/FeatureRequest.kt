@@ -11,6 +11,8 @@ import java.util.UUID
 /** What the person asks for. `requests/` in the repository is the server that stores it. */
 class FeatureRequest(
     val text: String,
+    /** Of who asks, if they want to say. */
+    val name: String,
     /** From [compressScreenshot]. */
     val screenshots: List<ByteArray>,
 ) {
@@ -20,6 +22,7 @@ class FeatureRequest(
             .put("id", idFrom(user))
             .put("user", user)
             .put("text", text)
+            .put("name", name.ifEmpty { null })
             .put("phone", JSONObject(phoneFacts(context)))
             .put("screenshots", JSONArray(screenshots.map(Base64.getEncoder()::encodeToString)))
     }
@@ -39,10 +42,21 @@ class FeatureRequest(
 
         /** Tells the requests of one person apart from the others', without saying who that is. */
         private fun userId(context: Context): String {
-            val preferences = context.getSharedPreferences("feature_requests", Context.MODE_PRIVATE)
+            val preferences = preferences(context)
             return preferences.getString("user", null)
                 ?: UUID.randomUUID().toString().also { preferences.edit().putString("user", it).apply() }
         }
+
+        /** The name given with the last request, so that nobody has to type it again. */
+        fun lastName(context: Context): String = preferences(context).getString("name", null).orEmpty()
+
+        fun saveName(
+            context: Context,
+            name: String,
+        ) = preferences(context).edit().putString("name", name).apply()
+
+        private fun preferences(context: Context) =
+            context.getSharedPreferences("feature_requests", Context.MODE_PRIVATE)
 
         private fun phoneFacts(context: Context): Map<String, String> {
             val screen = context.resources.displayMetrics

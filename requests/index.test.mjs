@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import server from "./index.mjs";
 
 const WEBP = Buffer.concat([Buffer.from("RIFF\x1a\0\0\0WEBP", "latin1"), Buffer.alloc(100, 7)]).toString("base64");
+const JPEG = Buffer.concat([Buffer.from("ffd8ffe0", "hex"), Buffer.alloc(101, 7)]).toString("base64");
 const db = new PGlite();
 
 before(async () => {
@@ -51,12 +52,30 @@ test("stores a request with who sent it, from which phone, and its screenshots",
   assert.equal((await see(`${randomUUID()}/1`)).status, 404);
 });
 
+test("takes a Mac's request, with JPEG screenshots", async () => {
+  const phone = { model: "Mac15,6", macos: "26.1", app: "1.260", language: "en-US" };
+  const sent = wish({ phone, screenshots: [WEBP, JPEG] });
+  assert.equal((await send(sent)).status, 200);
+  assert.deepEqual((await db.query("select phone from feature_requests")).rows[0].phone, phone);
+  const picture = await see(`${sent.id}/2`);
+  assert.equal(picture.headers.get("content-type"), "image/jpeg");
+  assert.equal(Buffer.from(await picture.arrayBuffer()).toString("base64"), JPEG);
+});
+
 test("stores a request once, however often the app sends it", async () => {
   const sent = wish({ screenshots: [WEBP] });
   await send(sent);
   assert.equal((await send(sent)).status, 200);
   assert.equal(await count("feature_requests"), 1);
   assert.equal(await count("screenshots"), 1);
+});
+
+test("stores the name of who asks, if they gave one", async () => {
+  await send(wish({ text: "Show the tides", name: "Ada" }));
+  await send(wish({ text: "Show the moon", name: null }));
+  await send(wish({ text: "Show the wind" }));
+  const { rows } = await db.query("select name from feature_requests order by text");
+  assert.deepEqual(rows.map((row) => row.name), [null, "Ada", null]);
 });
 
 test("a removed request takes its screenshots with it", async () => {
@@ -75,6 +94,8 @@ test("refuses what the app doesn't send", async () => {
     wish({ text: " " }),
     wish({ text: "x".repeat(4001) }),
     wish({ text: "Show\0the tides" }),
+    wish({ name: "x".repeat(101) }),
+    wish({ name: 1 }),
     wish({ phone: null }),
     wish({ phone: { model: { nested: true } } }),
     wish({ screenshots: [WEBP, WEBP, WEBP, WEBP] }),

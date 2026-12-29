@@ -174,9 +174,43 @@ class FeatureRequestActivityTest {
     }
 
     @Test
+    fun `sends a name only when there is one, and remembers it`() {
+        val activity = open()
+        activity.type("Show the tides")
+        activity.send()
+        assertFalse(sent.single().has("name"))
+
+        val named = Robolectric.buildActivity(FeatureRequestActivity::class.java).setup().get()
+        named.post = activity.post
+        named.type("Show the moon")
+        named.findViewById<TextView>(R.id.requester).text = " Ada "
+        named.send()
+        assertEquals("Ada", sent.last().getString("name"))
+
+        val next = Robolectric.buildActivity(FeatureRequestActivity::class.java).setup().get()
+        assertEquals("Ada", next.findViewById<TextView>(R.id.requester).text.toString())
+        assertTrue("writes the request first", next.findViewById<View>(R.id.request).isFocused)
+    }
+
+    @Test
+    fun `says that it could not send also after going back`() {
+        val activity = open()
+        activity.type("Show the tides")
+        activity.post = { _, _ -> throw IOException("no connection") }
+        activity.findViewById<View>(R.id.send).performClick()
+        activity.finish()
+        activity.finishWork()
+        assertEquals(activity.getString(R.string.request_not_sent), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
     fun `tells requests apart, but not their sender`() {
         val application = RuntimeEnvironment.getApplication()
-        val (one, other) = listOf("Tides", "Moon").map { FeatureRequest(it, emptyList()).toJson(application) }
+        val (one, other) =
+            listOf(
+                "Tides",
+                "Moon",
+            ).map { FeatureRequest(it, name = "", emptyList()).toJson(application) }
         assertNotEquals(one.getString("id"), other.getString("id"))
         assertEquals(one.getString("user"), other.getString("user"))
     }
