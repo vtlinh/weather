@@ -4,6 +4,11 @@ import { LABELS, newYorkWeather, ONLY_POSSIBLE, sunHeight } from "./weather.js";
 import { SAMPLE } from "./sample.js";
 import { showWidget } from "./widget.js";
 
+// Counts the download, in the log that vtlinh/linh.vu keeps (server/index.ts there).
+document.querySelector(".download").addEventListener("click", () => {
+  navigator.sendBeacon("https://linh.vu/log?event=download&name=Weather");
+});
+
 /** The sky follows the sun this often. New weather comes once an hour, from weather.js. */
 const REFRESH_EVERY = 15 * 60 * 1000;
 
