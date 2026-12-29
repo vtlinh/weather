@@ -72,7 +72,7 @@ fun findCitiesOrAddresses(
         .parseCities(get(OpenMeteo.citySearchUrl(text, Locale.getDefault().language)))
         .ifEmpty { addressSearch(text) }
 
-/** What [spot] is called: its city or the closest town, or without one the region or sea. Only for where the phone is. Blocking. */
+/** What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the phone is. Blocking. */
 fun placeNameAt(
     context: Context,
     spot: Spot,
