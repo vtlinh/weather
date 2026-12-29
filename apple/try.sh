@@ -41,7 +41,10 @@ mouse right 300 400; sleep 2; shot menu
 mouse click 381 494
 sleep 8; shot gallery
 osascript -e 'tell application "System Events" to keystroke "Weather"'
-sleep 5; mouse click 205 424; sleep 4; mouse drag 495 379 640 190; sleep 3
+sleep 5; shot searched
+# Apple's app has the same name, and either comes first.
+mouse click 205 424; sleep 4; mouse drag 495 379 540 130; sleep 3
+mouse click 205 384; sleep 4; mouse drag 495 379 880 130; sleep 3; shot dragged
 mouse click 834 737; sleep 5; shot placed
 settings() { open "vu.linh.weather:settings"; sleep 4; sys 'set position of window 1 to {20, 40}'; sys 'set size of window 1 to {480, 1000}'; sleep 1; mouse scroll 250 650 -400; sleep 2; }
 settings; shot with-widget
@@ -50,8 +53,8 @@ defaults read vu.linh.weather
 sys 'click button 1 of window 1'; sleep 1; shot closed
 pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 6; shot restarted-hidden
 sys 'click button 1 of window 1'; sleep 1
-mouse right 300 400; sleep 2; mouse click 381 494; sleep 6; shot editing
-mouse click 538 190; sleep 2; mouse click 834 737; date; sleep 14; shot widget-removed
+remove() { mouse right $1 130; sleep 2; osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1; shot remove-$1; osascript -e 'tell application "System Events" to key code 36'; sleep 2; }
+remove 540; remove 860; shot just-removed; sleep 13; shot widget-removed
 settings; shot without-widget
 pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 6; shot restarted-shown
 ls ~/Library/Logs/DiagnosticReports
