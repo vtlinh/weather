@@ -160,7 +160,7 @@ class WeatherWidget : AppWidgetProvider() {
             return RemoteViews(
                 mapOf(
                     SizeF(1f, 1f) to withoutHours,
-                    SizeF(1f, WidgetDrawing.minHeightWithHours(context)) to drawn(showsHours = true),
+                    SizeF(1f, WidgetDrawing.MIN_HEIGHT_WITH_HOURS) to drawn(showsHours = true),
                 ),
             )
         }
@@ -217,7 +217,9 @@ class WeatherWidget : AppWidgetProvider() {
                     onDay = { column, day -> setOnClickPendingIntent(column, DayActivity.open(context, day)) },
                     onArrow = onArrow,
                 )
-            for (id in listOf(R.id.clock_line, R.id.open_clock)) views.setOnClickPendingIntent(id, openClock(context))
+            for (id in listOf(R.id.open_clock_middle, R.id.open_clock_corner)) {
+                views.setOnClickPendingIntent(id, openClock(context))
+            }
             return views
         }
     }
