@@ -182,6 +182,12 @@ class PhoneLocationTest {
                 if (longitude < coast) emptyList() else listOf(if (latitude > 40.2) north else near)
             }
         assertEquals(PlaceName("Near, Portugal", "PT"), name)
+        var answers = 0
+        val withFailures =
+            closestTown(ship.first, ship.second) { _, longitude ->
+                if (answers++ % 2 == 0) null else listOfNotNull(near.takeIf { longitude > coast })
+            }
+        assertEquals("some answers fail", PlaceName("Near, Portugal", "PT"), withFailures)
         val inland = town("Inland", 40.0 to -8.4)
         assertNull(
             "91 km away",
@@ -204,7 +210,7 @@ class PhoneLocationTest {
                 null
             },
         )
-        assertEquals(1, asked)
+        assertEquals("gives up after the first round", 8, asked)
     }
 
     @Test

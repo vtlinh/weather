@@ -34,10 +34,11 @@ fun countryCodeOf(area: String): String? {
     }
 }
 
-/** What [placeName] calls a place, and the country it is in. */
+/** What [placeName] calls a place, the country it is in, and whether it is a city, not only a region or sea. */
 data class PlaceName(
     val text: String,
     val countryCode: String?,
+    val isCity: Boolean = true,
 ) {
     fun at(
         latitude: Double,
@@ -82,14 +83,17 @@ object BigDataCloud {
         atSea: String,
     ): PlaceName? {
         val answer = JSONObject(json)
-        val city = answer.text("city") ?: answer.text("locality")
+        val city = (answer.text("city") ?: answer.text("locality"))?.withoutNote()
         val region = answer.text("principalSubdivision")
-        val country = answer.text("countryName")
+        val country = answer.text("countryName")?.withoutNote()
         val countryCode = answer.text("countryCode")
-        if (country == null && countryCode == null) return PlaceName(city ?: atSea, null)
+        if (country == null && countryCode == null) return PlaceName(city ?: atSea, null, isCity = false)
         val name = placeName(city ?: region, region, country, countryCode) ?: country
-        return name?.let { PlaceName(it, countryCode) }
+        return name?.let { PlaceName(it, countryCode, isCity = answer.text("city") != null) }
     }
+
+    /** Off a coast, it adds terms of law of the sea: "Portugal (Contiguous Zone)". */
+    private fun String.withoutNote(): String = substringBefore(" (")
 }
 
 /** Not optString, which reads a JSON null as the word "null". */

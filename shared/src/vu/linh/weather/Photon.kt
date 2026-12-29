@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import android.net.Uri
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Komoot's search of OpenStreetMap, made for text that is still being typed. It needs no key, and its server is for
@@ -16,9 +17,29 @@ object Photon {
     fun searchUrl(
         text: String,
         language: String,
+    ): String = "https://photon.komoot.io/api?q=${Uri.encode(text)}&limit=$MOST_ANSWERS&lang=${known(language)}"
+
+    /** For the cities, towns and villages within 50 miles, the closest first. */
+    fun closestTownUrl(
+        spot: Spot,
+        language: String,
     ): String =
-        "https://photon.komoot.io/api?q=${Uri.encode(text)}&limit=$MOST_ANSWERS" +
-            "&lang=${if (language in LANGUAGES) language else "en"}"
+        // About a kilometer: enough for the closest town.
+        "https://photon.komoot.io/reverse?lat=%.2f&lon=%.2f".format(Locale.ROOT, spot.latitude, spot.longitude) +
+            "&radius=80&layer=city&limit=$MOST_ANSWERS&lang=${known(language)}"
+
+    private fun known(language: String): String = if (language in LANGUAGES) language else "en"
+
+    /** Null when there is none. */
+    fun parseClosestTown(json: String): PlaceName? {
+        val features = JSONObject(json).getJSONArray("features")
+        return (0 until features.length()).firstNotNullOfOrNull {
+            val town = features.getJSONObject(it).getJSONObject("properties")
+            val countryCode = town.text("countrycode")
+            placeName(town.text("name"), town.text("state"), town.text("country"), countryCode)
+                ?.let { name -> PlaceName(name, countryCode) }
+        }
+    }
 
     /** The places in [json], those in the country with the code [homeCountry] first. */
     fun parsePlaces(

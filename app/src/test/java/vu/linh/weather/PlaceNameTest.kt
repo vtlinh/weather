@@ -82,6 +82,35 @@ class PlaceNameTest {
             "countryCode":"GB"}"""
         assertEquals("Cornwall, United Kingdom", nameOf(coast))
         assertEquals("United Kingdom", nameOf(coast.replace("Cornwall", "")))
+        val zone = """{"city":"","locality":"Portugal (Contiguous Zone)","countryName":"","countryCode":""}"""
+        assertEquals("Portugal", nameOf(zone))
+        val country = """{"city":"","locality":"","countryName":"Portugal (Contiguous Zone)","countryCode":"PT"}"""
+        assertEquals("Portugal", nameOf(country))
+    }
+
+    @Test
+    fun `asks for the closest town when the phone knows none`() {
+        val spot = Spot(40.004, -9.47)
+        val town =
+            """{"features":[{"properties":{"osm_key":"boundary","state":"Leiria","countrycode":"PT"}},
+            {"properties":{"osm_key":"boundary","name":"Marinha Grande","state":"Leiria","country":"Portugal",
+            "countrycode":"PT"}}]}"""
+        val asked = mutableListOf<String>()
+        var atSea = """{"locality":"Portugal (Contiguous Zone)"}"""
+
+        fun nameWith(photon: () -> String) =
+            placeNameAt(context, spot) { url ->
+                asked += url
+                if ("photon" in url) photon() else atSea
+            }
+        assertEquals(PlaceName("Marinha Grande, Portugal", "PT"), nameWith { town })
+        val url = "https://photon.komoot.io/reverse?lat=40.00&lon=-9.47&radius=80&layer=city&limit=10&lang=en"
+        assertEquals(url, asked.last())
+        assertEquals("none", "Portugal", nameWith { """{"features":[]}""" }?.text)
+        assertEquals("offline", "Portugal", nameWith { throw IOException("offline") }?.text)
+        assertEquals("no answer in JSON", "Portugal", nameWith { "busy" }?.text)
+        atSea = """{"city":"Nazaré","countryName":"Portugal","countryCode":"PT"}"""
+        assertEquals("its own city", "Nazaré, Portugal", nameWith { town }?.text)
     }
 
     private fun forecastOnly(url: String): String =

@@ -72,7 +72,7 @@ fun findCitiesOrAddresses(
         .parseCities(get(OpenMeteo.citySearchUrl(text, Locale.getDefault().language)))
         .ifEmpty { addressSearch(text) }
 
-/** What [spot] is called, as the phone says or else [BigDataCloud], which may only be asked where the phone is. Blocking. */
+/** What [spot] is called: its city or the closest town, or without one the region or sea. Only for where the phone is. Blocking. */
 fun placeNameAt(
     context: Context,
     spot: Spot,
@@ -88,17 +88,21 @@ private fun nameFromWeb(
     get: (String) -> String,
 ): PlaceName? {
     val language = Locale.getDefault().language
-    return try {
-        BigDataCloud.parsePlaceName(
-            get(BigDataCloud.placeNameUrl(spot.latitude, spot.longitude, language)),
-            atSea = context.getString(R.string.at_sea),
-        )
+    val answer = orNull { get(BigDataCloud.placeNameUrl(spot.latitude, spot.longitude, language)) }
+    val name = answer?.let { orNull { BigDataCloud.parsePlaceName(it, atSea = context.getString(R.string.at_sea)) } }
+    if (name?.isCity == true) return name
+    return orNull { Photon.parseClosestTown(get(Photon.closestTownUrl(spot, language))) } ?: name
+}
+
+/** Null when [ask] can't get its answer or read it. */
+fun <T> orNull(ask: () -> T?): T? =
+    try {
+        ask()
     } catch (_: IOException) {
         null
     } catch (_: JSONException) {
         null
     }
-}
 
 /** The city that the phone says is there, as [placeName] writes it. Blocking. */
 private fun nameFromPhone(
@@ -109,8 +113,8 @@ private fun nameFromPhone(
 
 /**
  * The closest town to a position that has none itself, as off a coast. The phone only names a position, so [addressesAt]
- * is asked for some around it, farther and farther away. Null when there is no town within 50 miles, or when it can't
- * say. Blocking.
+ * is asked for some around it, farther and farther away. A few answers can fail, as with the weak internet of a ship.
+ * Null when there is no town within 50 miles, or when all of them fail. Blocking.
  */
 fun closestTown(
     latitude: Double,
@@ -118,14 +122,16 @@ fun closestTown(
     addressesAt: (Double, Double) -> List<Address>?,
 ): PlaceName? {
     for (kilometers in listOf(10, 25, 50, 80)) {
-        val addresses =
-            (0 until 360 step 45).flatMap { direction ->
+        val answers =
+            (0 until 360 step 45).mapNotNull { direction ->
                 val angle = Math.toRadians(direction.toDouble())
                 val north = kilometers * cos(angle) / KILOMETERS_PER_DEGREE
                 val east = kilometers * sin(angle) / KILOMETERS_PER_DEGREE / cos(Math.toRadians(latitude))
-                addressesAt(latitude + north, longitude + east) ?: return null
+                addressesAt(latitude + north, longitude + east)
             }
-        addresses
+        if (answers.isEmpty()) return null
+        answers
+            .flatten()
             .filter { it.hasLatitude() && it.hasLongitude() }
             .map { it to metersBetween(latitude, longitude, it.latitude, it.longitude) }
             // Its center can be farther away than the position that led to it.
