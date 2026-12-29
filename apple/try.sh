@@ -12,13 +12,11 @@ for p in days-5 days-7 days-5-medium hours-12; do cp "$shots/$p.png" "$shots/scr
 brew --version
 echo "== brew"
 git branch -f main HEAD 2>&1
-brew tap vtlinh/weather "$PWD/.." 2>&1 | tail -5
+HOMEBREW_NO_AUTO_UPDATE=1 brew tap vtlinh/weather "$PWD/.." 2>&1 | tail -3
 HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask vtlinh/weather/weather-by-vu 2>&1 | tail -20
-brew style --cask vtlinh/weather/weather-by-vu 2>&1 | tail -20
 app="/Applications/Weather by Vu.app"
-ls -d /Applications/Weather*
+ls -d /Applications/Weather*; for f in $(find "$(brew --cache)" -iname "*Weather.zip"); do echo "download: $(xattr "$f")"; done
 echo "quarantine: $(xattr -r "$app" | grep -c quarantine), app itself: $(xattr "$app")"
-spctl -a -vv "$app" 2>&1
 open "$app"; sleep 6; echo "running published: $(pgrep -fl 'Weather by Vu')"
 pkill -x Weather; sleep 1
 echo "== old name"
@@ -59,5 +57,4 @@ sys 'get entire contents of window 1' | tr ',' '\n' | grep -i 'checkbox\|switch'
 mouse scroll 250 650 4000; sleep 1; shot settings-top
 sys 'click (first checkbox of group 2 of scroll area 1 of group 1 of window 1)'
 sleep 2; ls -l "$file"; cat "$file"
-sfltool dumpbtm 2>/dev/null | grep -i -A3 "weather" | head -12
 ls ~/Library/Logs/DiagnosticReports
