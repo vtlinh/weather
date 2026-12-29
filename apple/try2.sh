@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 osascript() { perl -e 'alarm 30; exec @ARGV' /usr/bin/osascript "$@"; }
 shots=build/pictures
 mkdir -p "$shots"
-n=0
+n=20
 shot() { n=$((n + 1)); screencapture -x "$shots/$(printf 'screen-%02d-%s' $n "$1").png"; }
 data="$HOME/Library/Application Support/vu.linh.weather/weather"
 mkdir -p "$data"
@@ -59,8 +59,10 @@ mouse click 205 424; sleep 4; shot ours
 mouse drag 495 379 640 190; sleep 3; shot dragged
 mouse click 834 737; sleep 6; shot placed
 osascript -e 'tell application "Finder" to activate'; sleep 2; shot front
-for t in 0 100; do
-  put background_transparency $t
-  rm -f "$data"/forecast*
-  pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 14; shot "t$t"
-done
+reload() { rm -f "$data"/forecast*; pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 14; }
+put background_transparency 100
+reload; shot full
+defaults write -g AppleIconAppearanceTheme -string ClearDark
+defaults read -g AppleIconAppearanceTheme
+killall Dock NotificationCenter chronod; sleep 6
+reload; shot clear-style

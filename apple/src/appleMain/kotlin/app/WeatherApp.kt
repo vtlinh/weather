@@ -181,7 +181,9 @@ class WeatherApp(
         part: Part,
     ): Picture {
         val context = contextFor(scale.toFloat(), isNight)
-        val root = widget(context, time, height, Start(firstDay, firstHour))
+        // Behind its widgets Apple puts one color, on which light texts could not be read.
+        val look = store.look.copy(transparency = 0)
+        val root = widget(context, time, height, Start(firstDay, firstHour), look)
         if (part != Part.ALL) {
             root.children.retainAll { (it.id == R.id.background_layers) == (part == Part.BACKGROUND) }
         }
@@ -211,7 +213,7 @@ class WeatherApp(
         isRefreshing: Boolean,
     ): Drawing {
         val context = contextFor(scale.toFloat(), isNight, mayMove)
-        val root = widget(context, time, height, Start(firstDay, firstHour), isRefreshing)
+        val root = widget(context, time, height, Start(firstDay, firstHour), store.look, isRefreshing)
         root.layOut((width * scale).toFloat(), (height * scale).toFloat())
         val drawing = Drawing(root.layers(), root.clickAreas(), root.texts().joinToString(", "))
         // Kotlin doesn't know how much memory pictures take, and would keep them for long.
@@ -224,11 +226,12 @@ class WeatherApp(
         time: Double,
         height: Double,
         start: Start,
+        look: WidgetLook,
         isRefreshing: Boolean = false,
     ): ViewNode {
         val showsHours = height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS
         val views =
-            WidgetDrawing.draw(context, instantOf(time), start, isRefreshing, showsHours) { arrow, next ->
+            WidgetDrawing.draw(context, instantOf(time), start, isRefreshing, showsHours, look) { arrow, next ->
                 setClick(arrow, "turn/${next.day}/${next.hour}")
             }
         views.setClick(R.id.next_place, "next_place")
