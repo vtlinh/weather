@@ -31,31 +31,36 @@ pluginkit -m -v -i vu.linh.weather.widget
 ls /System/Library/CoreServices | grep -i widget
 ls "$data"
 ls -d /System/Library/CoreServices/*idget* /Applications/Xcode.app/Contents/Applications/* /Applications/Xcode.app/Contents/Developer/Applications/*
-open /System/Library/CoreServices/NotificationCenter.app
-sleep 3
-osascript -e 'tell application "System Events" to tell process "ControlCenter" to get description of menu bar items of menu bar 1'
-osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")'
-sleep 3
-screencapture -x "$shots/screen-4.png"
-osascript -e 'tell application "System Events" to get name of every process' | tr ',' '\n' | grep -i "notif\|widget\|weather"
-for name in "Notification Center" NotificationCenter; do
-  osascript -e "tell application \"System Events\" to tell process \"$name\" to get entire contents of window 1" | tr ',' '\n' | tail -30
-  osascript -e "tell application \"System Events\" to tell process \"$name\"
-    repeat with e in (entire contents of window 1)
-      try
-        if (name of e) contains \"Edit Widgets\" or (description of e) contains \"Edit Widgets\" then click e
-      end try
-    end repeat
-  end tell"
-done
-sleep 5
-screencapture -x "$shots/screen-5.png"
-osascript -e 'tell application "System Events" to keystroke "Weather"'
-sleep 5
-screencapture -x "$shots/screen-6.png"
 open "/System/Library/CoreServices/WidgetKit Simulator.app"
+sleep 8
+sim='tell application "System Events" to tell process "WidgetKit Simulator"'
+osascript -e "$sim to get entire contents of window 1" | sed 's/, /\n/g' | cut -c1-200 | grep -v "Batteries\|Calculator" | head -60
+osascript -e "$sim
+  set n to 0
+  repeat with e in (entire contents of window 1)
+    try
+      if (class of e) is row then
+        set t to entire contents of e
+        repeat with x in t
+          try
+            if (value of x) is \"Weather\" then
+              select e
+              set n to n + 1
+              log (get properties of e)
+            end if
+          end try
+        end repeat
+      end if
+    end try
+  end repeat
+  n
+end tell"
 sleep 6
-screencapture -x "$shots/screen-7.png"
+screencapture -x "$shots/screen-4.png"
+osascript -e "$sim to click button \"Open\" of window 1"
+sleep 8
+screencapture -x "$shots/screen-5.png"
+osascript -e "$sim to get entire contents of window 1" | sed 's/, /\n/g' | cut -c1-200 | head -60
 echo "--- log"
-log show --last 2m --style compact --predicate 'eventMessage CONTAINS "vu.linh" OR subsystem CONTAINS "vu.linh"' | grep -v "com.apple.weather" | cut -c1-300 | tail -90
+log show --last 2m --style compact --predicate 'process == "WeatherWidget" OR (process == "chronod" AND eventMessage CONTAINS "vu.linh")' | cut -c1-260 | tail -60
 ls ~/Library/Logs/DiagnosticReports

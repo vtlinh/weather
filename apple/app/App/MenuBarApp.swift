@@ -82,6 +82,8 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
     @objc private func togglePopover() {
         if popover.isShown { return popover.performClose(nil) }
         let button = item.button!
+        // Else it first opens for another size, and keeps that distance from the menu bar.
+        if let size = popover.contentViewController?.view.fittingSize { popover.contentSize = size }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         Model.shared.refreshIfDue()
