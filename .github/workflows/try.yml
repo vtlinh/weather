@@ -1,0 +1,19 @@
+name: try
+on: pull_request
+permissions:
+  actions: read
+  contents: read
+jobs:
+  try:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip -q install pillow
+          gh run download 52444001943 -n mac -D /tmp/mac
+          mkdir -p apple/build && ditto -xk /tmp/mac/Weather.zip apple/build
+          apple/try2.sh || true
+          cd apple/build/pictures && /tmp/v/bin/python ../../../apple/sheet.py

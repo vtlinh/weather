@@ -90,7 +90,12 @@ internal class Layers(
             x: Float,
             y: Float,
             draw: (Canvas) -> Unit,
-        ) = draw(Canvas(bitmap).apply { translate(x - left, y - top) })
+        ) = Canvas(bitmap).run {
+            saved {
+                translate(x - left, y - top)
+                draw(this)
+            }
+        }
 
         fun toLayer(): Layer? =
             if (isDrawn) {

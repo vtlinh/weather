@@ -1,6 +1,9 @@
 package vu.linh.weather
 
+import android.graphics.Paint
+import android.graphics.RectF
 import android.widget.Layer
+import android.widget.Layers
 import kotlinx.cinterop.toKString
 import platform.Foundation.NSData
 import platform.Foundation.NSTemporaryDirectory
@@ -14,6 +17,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -142,6 +146,20 @@ class PicturesTest {
         val still = app.drawLayers(time, 384.0, 220.0, 2.0, true, 0, 0, mayMove = false, isRefreshing = false).layers
         assertEquals(1, still.size)
         assertNull(still.single().movement)
+    }
+
+    @Test
+    fun drawsEachPartOfAStillPictureAtItsOwnPlace() {
+        fun pictureOf(vararg places: Float) =
+            Layers(1f)
+                .apply {
+                    val still = stillPicture(RectF(0f, 0f, 40f, 40f))
+                    places.forEach { place -> still.draw(place, place) { it.drawRect(0f, 0f, 9f, 9f, Paint()) } }
+                }.toList()
+                .single()
+                .png
+        assertEquals(pictureOf(20f, 5f), pictureOf(5f, 20f))
+        assertNotEquals(pictureOf(5f), pictureOf(5f, 20f))
     }
 
     private fun Layer.withInner(): List<Layer> = listOf(this) + layers.flatMap { it.withInner() }
