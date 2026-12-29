@@ -49,7 +49,9 @@ class NodeList(
 /** The outermost element of [xml]. Throws [SAXException] for anything else. */
 internal fun parseXml(xml: String): Element {
     val reader = ElementReader()
-    val parser = NSXMLParser(checkNotNull((xml as NSString).dataUsingEncoding(NSUTF8StringEncoding)))
+    // It may still name the encoding from before it became a text.
+    val text = xml.replaceFirst(Regex("^\\s*<\\?xml.*?\\?>"), "")
+    val parser = NSXMLParser(checkNotNull((text as NSString).dataUsingEncoding(NSUTF8StringEncoding)))
     parser.delegate = reader
     if (!parser.parse()) throw SAXException(parser.parserError?.localizedDescription)
     return reader.root ?: throw SAXException("Empty")

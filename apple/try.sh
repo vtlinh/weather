@@ -52,29 +52,39 @@ osascript -e "$sim
   end repeat
   {seen, found}
 end tell"
-picture=4
-for row in $(osascript -e "$sim
-  set found to \"\"
-  set i to 0
-  repeat with r in $rows
-    set i to i + 1
-    set t to static text 1 of UI element 1 of r
-    if ((value of t) as text) is \"Weather\" or ((name of t) as text) is \"Weather\" then set found to found & i & \" \"
-  end repeat
-  found
-end tell"); do
-  osascript -e "$sim to set selected of row $row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 to true"
-  sleep 6
-  screencapture -x "$shots/screen-$picture.png"
-  picture=$((picture + 1))
-done
-osascript -e "$sim to get every button of window 1"
-osascript -e "$sim to get every UI element of group 1 of window 1"
+osascript -e "$sim to set selected of row 27 of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 to true"
+sleep 5
 osascript -e 'tell application "System Events" to key code 36'
-sleep 10
+sleep 8
+osascript -e 'tell application "System Events" to click at {522, 130}'
+sleep 6
+screencapture -x "$shots/screen-4.png"
+osascript -e 'tell application "System Events" to click at {585, 130}'
+sleep 6
+screencapture -x "$shots/screen-5.png"
+osascript -e "$sim
+  set out to {}
+  repeat with e in (entire contents of window 1)
+    try
+      set end of out to ((class of e) as text) & \" | \" & (description of e) & \" | \" & ((position of e) as list)'s item 1 & \",\" & ((position of e) as list)'s item 2
+    end try
+  end repeat
+  out
+end tell" | sed 's/, /\n/g'
+osascript -e "$sim
+  repeat with e in (entire contents of window 1)
+    try
+      if (description of e) contains \"ater days\" or (description of e) contains \"ext days\" then
+        click e
+        return description of e
+      end if
+    end try
+  end repeat
+end tell"
+sleep 6
 screencapture -x "$shots/screen-6.png"
 echo "--- log"
-log show --last 3m --style compact --predicate 'process == "WeatherWidget" AND NOT subsystem CONTAINS "com.apple.weather"' | grep -v "content layers\|(522)" | cut -c1-260 | tail -30
+log show --last 3m --style compact --predicate 'process == "WeatherWidget" AND NOT subsystem CONTAINS "com.apple.weather"' | grep -v "content layers\|(522)" | cut -c1-260 | grep -v "xpc:\|appintents:" | tail -40
 echo "--- chronod"
 log show --last 3m --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS "vu.linh"' | cut -c1-300 | tail -40
 ls ~/Library/Logs/DiagnosticReports

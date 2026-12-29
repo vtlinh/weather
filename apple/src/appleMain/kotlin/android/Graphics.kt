@@ -542,9 +542,10 @@ class Bitmap private constructor(
 }
 
 class Canvas(
-    bitmap: Bitmap,
+    private val bitmap: Bitmap,
 ) {
-    internal val context = bitmap.context
+    // Not a value of its own, because it goes with the bitmap.
+    internal val context get() = bitmap.context
 
     /** For each time it was saved, whether what follows is a layer of its own. */
     private val saved = mutableListOf<Boolean>()

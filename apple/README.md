@@ -11,6 +11,9 @@ A menu bar app and a desktop widget, for Macs with an Apple chip and macOS 14 or
 - `app` is the Swift part: the menu bar, the settings window, the location and the widget. It shows the pictures that the
   shared code draws, with something to click on wherever that says so.
 
+The Mac app leaves out notifications, the hours of a tapped day and anything that moves. A Mac has no GPS, so it believes
+what macOS says about where it is.
+
 Everything but the Swift part compiles on Linux too, but only a Mac can run it:
 
 ```sh

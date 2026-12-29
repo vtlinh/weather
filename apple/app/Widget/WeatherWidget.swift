@@ -36,10 +36,15 @@ struct Provider: TimelineProvider {
             entries.append(Entry(date: next))
         }
         DispatchQueue.global().async {
-            if weather.isRefreshOverdue { _ = weather.refreshWeather() }
+            if weather.isRefreshOverdue { refresh() }
             completion(Timeline(entries: entries, policy: .atEnd))
         }
     }
+}
+
+private func refresh() {
+    _ = weather.refreshWeather()
+    weather.refreshWarnings()
 }
 
 /// What the arrows last led to. It is over soon, so that the widget begins with today again.
@@ -73,7 +78,7 @@ struct Click: AppIntent {
     func perform() async throws -> some IntentResult {
         switch action {
         case "next_place": weather.showNextPlace()
-        case "refresh": _ = weather.refreshWeather()
+        case "refresh": refresh()
         default: break
         }
         Turned.save(Start(action: action) == nil ? nil : action)

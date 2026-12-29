@@ -16,7 +16,7 @@ internal object System {
     fun nanoTime(): Long = start.elapsedNow().inWholeNanoseconds
 }
 
-/** Nothing here runs at once: [WeatherApp] does one thing after the other. */
+/** Does nothing, because the app fetches one thing after the other. */
 internal annotation class Synchronized
 
 internal fun String.toByteArray(): ByteArray = encodeToByteArray()

@@ -98,6 +98,7 @@ final class Model: NSObject, ObservableObject {
 
     /// After the person changed a setting or a place.
     func changedByPerson() {
+        if !weather.followsLocation { locations.stopMonitoringSignificantLocationChanges() }
         isOutdated = isRefreshing
         retryAt = .distantPast
         changed()
@@ -114,7 +115,6 @@ extension Model: CLLocationManagerDelegate {
     }
 
     func stopFollowingLocation() {
-        locations.stopMonitoringSignificantLocationChanges()
         weather.stopFollowingLocation()
         changedByPerson()
     }
