@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject private var model = Model.shared
     @StateObject private var updates = Updates()
     @State private var showsReleases = false
+    @AppStorage("showsInMenuBar") private var showsInMenuBar = true
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -22,6 +23,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    if model.hasWidget == true { Toggle("Show in menu bar", isOn: $showsInMenuBar) }
                     Toggle("Open at login", isOn: $opensAtLogin)
                         .onChange(of: opensAtLogin) { _, isOn in openAtLogin(isOn) }
                     LabeledContent(updates.installedText) {

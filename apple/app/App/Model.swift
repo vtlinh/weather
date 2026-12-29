@@ -1,5 +1,6 @@
 import CoreLocation
 import Network
+import os
 import SwiftUI
 import WidgetKit
 import notify
@@ -12,6 +13,9 @@ final class Model: NSObject, ObservableObject {
     /// Goes up whenever there may be something else to show.
     @Published private(set) var version = 0
     @Published private(set) var isRefreshing = false
+
+    /// Whether the desktop has one of the app's widgets. Nil until that is known.
+    @Published private(set) var hasWidget: Bool?
 
     /// How the last thing the person asked for went.
     @Published var status: String?
@@ -62,6 +66,16 @@ final class Model: NSObject, ObservableObject {
         retryAt = .distantPast
         locate()
         refreshIfDue()
+    }
+
+    /// Apple doesn't tell when the person adds a widget or removes it.
+    func lookForWidget() {
+        WidgetCenter.shared.getCurrentConfigurations { found in
+            let hasWidget = (try? found.get())?.isEmpty == false
+            let probe = (try? found.get())?.map { "\($0.kind) \($0.family)" }.joined(separator: ", ") ?? "failed"
+            Logger(subsystem: "probe", category: "probe").notice("PROBE app [\(probe, privacy: .public)]")
+            Task { @MainActor in if self.hasWidget != hasWidget { self.hasWidget = hasWidget } }
+        }
     }
 
     /// Shows what is new now, in the widgets too.
