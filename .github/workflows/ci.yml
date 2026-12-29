@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26]
+        os: [macos-26, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -102,7 +102,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.konan
-          key: konan-${{ hashFiles('apple/build.gradle.kts') }}
+          key: konan-${{ matrix.os }}-${{ hashFiles('apple/build.gradle.kts') }}
       - name: Test
         run: ./gradlew -p apple macosArm64Test
       - name: Build
