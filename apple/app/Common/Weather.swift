@@ -11,6 +11,7 @@ typealias Favorite = Shared.Favorite
 typealias Movement = Shared.Movement
 typealias Part = Shared.Part
 typealias Picture = Shared.Picture
+typealias Release = Shared.Release
 typealias SettingsRow = Shared.SettingsRow
 typealias SettingsSection = Shared.SettingsSection
 typealias WeatherApp = Shared.WeatherApp

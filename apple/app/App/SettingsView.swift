@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject private var model = Model.shared
     @StateObject private var updates = Updates()
+    @State private var showsReleases = false
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -28,11 +29,13 @@ struct SettingsView: View {
                             Button(action, action: updates.install).disabled(updates.isInstalling)
                         }
                     }
+                    Button(weather.text(name: "release_notes")) { showsReleases = true }.buttonStyle(.link)
                     Button("Quit") { NSApp.terminate(nil) }
                 }
             }
             .formStyle(.grouped)
         }
+        .sheet(isPresented: $showsReleases) { ReleaseNotes(releases: updates.releases) }
         .frame(minWidth: 480, idealWidth: 480, minHeight: 480, idealHeight: 720)
         .onAppear(perform: updates.check)
         // The window stays after it is closed, so it appears only once.
@@ -52,6 +55,30 @@ private struct WidgetPreview: NSViewRepresentable {
     func makeNSView(context: Context) -> WidgetSurface { WidgetSurface() }
 
     func updateNSView(_ surface: WidgetSurface, context: Context) {}
+}
+
+private struct ReleaseNotes: View {
+    let releases: [Release]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                Text(weather.text(name: "release_notes")).font(.headline)
+                ForEach(releases, id: \.version) { release in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(weather.text(name: release.isNew ? "new_version" : "version", value: release.version)).bold()
+                        ForEach(release.notes, id: \.self) { Text("• " + $0) }
+                    }
+                }
+            }
+            .padding()
+        }
+        .frame(width: 400, height: 400)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button(weather.text(name: "close")) { dismiss() } }
+        }
+    }
 }
 
 private struct RowView: View {

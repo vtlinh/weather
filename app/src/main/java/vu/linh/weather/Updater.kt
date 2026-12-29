@@ -7,20 +7,12 @@ import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-
-/** A version of the app, with what it brought. [isNew] when the installed app is older. */
-data class Release(
-    val version: String,
-    val notes: List<String>,
-    val isNew: Boolean = false,
-)
 
 /**
  * Updates the app from its own GitHub release. A newer build is downloaded as soon as it is found, and
@@ -49,16 +41,12 @@ class Updater(
     /** What each version brought, newest first, up to the newest one that this app has heard of. */
     val releases: List<Release>
         get() {
-            val upToThisApp =
+            val installed =
                 context.assets
                     .open("releases.json")
                     .bufferedReader()
-                    .use { releasesIn(it.readText()) }
-            val known = upToThisApp.map { it.version }.toSet()
-            val published = releasesIn(preferences.getString(RELEASES, null) ?: "[]")
-            // What was published last time this app looked can be older than the app itself.
-            if (published.all { it.version in known }) return upToThisApp
-            return published.map { it.copy(isNew = it.version !in known) }
+                    .use { it.readText() }
+            return Release.list(installed, preferences.getString(RELEASES, null))
         }
 
     /** Asks for the newest [releases], and keeps them. Blocking. False when it could not. */
@@ -76,15 +64,6 @@ class Updater(
         val published = JSONObject(get("$RELEASE/version.json"))
         preferences.edit().putString(RELEASES, published.optJSONArray("releases")?.toString()).apply()
         return published
-    }
-
-    private fun releasesIn(json: String): List<Release> {
-        val releases = JSONArray(json)
-        return List(releases.length()) {
-            val release = releases.getJSONObject(it)
-            val notes = release.getJSONArray("notes")
-            Release(release.getString("version"), List(notes.length(), notes::getString))
-        }
     }
 
     private val triedBuild: Long

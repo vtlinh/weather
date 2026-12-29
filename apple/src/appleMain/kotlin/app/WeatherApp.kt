@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.widget.Layer
 import android.widget.ViewNode
 import org.json.JSONException
+import org.json.JSONObject
 import platform.Foundation.NSData
 import java.io.File
 import java.io.IOException
@@ -97,6 +98,12 @@ class WeatherApp(
         name: String,
         value: String,
     ): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1, value)
+
+    /** What each version brought: see [Release.list]. [published] is the newest version's `version.json`, if known. */
+    fun releases(
+        installed: String,
+        published: String?,
+    ): List<Release> = Release.list(installed, published?.let { JSONObject(it).optJSONArray("releases")?.toString() })
 
     fun followLocation() = store.followPhone()
 

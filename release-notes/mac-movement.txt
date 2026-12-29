@@ -1,4 +1,0 @@
-On a Mac, the weather in the background and the icons can move in the menu bar's widget
-On a Mac, the menu bar's widget has no frame around it any more, and can be see-through
-On a Mac, a long warning is no longer cut off
-On a Mac, the desktop's widget is easy to read whatever transparency you choose
