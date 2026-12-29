@@ -63,14 +63,22 @@ defaults write vu.linh.weather showsInMenuBar -bool false
 since=$(date '+%F %T')
 reload() { pkill -x Weather; sleep 1; open ~/Applications/Weather.app; sleep 12; }
 reload; state placed
-remove() { mouse right $1 130; sleep 2; osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1; osascript -e 'tell application "System Events" to key code 36'; sleep 2; }
 sys 'click button 1 of window 1'; sleep 1
-remove 540; state removed; sleep 45; state later; shot removed
-settings; sleep 1; mouse click 449 400; sleep 25; shot refreshed; state refreshed
-reload; state restarted
-killall chronod; sleep 25; state chronod
+where() { build/windows | tr -s ' \n' ' ' | grep -o 'Weather [01] { Height = 180; Width = 360; X = [0-9]*; Y = [0-9]*' | tail -1; }
+for n in 1 2 3 4; do
+  at=$(where); echo "at: $at"; [ -z "$at" ] && break
+  x=$(echo "$at" | sed 's/.*X = \([0-9]*\).*/\1/'); y=$(echo "$at" | sed 's/.*Y = //')
+  mouse right $((x + 30)) $((y + 165)); sleep 2; shot menu-$n
+  osascript -e 'tell application "System Events" to keystroke "Remove"'; sleep 1
+  osascript -e 'tell application "System Events" to key code 36'; sleep 3
+done
+removed=$(date '+%F %T')
+state removed; shot removed; sleep 60; state later
+settings; sleep 1; mouse click 449 400; sleep 25; state refreshed
+reload; state restarted; sleep 30; shot restarted
+killall chronod; sleep 20; state chronod
 reload; state end; shot end
 echo "== log"
 log show --start "$since" --style compact --predicate 'eventMessage contains "PROBE"' | cut -c1-200
 echo "== chrono"
-log show --start "$since" --info --style compact --predicate 'process == "chronod" and eventMessage contains "vu.linh.weather"' | cut -c1-330 | head -150
+log show --start "$removed" --info --style compact --predicate 'process == "chronod" and eventMessage contains "vu.linh.weather" and subsystem != "com.apple.runningboard"' | cut -c1-330 | head -120
