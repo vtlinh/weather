@@ -103,6 +103,7 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ matrix.os }}-${{ hashFiles('apple/build.gradle.kts') }}
+      - run: ls -d /Applications/Xcode_26*.app; sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
       - name: Test
         run: ./gradlew -p apple macosArm64Test
       - name: Build
