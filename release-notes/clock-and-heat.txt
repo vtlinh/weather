@@ -1,0 +1,4 @@
+The widget can show a clock in six styles, and a tap on it opens your alarms
+Hold down the widget to find its settings, and turn off opening them with a tap
+Hide the name of your favorite place while it is the only one
+The line of a sunny day turns from yellow to red as it gets hot, and you choose what is hot

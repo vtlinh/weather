@@ -169,6 +169,41 @@
         <item name="android:importantForAccessibility">no</item>
     </style>
 
+    <!-- Fills its place. The launcher keeps it on time by itself. -->
+    <style name="WidgetClock" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:autoSizeMaxTextSize">200dp</item>
+        <item name="android:autoSizeMinTextSize">5dp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <style name="WidgetClock.Thin">
+        <item name="android:fontFamily">sans-serif-thin</item>
+    </style>
+
+    <style name="WidgetClock.Plain">
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
+    <style name="WidgetClock.Bold">
+        <item name="android:fontFamily">sans-serif-black</item>
+    </style>
+
+    <style name="WidgetClock.Serif">
+        <item name="android:fontFamily">serif</item>
+    </style>
+
+    <style name="WidgetClock.Digital">
+        <item name="android:fontFamily">monospace</item>
+    </style>
+
+    <style name="WidgetClock.Handwritten">
+        <item name="android:fontFamily">cursive</item>
+    </style>
+
     <!-- Around the top right corner. -->
     <style name="SkyLayer.Sun">
         <item name="android:layout_width">480dp</item>

@@ -13,9 +13,12 @@ A day sums up only the hours the person is awake, 7 AM to 9 PM, and today only t
 Below them, if the person wants, are the next hours, or every few hours, with the day they belong to. Days and hours keep to one line
 each, as long as the person chooses, with small arrows to the others. The person can save favorite
 places, each with a name such as "Home". A tap on the place at the top left then switches between where the phone is and the favorites;
-at a favorite, that place has the favorite's name and isn't shown twice. While the phone is in another state or
+at a favorite, that place has the favorite's name and isn't shown twice. The person can hide the name of a favorite while there is no other place to switch to. While the phone is in another state or
 country, the top right can also show the weather at one of them. Temperatures are in °C, or °F if the person chooses,
 and can be what they feel like. Days and hours can also show the chance of rain or snow.
+A line through the temperatures of the hours has the color of their weather, and gets redder the hotter a sunny hour is. The person picks the colors and what is hot.
+On a phone, the widget can have a clock, on a line of its own or at the top right, in the style the person chooses. A tap on it opens the phone's alarms.
+A tap on the widget opens the settings, or only holding it down does, if the person prefers.
 The person chooses the style of the icons, from plain lines to watercolor, and whether they move.
 Below the current weather, a small line says what is unusual about it: strong gusts, high UV, or that it feels much
 warmer or colder. An official warning of severe weather takes the place of that line, and also comes as a notification.

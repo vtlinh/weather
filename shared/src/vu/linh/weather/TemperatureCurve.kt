@@ -172,7 +172,7 @@ fun contrast(
 }
 
 /** [share] of the way from the color [from] to the color [to], as light mixes, which keeps it bright on the way. */
-private fun blend(
+fun blend(
     share: Float,
     from: Int,
     to: Int,

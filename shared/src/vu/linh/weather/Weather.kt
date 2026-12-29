@@ -328,9 +328,14 @@ data class Weather(
 /** The person chooses between metric and imperial units, so speeds go with it: miles per hour with Fahrenheit. */
 enum class TemperatureUnit(
     val speedLabel: Int,
+    /** What the person can choose from for how many degrees are hot, and what counts until then. */
+    val hotChoices: IntProgression,
+    val standardHot: Int,
+    /** How many degrees below that a sunny hour begins to look hotter. */
+    val warming: Int,
 ) {
-    CELSIUS(R.string.km_per_hour),
-    FAHRENHEIT(R.string.miles_per_hour),
+    CELSIUS(R.string.km_per_hour, 20..45 step 5, standardHot = 30, warming = 10),
+    FAHRENHEIT(R.string.miles_per_hour, 70..115 step 5, standardHot = 90, warming = 20),
     ;
 
     /** Whole degrees of this unit. */

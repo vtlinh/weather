@@ -87,6 +87,11 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
+            // Otherwise a launcher that asks before it adds the widget would drop it.
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        }
 
         followsPhone.isChecked = store.followsPhone
         followsPhone.setOnCheckedChangeListener { _, isChecked ->
@@ -113,7 +118,6 @@ class MainActivity : Activity() {
         }
 
         settings.forEach(::bind)
-        showNeededSettings()
         findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true) }
 
         val lineColors =
@@ -201,7 +205,11 @@ class MainActivity : Activity() {
         setting.chosen = choice
         when (setting.id) {
             R.id.refresh_every -> RefreshJob.reschedule(this)
+
             in LINES -> start = Start()
+
+            // What it offers is in the other unit now.
+            R.id.units -> bind(Setting.allOf(this, store).first { it.id == R.id.hot_from })
         }
         showNeededSettings()
         WeatherWidget.redrawAll(this)
@@ -215,11 +223,15 @@ class MainActivity : Activity() {
             val group =
                 when (setting.id) {
                     R.id.background_colors -> R.id.background_color_group
+                    R.id.hot_from -> R.id.hot_from_row
+                    R.id.clock_style -> R.id.clock_style_row
                     else -> setting.id
                 }
             findViewById<View>(group).visibility = if (setting.isNeeded()) View.VISIBLE else View.GONE
         }
         findViewById<View>(R.id.line_colors_row).visibility = findViewById<View>(R.id.hour_icons).visibility
+        findViewById<View>(R.id.shown_when_away_row).visibility =
+            if (Setting.shownWhenAway(this, store).isNeeded()) View.VISIBLE else View.GONE
         val look = store.look
         val isLight = look.isLight(this)
         findViewById<TextView>(R.id.transparency_label).text = getString(R.string.transparency, look.transparency)
@@ -530,10 +542,8 @@ class MainActivity : Activity() {
             row.setOnClickListener { askForFavorite(favorite) }
             list.addView(row)
         }
-        val shownWhenAway = Setting.shownWhenAway(this, store)
-        bind(shownWhenAway)
-        findViewById<View>(R.id.shown_when_away_row).visibility =
-            if (shownWhenAway.isNeeded()) View.VISIBLE else View.GONE
+        bind(Setting.shownWhenAway(this, store))
+        showNeededSettings()
     }
 
     /** Lets the person change [favorite], or add one. */

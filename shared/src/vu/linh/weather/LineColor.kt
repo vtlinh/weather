@@ -8,6 +8,7 @@ enum class LineColor(
     val standard: Int,
 ) {
     SUNNY(R.string.sunny, Condition.CLEAR, 0xFFFFD93B.toInt()),
+    HOT(R.string.hot, Condition.CLEAR, 0xFFFF4A2E.toInt()),
     CLEAR_NIGHT(R.string.clear_night, Condition.CLEAR, 0xFFA0A4EE.toInt()),
     PARTLY_CLOUDY(R.string.partly_cloudy, Condition.PARTLY_CLOUDY, 0xFFE3D6A2.toInt()),
     CLOUDY(R.string.cloudy, Condition.CLOUDY, 0xFFA3AFBC.toInt()),
@@ -33,6 +34,25 @@ enum class LineColor(
                 Condition.POSSIBLE_SNOW, Condition.SNOW -> SNOW
                 Condition.THUNDERSTORM -> THUNDERSTORM
             }
+
+        /**
+         * The color of an hour with [degrees] of [unit], from those the person picked for each kind. A sunny one gets from
+         * that of [SUNNY] to that of [HOT] the closer it is to [hotFrom].
+         */
+        fun colorOf(
+            colors: Map<LineColor, Int>,
+            condition: Condition,
+            isDay: Boolean,
+            degrees: Int,
+            unit: TemperatureUnit,
+            hotFrom: Int,
+        ): Int {
+            val kind = of(condition, isDay)
+            val color = colors.getValue(kind)
+            if (kind != SUNNY) return color
+            val heat = 1 - (hotFrom - degrees) / unit.warming.toFloat()
+            return blend(heat.coerceIn(0f, 1f), color, colors.getValue(HOT))
+        }
 
         /**
          * How strong the color is, up to 1: what falls has a stronger one the higher its [chance]. One that isn't known
