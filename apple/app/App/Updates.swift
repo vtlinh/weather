@@ -1,0 +1,72 @@
+import AppKit
+
+/// Replaces this app with the newest one that GitHub has.
+@MainActor
+final class Updates: ObservableObject {
+    private struct Version: Decodable {
+        let versionCode: Int
+        let versionName: String
+    }
+
+    private static let folder = "https://github.com/vtlinh/weather/releases/download/mac-latest/"
+
+    @Published private var ready: Version?
+    @Published private(set) var isInstalling = false
+
+    private let installed = Bundle.main.infoDictionary!
+
+    var installedText: String {
+        weather.text(name: "version", value: installed["CFBundleShortVersionString"] as! String)
+    }
+
+    var actionText: String? {
+        ready.map { weather.text(name: isInstalling ? "installing_update" : "install_update", value: $0.versionName) }
+    }
+
+    func check() {
+        Task {
+            var request = URLRequest(url: URL(string: Self.folder + "version.json")!)
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            guard let (data, _) = try? await URLSession.shared.data(for: request),
+                let newest = try? JSONDecoder().decode(Version.self, from: data)
+            else { return }
+            let isNew = newest.versionCode > Int(installed["CFBundleVersion"] as! String) ?? 0
+            ready = isNew ? newest : nil
+        }
+    }
+
+    func install() {
+        isInstalling = true
+        Task {
+            do {
+                let (zip, _) = try await URLSession.shared.download(from: URL(string: Self.folder + "Weather.zip")!)
+                let app = Bundle.main.bundleURL
+                let folder = try FileManager.default.url(
+                    for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true
+                )
+                try await run("/usr/bin/ditto", "-xk", zip.path, folder.path)
+                let new = folder.appendingPathComponent("Weather.app")
+                // Also when the download was cut short.
+                try await run("/usr/bin/codesign", "--verify", "--deep", "--strict", new.path)
+                _ = try FileManager.default.replaceItemAt(app, withItemAt: new)
+                try await run("/usr/bin/open", "-n", app.path)
+                NSApp.terminate(nil)
+            } catch {
+                isInstalling = false
+                Model.shared.status = weather.text(name: "update_failed")
+            }
+        }
+    }
+
+    private func run(_ program: String, _ arguments: String...) async throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: program)
+        process.arguments = arguments
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            process.terminationHandler = {
+                $0.terminationStatus == 0 ? done.resume() : done.resume(throwing: CocoaError(.executableLoad))
+            }
+            do { try process.run() } catch { done.resume(throwing: error) }
+        }
+    }
+}

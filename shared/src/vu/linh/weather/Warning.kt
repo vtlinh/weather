@@ -1,8 +1,10 @@
 package vu.linh.weather
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 
 /** As the Common Alerting Protocol names them, which every source here follows. The worse, the later. */
@@ -76,3 +78,32 @@ data class Warning(
         private val BROKEN_LINE = Regex("""(?<=\S)[ \t]*\n(?![ \t]*(\n|[-*•.–]))[ \t]*""")
     }
 }
+
+/** "Storm until 3 PM". See [timeAndDayText] for when it names the day. */
+fun Warning.titleUntilEnd(
+    context: Context,
+    now: Instant,
+    zone: ZoneId,
+    saysTomorrow: Boolean = true,
+): String = context.getString(R.string.warning_until, title, textOf(end, context, now, zone, saysTomorrow))
+
+/** "From 10 AM tomorrow", or null when it has started. */
+fun Warning.startText(
+    context: Context,
+    now: Instant,
+    zone: ZoneId,
+    saysTomorrow: Boolean = true,
+): String? =
+    if (start <= now) {
+        null
+    } else {
+        context.getString(R.string.warning_from, textOf(start, context, now, zone, saysTomorrow))
+    }
+
+private fun textOf(
+    time: Instant,
+    context: Context,
+    now: Instant,
+    zone: ZoneId,
+    saysTomorrow: Boolean,
+): String = time.atZone(zone).toLocalDateTime().timeAndDayText(context, now.atZone(zone).toLocalDate(), saysTomorrow)

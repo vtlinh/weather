@@ -170,6 +170,7 @@
     #widget * { animation: none !important; }
   }
 
+  .downloads { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
   .download {
     padding: 15px 36px; border-radius: 14px; background: #fff; color: #14202e; font-weight: 600; text-decoration: none;
     box-shadow: 0 10px 30px rgb(5 12 25 / .35);
@@ -206,7 +207,10 @@
       <noscript><img src="widget.png" alt="The widget: New York, NY, cloudy, 25 degrees, and a three-day forecast."></noscript>
     </div>
   </div>
-  <a class="download" href="weather.apk" download>Download for Android</a>
+  <div class="downloads">
+    <a class="download" href="weather.apk" download>Download for Android</a>
+    <a class="download" href="https://github.com/vtlinh/weather/releases/download/mac-latest/Weather.zip">Download for Mac</a>
+  </div>
 </main>
 <script type="module" src="page.js"></script>
 </body>

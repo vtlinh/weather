@@ -41,7 +41,6 @@ import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import kotlin.reflect.KMutableProperty0
 
 /** Where the person chooses the place, and sees the widget as it will look. */
 class MainActivity : Activity() {
@@ -62,6 +61,8 @@ class MainActivity : Activity() {
 
     /** Held here, because Android itself only holds it weakly. */
     private var failedUpdates: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private val settings by lazy { Setting.allOf(this, store) }
 
     private var refreshesRunning = 0
 
@@ -111,43 +112,16 @@ class MainActivity : Activity() {
             true
         }
 
-        chooseNumber(R.id.days_shown, 1..MAX_DAYS, store::daysShown)
-        chooseNumber(R.id.days_per_line, 1..MAX_DAYS_PER_LINE, store::daysPerLine)
-        chooseNumber(R.id.hours_shown, 0..MAX_HOURS, store::hoursShown)
-        chooseNumber(R.id.hours_per_line, 1..MAX_HOURS_PER_LINE, store::hoursPerLine)
-        chooseNumber(R.id.hour_step, 1..MAX_HOUR_STEP, store::hourStep)
-        val refreshLabels = resources.getStringArray(R.array.refresh_choices).toList()
-        choose(R.id.refresh_every, refreshLabels, WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery)) {
-            store.refreshEvery = WeatherStore.REFRESH_CHOICES[it]
-            RefreshJob.reschedule(this)
-        }
-
+        settings.forEach(::bind)
+        showNeededSettings()
         findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true) }
 
-        val unitLabels = resources.getStringArray(R.array.unit_choices).toList()
-        choose(R.id.units, unitLabels, store.temperatureUnit.ordinal) {
-            store.temperatureUnit = TemperatureUnit.entries[it]
-            WeatherWidget.redrawAll(this)
-            showWeather()
-        }
-
-        askForLook()
-
-        turnOnOrOff(R.id.feels_like, store::showsFeelsLike)
-        turnOnOrOff(R.id.chance_of_rain, store::showsChanceOfRain)
-        turnOnOrOff(R.id.temperature_line, store::showsTemperatureLine, ::showLineChoices)
-        turnOnOrOff(R.id.line_colors, store::colorsLineByWeather, ::showLineChoices)
-        turnOnOrOff(R.id.hour_icons, store::showsHourIcons)
-        showLineChoices()
         val lineColors =
             LineColorDialogs(this, store) {
                 WeatherWidget.redrawAll(this)
                 showWeather()
             }
         findViewById<View>(R.id.edit_line_colors).setOnClickListener { lineColors.show() }
-        turnOnOrOff(R.id.sun_times, store::showsSunTimes)
-        turnOnOrOff(R.id.refresh_button, store::showsRefreshButton)
-        turnOnOrOff(R.id.settings_button, store::showsSettingsButton)
 
         findViewById<View>(R.id.add_favorite).setOnClickListener { askForFavorite() }
         showFavorites()
@@ -177,82 +151,79 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Lets the person choose [setting] from the numbers in [range]. */
-    private fun chooseNumber(
-        id: Int,
-        range: IntRange,
-        setting: KMutableProperty0<Int>,
-    ) = choose(id, range.map(Int::toString), range.indexOf(setting.get())) {
-        setting.set(range.first + it)
-        start = Start()
+    /** Shows what is chosen, and lets the person change it. */
+    private fun bind(setting: Setting) {
+        when (val view = findViewById<View>(setting.id)) {
+            is Switch -> {
+                view.isChecked = setting.chosen == 1
+                view.setOnCheckedChangeListener { _, isChecked -> change(setting, if (isChecked) 1 else 0) }
+            }
+
+            is Spinner -> {
+                val choices = if (setting.id == R.id.icon_pack) IconPackChoices(this) else adapterOf(setting.choices)
+                choose(setting.id, choices, setting.chosen) { change(setting, it) }
+            }
+
+            is SeekBar -> {
+                view.max = setting.choices.lastIndex
+                view.progress = setting.chosen
+                view.setOnSeekBarChangeListener(
+                    object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(
+                            bar: SeekBar,
+                            progress: Int,
+                            isByPerson: Boolean,
+                        ) = change(setting, progress)
+
+                        override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+                        override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                    },
+                )
+            }
+
+            is LinearLayout -> {
+                for ((index, name) in setting.choices.withIndex()) {
+                    val circle = ImageView(this)
+                    circle.scaleType = ImageView.ScaleType.CENTER
+                    circle.contentDescription = name
+                    circle.setOnClickListener { change(setting, index) }
+                    view.addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                }
+            }
+        }
+    }
+
+    private fun change(
+        setting: Setting,
+        choice: Int,
+    ) {
+        setting.chosen = choice
+        when (setting.id) {
+            R.id.refresh_every -> RefreshJob.reschedule(this)
+            in LINES -> start = Start()
+        }
+        showNeededSettings()
         WeatherWidget.redrawAll(this)
         showWeather()
+        refreshIfDue()
     }
 
-    private fun askForLook() {
-        val themeLabels = resources.getStringArray(R.array.theme_choices).toList()
-        choose(R.id.widget_theme, themeLabels, store.look.theme.ordinal) {
-            changeLook { copy(theme = WidgetTheme.entries[it]) }
+    private fun showNeededSettings() {
+        for (setting in settings) {
+            // Those with more than the control itself.
+            val group =
+                when (setting.id) {
+                    R.id.background_colors -> R.id.background_color_group
+                    else -> setting.id
+                }
+            findViewById<View>(group).visibility = if (setting.isNeeded()) View.VISIBLE else View.GONE
         }
-
-        choose(R.id.icon_pack, IconPackChoices(this), store.look.icons.ordinal) {
-            changeLook { copy(icons = IconPack.entries[it]) }
-        }
-        val moving = findViewById<Switch>(R.id.moving_icons)
-        moving.isChecked = store.look.movesIcons
-        moving.setOnCheckedChangeListener { _, isChecked -> changeLook { copy(movesIcons = isChecked) } }
-
-        val skyLabels = resources.getStringArray(R.array.sky_choices).toList()
-        choose(R.id.sky_background, skyLabels, store.look.sky.ordinal) {
-            changeLook { copy(sky = SkyBackground.entries[it]) }
-        }
-
-        val colors = findViewById<LinearLayout>(R.id.background_colors)
-        for (color in BackgroundColor.entries) {
-            val circle = ImageView(this)
-            circle.scaleType = ImageView.ScaleType.CENTER
-            circle.contentDescription = getText(color.label)
-            circle.setOnClickListener { changeLook { copy(background = color) } }
-            colors.addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
-        }
-
-        val transparency = findViewById<SeekBar>(R.id.transparency)
-        transparency.progress = store.look.transparency / TRANSPARENCY_STEP
-        transparency.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    bar: SeekBar,
-                    progress: Int,
-                    isByPerson: Boolean,
-                ) = changeLook { copy(transparency = progress * TRANSPARENCY_STEP) }
-
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            },
-        )
-
-        val frosted = findViewById<Switch>(R.id.is_frosted)
-        frosted.isChecked = store.look.isFrosted
-        frosted.setOnCheckedChangeListener { _, isChecked -> changeLook { copy(isFrosted = isChecked) } }
-        showLook()
-    }
-
-    private fun changeLook(change: WidgetLook.() -> WidgetLook) {
-        store.look = store.look.change()
-        showLook()
-        WeatherWidget.redrawAll(this)
-        showWeather()
-    }
-
-    private fun showLook() {
+        findViewById<View>(R.id.line_colors_row).visibility = findViewById<View>(R.id.hour_icons).visibility
         val look = store.look
         val isLight = look.isLight(this)
         findViewById<TextView>(R.id.transparency_label).text = getString(R.string.transparency, look.transparency)
         val circles = findViewById<LinearLayout>(R.id.background_colors)
-        // The weather takes the place of the color.
-        findViewById<View>(R.id.background_color_group).visibility =
-            if (look.sky == SkyBackground.OFF) View.VISIBLE else View.GONE
         for ((index, color) in BackgroundColor.entries.withIndex()) {
             val circle = circles.getChildAt(index) as ImageView
             circle.isSelected = color == look.background
@@ -260,46 +231,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun turnOnOrOff(
-        id: Int,
-        setting: KMutableProperty0<Boolean>,
-        onChange: () -> Unit = {},
-    ) {
-        val switch = findViewById<Switch>(id)
-        switch.isChecked = setting.get()
-        switch.setOnCheckedChangeListener { _, isChecked ->
-            setting.set(isChecked)
-            onChange()
-            WeatherWidget.redrawAll(this)
-            showWeather()
-            refreshIfDue()
-        }
-    }
-
-    /** Only a line can have colors, and only those can take the place of the icons. */
-    private fun showLineChoices() {
-        val hasLine = store.showsTemperatureLine
-        findViewById<View>(R.id.line_colors).visibility = if (hasLine) View.VISIBLE else View.GONE
-        val ofColors = if (hasLine && store.colorsLineByWeather) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.line_colors_row).visibility = ofColors
-        findViewById<View>(R.id.hour_icons).visibility = ofColors
-    }
-
     private fun hideKeyboard(field: View) =
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
 
-    /** Fills a list of [choices] and calls [onChange] with the position of a newly chosen one. */
-    private fun choose(
-        id: Int,
-        choices: List<String>,
-        selected: Int,
-        onChange: (Int) -> Unit,
-    ) {
-        val adapter = ArrayAdapter(this, R.layout.chosen, choices)
-        adapter.setDropDownViewResource(R.layout.choice)
-        choose(id, adapter, selected, onChange)
-    }
+    private fun adapterOf(choices: List<String>): SpinnerAdapter =
+        ArrayAdapter(this, R.layout.chosen, choices).apply { setDropDownViewResource(R.layout.choice) }
 
+    /** Fills a list with [choices] and calls [onChange] with the position of a newly chosen one. */
     private fun choose(
         id: Int,
         choices: SpinnerAdapter,
@@ -549,7 +487,7 @@ class MainActivity : Activity() {
         preview.removeAllViews()
         preview.setBackgroundResource(if (store.look.transparency > 0) R.drawable.example_wallpaper else 0)
         // Lower where it would leave too little room for the settings below it, as on a phone held sideways.
-        val height = minOf(WeatherWidget.designHeight(this), resources.configuration.screenHeightDp * PREVIEW_SHARE)
+        val height = minOf(WidgetDrawing.designHeight(this), resources.configuration.screenHeightDp * PREVIEW_SHARE)
         preview.layoutParams =
             preview.layoutParams.apply { this.height = (height * resources.displayMetrics.density).toInt() }
         val arrows = mutableMapOf<Int, Start>()
@@ -592,14 +530,10 @@ class MainActivity : Activity() {
             row.setOnClickListener { askForFavorite(favorite) }
             list.addView(row)
         }
-        findViewById<View>(R.id.shown_when_away_row).visibility = if (favorites.isEmpty()) View.GONE else View.VISIBLE
-        val ids = listOf(null) + favorites.map(Favorite::id)
-        val names = listOf(getString(R.string.none)) + favorites.map(Favorite::name)
-        choose(R.id.shown_when_away, names, ids.indexOf(store.idShownWhenAway)) {
-            store.idShownWhenAway = ids[it]
-            WeatherWidget.redrawAll(this)
-            showWeather()
-        }
+        val shownWhenAway = Setting.shownWhenAway(this, store)
+        bind(shownWhenAway)
+        findViewById<View>(R.id.shown_when_away_row).visibility =
+            if (shownWhenAway.isNeeded()) View.VISIBLE else View.GONE
     }
 
     /** Lets the person change [favorite], or add one. */
@@ -708,21 +642,12 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_LOCATION = 1
 
-        /** Two fewer than Open-Meteo has, so that all still show after two days without a connection. */
-        const val MAX_DAYS = 14
-
-        const val MAX_HOURS = 48
+        /** What decides which days and hours stand on the widget's lines. */
+        val LINES =
+            setOf(R.id.days_shown, R.id.days_per_line, R.id.hours_shown, R.id.hours_per_line, R.id.hour_step)
 
         /** The most of the screen's height that the widget at the top takes. */
         const val PREVIEW_SHARE = 0.45f
-
-        /** More get too small to read. */
-        const val MAX_DAYS_PER_LINE = 7
-        const val MAX_HOURS_PER_LINE = 12
-        const val MAX_HOUR_STEP = 24
-
-        /** In percent. */
-        const val TRANSPARENCY_STEP = 5
 
         const val REQUEST_BACKGROUND_LOCATION = 2
         const val REQUEST_NOTIFICATIONS = 3

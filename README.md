@@ -1,12 +1,19 @@
 # Weather
 
-An Android home screen widget that shows the weather now and for the next days.
+An Android home screen widget that shows the weather now and for the next days, and a menu bar app with a desktop widget
+that shows the same on a Mac.
 
 ![The widget](app/src/main/res/drawable-nodpi/widget_preview.png)
 
 Download the app at **[weather.linh.vu](https://weather.linh.vu)**, or as an
 [APK from the latest release](https://github.com/vtlinh/weather/releases/download/android-latest/weather.apk),
 on a phone with Android 12 or later. A newer download installs over the old one.
+
+For a Mac with an Apple chip and macOS 14 or later, download
+[Weather.zip](https://github.com/vtlinh/weather/releases/download/mac-latest/Weather.zip) and move the app to the
+Applications folder. macOS blocks the first start, because the app isn't signed with a paid Apple account: open System
+Settings > Privacy & Security and choose "Open Anyway". To add the desktop widget, right-click the desktop and choose
+"Edit Widgets".
 
 Open the app and choose your location, a city or an address, then add the widget to the home screen.
 You can also save favorite places there, and switch between them with a tap on the place's name in the widget.
@@ -31,6 +38,8 @@ scripts/ktlint.sh        # check the format; -F fixes it
 The APK is `app/build/outputs/apk/release/app-release.apk`, and the tests save screenshots of the
 app in `app/build/screenshots/`. To put the app on a connected phone, run
 `adb install -r app/build/outputs/apk/release/app-release.apk`.
+
+[apple/README.md](apple/README.md) shows how to build the Mac app.
 
 <!-- factory: Contributing with Claude (process updates merge here; keep both markers) -->
 ## Contributing with Claude

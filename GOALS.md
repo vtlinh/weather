@@ -1,7 +1,8 @@
 # Goals
 
 Weather is a personal Android app whose home screen widget shows the weather at a glance. It is
-built for one person, its owner, and installs from weather.linh.vu.
+built for one person, its owner, and installs from weather.linh.vu. On a Mac, the same widget is on the desktop and opens
+from the menu bar, which shows the current weather's icon and temperature.
 
 The widget is one row wide, black with rounded corners unless the person chooses a light theme, another color,
 a look of frosted glass, or the weather there is now, which can also move: falling rain or snow, drifting clouds, wind.
@@ -24,4 +25,6 @@ The person can turn off following the phone. Then nothing looks for it any more,
 with notifications about the first one.
 Without internet it goes on with the last forecast, whose past hours and days drop off.
 
-Platform: Android phones, version 12 and later.
+Logic, look, texts and settings are the same everywhere and made only once.
+
+Platforms: Android phones, version 12 and later, and Macs with an Apple chip, macOS 14 and later. An iPhone app may follow.

@@ -6,24 +6,17 @@ import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.location.Address
-import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.os.CancellationSignal
 import android.os.SystemClock
-import org.json.JSONException
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import java.util.Locale
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import kotlin.math.cos
-import kotlin.math.sin
 
 class PhoneLocation(
     private val context: Context,
@@ -98,7 +91,7 @@ class PhoneLocation(
         return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
     }
 
-    private fun Spot.named(): Place? = nameOf(this)?.at(latitude, longitude)
+    private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(latitude, longitude)
 
     private fun guess(): Location? =
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -176,25 +169,6 @@ class PhoneLocation(
     private fun age(location: Location): Duration =
         Duration.ofNanos((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos).coerceAtLeast(0))
 
-    private fun nameOf(spot: Spot): PlaceName? =
-        nameFromPhone(context, spot.latitude, spot.longitude)
-            ?: closestTown(spot.latitude, spot.longitude) { north, east -> addressesAt(context, north, east) }
-            ?: nameFromWeb(spot)
-
-    private fun nameFromWeb(spot: Spot): PlaceName? {
-        val language = Locale.getDefault().language
-        return try {
-            BigDataCloud.parsePlaceName(
-                get(BigDataCloud.placeNameUrl(spot.latitude, spot.longitude, language)),
-                atSea = context.getString(R.string.at_sea),
-            )
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
-        }
-    }
-
     private companion object {
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
@@ -202,62 +176,3 @@ class PhoneLocation(
         val SURE_FOR: Duration = Duration.ofHours(3)
     }
 }
-
-/** The city that the phone says is there, as [placeName] writes it. Blocking. */
-fun nameFromPhone(
-    context: Context,
-    latitude: Double,
-    longitude: Double,
-): PlaceName? = placeName(addressesAt(context, latitude, longitude).orEmpty())
-
-/**
- * The closest town to a position that has none itself, as off a coast. The phone only names a position, so [addressesAt]
- * is asked for some around it, farther and farther away. Null when there is no town within 50 miles, or when it can't
- * say. Blocking.
- */
-fun closestTown(
-    latitude: Double,
-    longitude: Double,
-    addressesAt: (Double, Double) -> List<Address>?,
-): PlaceName? {
-    for (kilometers in listOf(10, 25, 50, 80)) {
-        val addresses =
-            (0 until 360 step 45).flatMap { direction ->
-                val angle = Math.toRadians(direction.toDouble())
-                val north = kilometers * cos(angle) / KILOMETERS_PER_DEGREE
-                val east = kilometers * sin(angle) / KILOMETERS_PER_DEGREE / cos(Math.toRadians(latitude))
-                addressesAt(latitude + north, longitude + east) ?: return null
-            }
-        addresses
-            .filter { it.hasLatitude() && it.hasLongitude() }
-            .map { it to metersBetween(latitude, longitude, it.latitude, it.longitude) }
-            // Its center can be farther away than the position that led to it.
-            .filter { (_, distance) -> distance <= FIFTY_MILES }
-            .sortedBy { (_, distance) -> distance }
-            .firstNotNullOfOrNull { (address, _) -> placeName(listOf(address)) }
-            ?.let { return it }
-    }
-    return null
-}
-
-private const val KILOMETERS_PER_DEGREE = 111.2
-
-/** In meters. */
-private const val FIFTY_MILES = 80_467f
-
-/** Null when the phone can't say, as without internet. */
-private fun addressesAt(
-    context: Context,
-    latitude: Double,
-    longitude: Double,
-): List<Address>? =
-    try {
-        // The replacement needs Android 13, and this already runs in the background.
-        @Suppress("DEPRECATION")
-        Geocoder(context).getFromLocation(latitude, longitude, 5).orEmpty()
-    } catch (_: IOException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        // Beyond a pole or the date line.
-        emptyList()
-    }
