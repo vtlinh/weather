@@ -978,7 +978,7 @@ class MainActivityTest {
         again.choose(R.id.clock_place, 1)
         assertTrue(again.findViewById<View>(R.id.shown_when_away).isShown)
         again.choose(R.id.clock_style, 5)
-        assertEquals(ClockPlace.OWN_LINE to ClockStyle.HANDWRITTEN, store.clockPlace to store.clockStyle)
+        assertEquals(ClockPlace.MIDDLE to ClockStyle.HANDWRITTEN, store.clockPlace to store.clockStyle)
         assertEquals(ClockPlace.entries.size, again.resources.getStringArray(R.array.clock_choices).size)
         again.window.decorView.saveScreenshot("app-new-settings")
     }

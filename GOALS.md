@@ -17,7 +17,7 @@ at a favorite, that place has the favorite's name and isn't shown twice. The per
 country, the top right can also show the weather at one of them. Temperatures are in °C, or °F if the person chooses,
 and can be what they feel like. Days and hours can also show the chance of rain or snow.
 A line through the temperatures of the hours has the color of their weather, and gets redder the hotter a sunny hour is. The person picks the colors and what is hot.
-On a phone, the widget can have a clock, on a line of its own or at the top right, in the style the person chooses. A tap on it opens the phone's alarms.
+On a phone, the widget can have a clock, in the middle of the first line or at the top right, in the style the person chooses. A tap on it opens the phone's alarms.
 A tap on the widget opens the settings, or only holding it down does, if the person prefers.
 The person chooses the style of the icons, from plain lines to watercolor, and whether they move.
 Below the current weather, a small line says what is unusual about it: strong gusts, high UV, or that it feels much

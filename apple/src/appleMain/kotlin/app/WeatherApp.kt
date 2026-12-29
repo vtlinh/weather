@@ -236,7 +236,7 @@ class WeatherApp(
         look: WidgetLook,
         isRefreshing: Boolean = false,
     ): ViewNode {
-        val showsHours = height >= WidgetDrawing.minHeightWithHours(context)
+        val showsHours = height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS
         val views =
             WidgetDrawing.draw(context, instantOf(time), start, isRefreshing, showsHours, look) { arrow, next ->
                 setClick(arrow, "turn/${next.day}/${next.hour}")
