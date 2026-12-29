@@ -29,12 +29,21 @@ fun joinName(vararg parts: String?): String =
 fun countryCodeOf(area: String): String? {
     if (area in STATE_CODES.values) return "US"
     return Locale.getISOCountries().find { code ->
-        val country = Locale.Builder().setRegion(code).build()
-        listOf(Locale.getDefault(), Locale.ENGLISH).map(country::getDisplayCountry).any { it.equals(area, true) }
+        listOf(Locale.getDefault(), Locale.ENGLISH).any { countryNameOf(code, it).equals(area, true) }
     }
 }
 
-/** What [placeName] calls a place, the country it is in, and whether it is a city, not only a region or sea. */
+private fun countryNameOf(
+    code: String,
+    language: Locale,
+): String =
+    Locale
+        .Builder()
+        .setRegion(code)
+        .build()
+        .getDisplayCountry(language)
+
+/** What [placeName] calls a place, the country it is in, and whether it is a city, not only a region or the sea. */
 data class PlaceName(
     val text: String,
     val countryCode: String?,
@@ -75,25 +84,25 @@ object BigDataCloud {
             "&localityLanguage=$language"
 
     /**
-     * Without a city, as off a coast, the name of the region or the country. Outside of any country [atSea], unless the
-     * sea has a name.
+     * Without a city, the name of the region. Without either, the place is [atSea]. The names it gives a sea are never
+     * used: they are terms of law, as "Portugal (Contiguous Zone)", and come instead of a city or a country.
      */
     fun parsePlaceName(
         json: String,
         atSea: String,
     ): PlaceName? {
         val answer = JSONObject(json)
-        val city = (answer.text("city") ?: answer.text("locality"))?.withoutNote()
+        val city = answer.text("city")
         val region = answer.text("principalSubdivision")
-        val country = answer.text("countryName")?.withoutNote()
         val countryCode = answer.text("countryCode")
-        if (country == null && countryCode == null) return PlaceName(city ?: atSea, null, isCity = false)
-        val name = placeName(city ?: region, region, country, countryCode) ?: country
-        return name?.let { PlaceName(it, countryCode, isCity = answer.text("city") != null) }
+        if (countryCode == null ||
+            (city == null && region == null)
+        ) {
+            return PlaceName(atSea, countryCode, isCity = false)
+        }
+        return placeName(city ?: region, region, countryNameOf(countryCode, Locale.getDefault()), countryCode)
+            ?.let { PlaceName(it, countryCode, isCity = city != null) }
     }
-
-    /** Off a coast, it adds terms of law of the sea: "Portugal (Contiguous Zone)". */
-    private fun String.withoutNote(): String = substringBefore(" (")
 }
 
 /** Not optString, which reads a JSON null as the word "null". */

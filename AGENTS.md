@@ -42,8 +42,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - A day's column shows the most common weather of its waking hours (`Weather.daysFrom`), so that rain at 1 AM never
   makes an afternoon look rainy.
 - The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. Where
-  there is none, as off a coast, it is the closest town within 50 miles, as the phone (`closestTown`) or else Photon says, and only without one the region,
-  country or sea (`BigDataCloud.parsePlaceName`), as long as there is a forecast for it. When the
+  there is none, as off a coast, it is the closest town within 50 miles, as the phone (`closestTown`) or else Photon says, and only without one the region
+  or "At sea" (`BigDataCloud.parsePlaceName`), as long as there is a forecast for it. The name of a sea zone is never shown. When the
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
 - The phone guesses its location from the Wi-Fi networks around it, which on a ship or a train were recorded somewhere else.

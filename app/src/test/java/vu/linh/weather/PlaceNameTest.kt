@@ -68,24 +68,31 @@ class PlaceNameTest {
         phoneIsInNewYork()
         assertFalse(WeatherUpdater.followPhone(context, ::forecastOnly))
         assertNull(store.place)
-        assertNull(BigDataCloud.parsePlaceName("""{"city":null,"locality":"","countryCode":"GB"}""", atSea = "At sea"))
     }
 
     @Test
     fun `names what has no city`() {
         fun nameOf(answer: String) = BigDataCloud.parsePlaceName(answer, atSea = "At sea")?.text
         assertEquals("At sea", nameOf("""{"city":"","locality":"","countryName":"","countryCode":""}"""))
-        val ocean = """{"city":"","locality":"Atlantic Ocean","countryName":"","countryCode":""}"""
-        assertEquals("Atlantic Ocean", nameOf(ocean))
         val coast =
             """{"city":"","locality":"","principalSubdivision":"Cornwall","countryName":"United Kingdom",
             "countryCode":"GB"}"""
         assertEquals("Cornwall, United Kingdom", nameOf(coast))
-        assertEquals("United Kingdom", nameOf(coast.replace("Cornwall", "")))
-        val zone = """{"city":"","locality":"Portugal (Contiguous Zone)","countryName":"","countryCode":""}"""
-        assertEquals("Portugal", nameOf(zone))
-        val country = """{"city":"","locality":"","countryName":"Portugal (Contiguous Zone)","countryCode":"PT"}"""
-        assertEquals("Portugal", nameOf(country))
+        assertEquals("At sea", nameOf(coast.replace("Cornwall", "")))
+    }
+
+    @Test
+    fun `never shows the name of a sea zone`() {
+        for (zone in listOf("Portugal (Contiguous Zone)", "Portuguese jurisdictional waters", "Atlantic Ocean")) {
+            for (field in listOf("city", "locality", "principalSubdivision", "countryName")) {
+                val name = BigDataCloud.parsePlaceName("""{"$field":"$zone"}""", atSea = "At sea")
+                assertEquals("$zone as $field", PlaceName("At sea", null, isCity = false), name)
+            }
+            val inCountry = """{"locality":"$zone","countryName":"$zone","countryCode":"PT"}"""
+            assertEquals("At sea", BigDataCloud.parsePlaceName(inCountry, atSea = "At sea")?.text)
+            val offLeiria = inCountry.replace("{", """{"principalSubdivision":"Leiria",""")
+            assertEquals("Leiria, Portugal", BigDataCloud.parsePlaceName(offLeiria, atSea = "At sea")?.text)
+        }
     }
 
     @Test
@@ -96,7 +103,7 @@ class PlaceNameTest {
             {"properties":{"osm_key":"boundary","name":"Marinha Grande","state":"Leiria","country":"Portugal",
             "countrycode":"PT"}}]}"""
         val asked = mutableListOf<String>()
-        var atSea = """{"locality":"Portugal (Contiguous Zone)"}"""
+        var atSea = """{"locality":"Portuguese jurisdictional waters"}"""
 
         fun nameWith(photon: () -> String) =
             placeNameAt(context, spot) { url ->
@@ -106,9 +113,9 @@ class PlaceNameTest {
         assertEquals(PlaceName("Marinha Grande, Portugal", "PT"), nameWith { town })
         val url = "https://photon.komoot.io/reverse?lat=40.00&lon=-9.47&radius=80&layer=city&limit=10&lang=en"
         assertEquals(url, asked.last())
-        assertEquals("none", "Portugal", nameWith { """{"features":[]}""" }?.text)
-        assertEquals("offline", "Portugal", nameWith { throw IOException("offline") }?.text)
-        assertEquals("no answer in JSON", "Portugal", nameWith { "busy" }?.text)
+        assertEquals("none", "At sea", nameWith { """{"features":[]}""" }?.text)
+        assertEquals("offline", "At sea", nameWith { throw IOException("offline") }?.text)
+        assertEquals("no answer in JSON", "At sea", nameWith { "busy" }?.text)
         atSea = """{"city":"Nazaré","countryName":"Portugal","countryCode":"PT"}"""
         assertEquals("its own city", "Nazaré, Portugal", nameWith { town }?.text)
     }
