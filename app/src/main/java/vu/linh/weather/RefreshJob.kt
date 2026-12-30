@@ -94,12 +94,13 @@ class RefreshJob : JobService() {
          * the new weather comes once there is one.
          */
         fun startAsked(context: Context) {
+            // First, because the job can be done at once, and has the last word.
+            WeatherWidget.redrawAll(context, isRefreshing = true)
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val asked = JobInfo.Builder(ASKED, ComponentName(context, RefreshJob::class.java))
             // Android allows an app only so many that run at once.
             val started = scheduler.schedule(asked.setExpedited(true).build())
             if (started != JobScheduler.RESULT_SUCCESS) scheduler.schedule(asked.setExpedited(false).build())
-            WeatherWidget.redrawAll(context, isRefreshing = true)
         }
 
         private fun sayThatItFailed(context: Context) =

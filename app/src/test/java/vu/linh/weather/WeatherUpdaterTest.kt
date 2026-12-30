@@ -6,6 +6,7 @@ import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
 import android.content.pm.PackageManager
+import android.view.View
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -184,8 +185,13 @@ class WeatherUpdaterTest {
         }
         assertEquals(setOf("Loading weather information for Home"), seen.toSet())
         assertEquals("No weather yet", message().text.toString())
-        assertTrue(WeatherUpdater.refresh(context) { sampleFromToday() })
-        assertFalse(message().isShown)
+        store.saveFavorite("Work", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
+        val isThereForParis = mutableListOf<Boolean>()
+        WeatherUpdater.refresh(context) {
+            if ("latitude=48.85" in it) isThereForParis += message().visibility == View.GONE
+            sampleFromToday()
+        }
+        assertEquals("doesn't wait for the other place", setOf(true), isThereForParis.toSet())
     }
 
     @Test

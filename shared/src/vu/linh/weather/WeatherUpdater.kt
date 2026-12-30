@@ -24,7 +24,7 @@ object WeatherUpdater {
         val lacksWeather = store.shownForecast?.covers(Instant.now()) != true
         // It says so where the weather will be.
         if (store.shown != null && lacksWeather) WeatherWidget.redrawAll(context, isRefreshing = true)
-        val refreshed = refreshes.run(store.placesToFetch) { fetchAll(store, get) }
+        val refreshed = refreshes.run(store.placesToFetch) { fetchAll(context, store, get) }
         // Also without a new forecast: the day or the age of the old one may have changed, and nothing is loading any more.
         WeatherWidget.redrawAll(context)
         return refreshed
@@ -35,6 +35,7 @@ object WeatherUpdater {
         get() = refreshes.isRunning
 
     private fun fetchAll(
+        context: Context,
         store: WeatherStore,
         get: (String) -> String,
     ): Boolean {
@@ -45,7 +46,11 @@ object WeatherUpdater {
                 val fetched = fetch(place, get)
                 // The person may have changed the place while its answer was on its way.
                 val wantedIds = favoriteIds.filter { store.placesToFetch[it] == place }
-                if (fetched != null) wantedIds.forEach { store.saveForecast(fetched, it) }
+                if (fetched != null && wantedIds.isNotEmpty()) {
+                    wantedIds.forEach { store.saveForecast(fetched, it) }
+                    // Each at once: the next can take long, and nobody waits any more for one that comes after the limit.
+                    WeatherWidget.redrawAll(context)
+                }
                 fetched != null && wantedIds == favoriteIds
             }
         return refreshed.all { it }
