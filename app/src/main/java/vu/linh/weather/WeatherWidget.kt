@@ -67,10 +67,10 @@ class WeatherWidget : AppWidgetProvider() {
         private const val FIRST_DAY = "first_day"
         private const val FIRST_HOUR = "first_hour"
 
-        /** With [isRefreshing], the refresh button turns until the next time. */
+        /** With [isRefreshing], the refresh button turns until the next time, and a place without weather says that it loads. */
         fun redrawAll(
             context: Context,
-            isRefreshing: Boolean = false,
+            isRefreshing: Boolean = WeatherUpdater.isRefreshing,
         ) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
@@ -82,7 +82,7 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             manager: AppWidgetManager,
             ids: IntArray,
-            isRefreshing: Boolean = false,
+            isRefreshing: Boolean = WeatherUpdater.isRefreshing,
         ) {
             redrawNextHour(context)
             ids.forEach { redraw(context, manager, it, isRefreshing = isRefreshing) }
@@ -123,7 +123,7 @@ class WeatherWidget : AppWidgetProvider() {
             manager: AppWidgetManager,
             id: Int,
             start: Start = Start(),
-            isRefreshing: Boolean = false,
+            isRefreshing: Boolean = WeatherUpdater.isRefreshing,
         ) = manager.updateAppWidget(id, drawForLauncher(context, id, start, isRefreshing))
 
         /**
@@ -134,7 +134,7 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             id: Int,
             start: Start = Start(),
-            isRefreshing: Boolean = false,
+            isRefreshing: Boolean = WeatherUpdater.isRefreshing,
         ): RemoteViews {
             fun drawn(showsHours: Boolean): RemoteViews {
                 val views =

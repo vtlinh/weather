@@ -451,6 +451,48 @@ class MainActivityTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
+    fun `says that it loads the first favorite's weather when it no longer follows the phone`() {
+        val application = RuntimeEnvironment.getApplication()
+        val store = WeatherStore(application)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.askedPhoneAt = Instant.now()
+        val screen = offlineActivity().create()
+        val activity = screen.get()
+        val answers = List(2) { LinkedBlockingQueue<Boolean>() }
+        val asked = AtomicInteger()
+        activity.getWeather = { answers[asked.getAndIncrement()].take() }
+        activity.findPhone = {}
+        screen.start().resume().visible()
+        activity.findViewById<View>(R.id.refresh_now).performClick()
+        waitUntil { asked.get() == 1 }
+        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        activity.findViewById<Switch>(R.id.follows_phone).performClick()
+        waitUntil { asked.get() == 2 }
+
+        fun message() =
+            activity
+                .findViewById<View>(R.id.preview)
+                .findViewById<TextView>(R.id.message)
+                .text
+                .toString()
+        val status = activity.findViewById<TextView>(R.id.status)
+        assertEquals("Loading weather information for Home", message())
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.saveScreenshot("app-loading")
+        answers[1].add(false)
+        shadowOf(Looper.getMainLooper()).idle()
+        // The one that the button started ends last.
+        answers[0].add(false)
+        waitUntil { !activity.findViewById<View>(R.id.refreshing).isShown }
+        assertEquals("No weather yet", message())
+        assertEquals("", status.text.toString())
+        assertEquals("Could not get the weather", activity.findViewById<TextView>(R.id.refresh_status).text)
+    }
+
+    @Test
     fun `doesn't get the weather again while it still does`() {
         WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
         val screen = offlineActivity().create()

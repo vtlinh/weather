@@ -21,24 +21,33 @@ object WeatherUpdater {
         get: (String) -> String = ::httpGet,
     ): Boolean {
         val store = WeatherStore(context)
-        return refreshes.run(store.placesToFetch) { fetchAll(context, store, get) }
+        val lacksWeather = store.shownForecast?.covers(Instant.now()) != true
+        // It says so where the weather will be.
+        if (store.shown != null && lacksWeather) WeatherWidget.redrawAll(context, isRefreshing = true)
+        val refreshed = refreshes.run(store.placesToFetch) { fetchAll(store, get) }
+        // Also without a new forecast: the day or the age of the old one may have changed, and nothing is loading any more.
+        WeatherWidget.redrawAll(context)
+        return refreshed
     }
 
+    /** Whether [refresh] is at work, in the app or in the background. */
+    val isRefreshing: Boolean
+        get() = refreshes.isRunning
+
     private fun fetchAll(
-        context: Context,
         store: WeatherStore,
         get: (String) -> String,
     ): Boolean {
+        // The main place is often one of the favorites, too.
+        val idsByPlace = store.placesToFetch.entries.groupBy({ it.value }, { it.key })
         val refreshed =
-            store.placesToFetch.map { (favoriteId, place) ->
+            idsByPlace.map { (place, favoriteIds) ->
                 val fetched = fetch(place, get)
                 // The person may have changed the place while its answer was on its way.
-                val isWanted = store.placesToFetch[favoriteId] == place
-                if (fetched != null && isWanted) store.saveForecast(fetched, favoriteId)
-                fetched != null && isWanted
+                val wantedIds = favoriteIds.filter { store.placesToFetch[it] == place }
+                if (fetched != null) wantedIds.forEach { store.saveForecast(fetched, it) }
+                fetched != null && wantedIds == favoriteIds
             }
-        // Also without a new forecast: the day or the age of the old one may have changed.
-        WeatherWidget.redrawAll(context)
         return refreshed.all { it }
     }
 
