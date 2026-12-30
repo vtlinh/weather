@@ -451,12 +451,20 @@ class MainActivity : Activity() {
             val problem = if (refreshed) null else problem()
             when {
                 // The one for the place picked meanwhile says how it went.
-                refreshesRunning > 0 -> Unit
+                refreshesRunning > 0 -> {
+                    Unit
+                }
 
-                !isAsked -> status.say(problem)
+                !isAsked -> {
+                    status.say(problem)
+                }
 
-                // Without a place there was nothing to refresh yet.
-                store.place != null -> refreshStatus.say(problem ?: R.string.weather_refreshed)
+                else -> {
+                    // One that nobody asked for may have started, and ended, meanwhile.
+                    status.say(null)
+                    // Without a place there was nothing to refresh yet.
+                    if (store.place != null) refreshStatus.say(problem ?: R.string.weather_refreshed)
+                }
             }
             showWeather()
             refreshWarnings()

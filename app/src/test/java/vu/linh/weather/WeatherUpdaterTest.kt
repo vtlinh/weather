@@ -4,7 +4,10 @@ import android.Manifest.permission.ACCESS_NETWORK_STATE
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
+import android.appwidget.AppWidgetManager
 import android.content.pm.PackageManager
+import android.view.View
+import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -15,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
@@ -127,6 +131,67 @@ class WeatherUpdaterTest {
         store.saveFavorite("Home", City(Place("Albany, NY", 42.65, -73.75), "Albany, NY"), home)
         assertNull(store.forecastOf(home))
         assertTrue(store.isRefreshDue())
+    }
+
+    @Test
+    fun `shows the favorite's saved weather at once when it no longer follows the phone, also offline`() {
+        store.followPhone()
+        store.savePhonePlace(Place("Paris, France", 48.85, 2.35))
+        store.saveForecast(FetchedForecast("Paris, France", sample("forecast.json"), SAMPLE_TIME, Condition.SNOW, "[]"))
+        store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
+        val home = store.favorites.single().id
+        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME), home)
+        val warnings = WeatherGov.parseWarnings(sample("us_warnings.json"))
+        store.saveWarnings(NEW_YORK, warnings, home)
+        store.stopFollowingPhone()
+        assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
+        assertEquals("Home", store.shownForecast?.placeName)
+        assertEquals("nothing of Paris is left", store.forecastOf(home), store.forecast)
+        assertEquals(store.warnings(home), store.warnings())
+        assertTrue(store.warnings().isNotEmpty())
+    }
+
+    @Test
+    fun `asks only once for a favorite that is the main place, too`() {
+        store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
+        val asked = mutableListOf<String>()
+        assertTrue(
+            WeatherUpdater.refresh(context) { url ->
+                asked += url
+                sample("forecast.json")
+            },
+        )
+        assertEquals("$asked", asked.distinct(), asked)
+        assertNotNull(store.forecast)
+        assertEquals(store.forecast, store.forecastOf(store.favorites.single().id))
+    }
+
+    @Test
+    fun `the widget says what it loads, but only while it does`() {
+        store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
+        val manager = shadowOf(AppWidgetManager.getInstance(context))
+        val id = manager.createWidget(WeatherWidget::class.java, R.layout.widget)
+        RefreshJob.stop(context)
+
+        fun message() = manager.getViewFor(id).findViewById<TextView>(R.id.message)
+        assertEquals("No weather yet", message().text.toString())
+        val seen = mutableListOf<String>()
+        WeatherUpdater.refresh(context) {
+            seen += message().text.toString()
+            // As a tap on the widget does.
+            WeatherWidget.redrawAll(context)
+            seen += message().text.toString()
+            throw IOException("offline")
+        }
+        assertEquals(setOf("Loading weather information for Home"), seen.toSet())
+        assertEquals("No weather yet", message().text.toString())
+        store.saveFavorite("Work", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
+        val isThereForParis = mutableListOf<Boolean>()
+        WeatherUpdater.refresh(context) {
+            if ("latitude=48.85" in it) isThereForParis += message().visibility == View.GONE
+            sampleFromToday()
+        }
+        assertEquals("doesn't wait for the other place", setOf(true), isThereForParis.toSet())
     }
 
     @Test

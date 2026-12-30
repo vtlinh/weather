@@ -19,7 +19,9 @@ class OneAtATime(
         val subject: Any?,
         val answer: FutureTask<Boolean>,
         val stopAt: Long,
-    )
+    ) {
+        val isRunning get() = !answer.isDone && System.nanoTime() < stopAt
+    }
 
     private var last: Run? = null
 
@@ -47,8 +49,10 @@ class OneAtATime(
         last?.answer?.cancel(true)
     }
 
-    private fun runningOne(subject: Any?): Run? =
-        last?.takeIf { it.subject == subject && !it.answer.isDone && System.nanoTime() < it.stopAt }
+    val isRunning: Boolean
+        @Synchronized get() = last?.isRunning == true
+
+    private fun runningOne(subject: Any?): Run? = last?.takeIf { it.subject == subject && it.isRunning }
 
     private fun start(
         subject: Any?,
