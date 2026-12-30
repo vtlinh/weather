@@ -27,6 +27,19 @@ final class Updates: ObservableObject {
         return weather.releases(installed: installed, published: published)
     }
 
+    /// A new issue on GitHub, which says at its end what the person has.
+    var featureRequest: URL {
+        let system = ProcessInfo.processInfo.operatingSystemVersion
+        let version = installed["CFBundleShortVersionString"] as! String
+        var issue = URLComponents(string: "https://github.com/vtlinh/weather/issues/new")!
+        issue.queryItems = [
+            URLQueryItem(
+                name: "body", value: "\n\nMac, macOS \(system.majorVersion).\(system.minorVersion), version \(version)"
+            )
+        ]
+        return issue.url!
+    }
+
     var actionText: String? {
         ready.map { weather.text(name: isInstalling ? "installing_update" : "install_update", value: $0.versionName) }
     }

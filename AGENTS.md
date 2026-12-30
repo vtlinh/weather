@@ -14,7 +14,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - The Mac app is signed without an Apple account, which costs money. So its widget reaches the app's folder through an
   exception in `Widget.entitlements`, and not through a container that both share.
 - The brand (name, purpose, colors) is in `app/src/main/res/values/brand.xml`, its dark colors in
-  `values-night/brand.xml`, and the logo in `drawable/logo*.xml`, which `site/icon.svg` repeats. Everything in the app that
+  `values-night/brand.xml`, and the logo in `drawable/logo*.xml`, which `site/icon.svg` repeats. On the Mac, where Apple's own app is also called Weather and looks alike, the app is "Weather by Vu"
+  with the icon `apple/icon.svg`. Everything in the app that
   shows the brand reads it from there; `site/index.html` repeats the name and purpose, and `site/icons/` the weather icons. The application id `vu.linh.weather` never changes: Android would treat a
   new one as a different app.
 - `signing.p12` signs every build and is never replaced, because Android refuses an update signed
@@ -26,7 +27,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   to which app. A push to `main` publishes the APK twice: on the `android-latest` release, and with `site/` at
   weather.linh.vu (GitHub Pages). The Mac app is on the `mac-latest` release.
 - Both apps update themselves from their release (`Updater.kt`, `Updates.swift`): they compare the release's `version.json`
-  with their own `versionCode`. Keep the names of the files there, because installed apps look for them.
+  with their own `versionCode`. Keep the names of the files there, and that of `Weather.app` in the Mac's, because installed apps look for them.
+- `Casks/weather-by-vu.rb` installs the Mac app with Homebrew, which reads it from this repository. It always takes the
+  newest release, so a new version needs no change there.
 - Each app has its own release notes, about what changed in that app only. A pull request that publishes a version adds what
   it brings: a new file `<topic>.txt`, one line for each change, in `release-notes/` when it is the same for both apps, else in
   `release-notes/android/` or `release-notes/mac/`. Write for someone who knows nothing about technology: say what they can

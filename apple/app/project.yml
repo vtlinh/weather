@@ -38,7 +38,9 @@ targets:
     info:
       path: ../build/App-Info.plist
       properties:
+        # As the file is called, so that the Finder shows the name in InfoPlist.strings instead.
         CFBundleDisplayName: Weather
+        LSHasLocalizedDisplayName: true
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleIconFile: AppIcon
@@ -63,7 +65,7 @@ targets:
     info:
       path: ../build/Widget-Info.plist
       properties:
-        CFBundleDisplayName: Weather
+        CFBundleDisplayName: Weather by Vu
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

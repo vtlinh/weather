@@ -39,6 +39,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
                 .sink { [weak self] isWanted, hasWidget in self?.item.isVisible = isWanted || hasWidget == false },
         ]
         Model.shared.start()
+        SettingsFile.shared.start()
         if !weather.hasPlace && !weather.followsLocation { showSettings() }
         // Else someone who opens the app would see nothing of it.
         if !wasOpenedByLogin {
@@ -129,7 +130,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         panel.close()
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            window.title = weather.text(name: "app_name")
+            window.title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.isReleasedWhenClosed = false
             window.center()

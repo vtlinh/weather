@@ -1,4 +1,3 @@
-import ServiceManagement
 import SwiftUI
 
 /// The Android app's settings, with the Mac's own controls.
@@ -7,14 +6,15 @@ struct SettingsView: View {
     @StateObject private var updates = Updates()
     @State private var showsReleases = false
     @AppStorage("showsInMenuBar") private var showsInMenuBar = true
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var opensAtLogin = SettingsFile.shared.opensAtLogin
 
     var body: some View {
         // Read again whenever anything changes, because one setting can hide another.
         let sections = weather.settings()
+        let size = WidgetSurface.designSize
         VStack(spacing: 0) {
             WidgetPreview()
-                .frame(width: WidgetSurface.designWidth, height: weather.designHeight)
+                .frame(width: size.width, height: size.height)
                 .padding()
             Form {
                 ForEach(sections, id: \.title) { section in
@@ -32,13 +32,14 @@ struct SettingsView: View {
                         }
                     }
                     Button(weather.text(name: "release_notes")) { showsReleases = true }.buttonStyle(.link)
+                    Link(weather.text(name: "feature_request"), destination: updates.featureRequest)
                     Button("Quit") { NSApp.terminate(nil) }
                 }
             }
             .formStyle(.grouped)
         }
         .sheet(isPresented: $showsReleases) { ReleaseNotes(releases: updates.releases) }
-        .frame(minWidth: 480, idealWidth: 480, minHeight: 480, idealHeight: 720)
+        .frame(minWidth: size.width + 40, idealWidth: size.width + 40, minHeight: 480, idealHeight: 720)
         .onAppear(perform: updates.check)
         // The window stays after it is closed, so it appears only once.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in updates.check() }
@@ -46,9 +47,10 @@ struct SettingsView: View {
 
     private func openAtLogin(_ isOn: Bool) {
         do {
-            if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            try SettingsFile.shared.open(atLogin: isOn)
+            SettingsFile.shared.write()
         } catch {
-            opensAtLogin = SMAppService.mainApp.status == .enabled
+            opensAtLogin = SettingsFile.shared.opensAtLogin
         }
     }
 }

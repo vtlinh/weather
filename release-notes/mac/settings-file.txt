@@ -1,0 +1,1 @@
+All your settings are also in a file, ~/.config/weather-by-vu/settings.json, which you can take to another Mac

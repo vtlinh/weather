@@ -33,7 +33,7 @@ jobs:
           # Tests, and what only the Android app reads of the resources, are no part of what is published.
           android=$(changed "1.*" app shared gradle '*.gradle.kts' gradle.properties signing.p12 \
             ":!apple" ":!app/src/test")
-          mac=$(changed "mac-1.*" apple shared app/src/main/res site/icon.svg ":!apple/src/appleTest" \
+          mac=$(changed "mac-1.*" apple shared app/src/main/res ":!apple/src/appleTest" \
             ":!app/src/main/res/xml" ":!app/src/main/res/drawable-nodpi" ":!app/src/main/res/layout/activity_day.xml" \
             ":!app/src/main/res/layout/clock_*.xml")
           echo "android=$android" >> "$GITHUB_OUTPUT"

@@ -25,8 +25,9 @@ final class WidgetPanel: NSPanel {
 
     func open(below button: NSView) {
         guard let window = button.window, let screen = window.screen else { return }
-        let size = WidgetSurface.designSize
         let room = screen.visibleFrame.insetBy(dx: 8, dy: 0)
+        var size = WidgetSurface.designSize
+        size.width = min(size.width, room.width)
         let left = min(max(window.frame.midX - size.width / 2, room.minX), room.maxX - size.width)
         setFrame(NSRect(origin: NSPoint(x: left, y: window.frame.minY - size.height - 6), size: size), display: true)
         makeKeyAndOrderFront(nil)

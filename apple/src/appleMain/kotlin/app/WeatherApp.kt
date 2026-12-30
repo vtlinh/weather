@@ -90,6 +90,9 @@ class WeatherApp(
     /** In dp, how high the widget is meant to be. */
     val designHeight: Double get() = WidgetDrawing.designHeight(context).toDouble()
 
+    /** In dp, how wide it is where nothing limits it: wider for more days or hours on a line. */
+    val designWidth: Double get() = maxOf(MIN_WIDTH, WidgetDrawing.roomyWidth(context).toDouble())
+
     /** One of the Android app's texts. */
     fun text(name: String): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1)
 
@@ -149,6 +152,12 @@ class WeatherApp(
         WarningUpdater.refresh(context)
     }
 
+    /** What the person set, as the text of a file: see [SettingsFile]. [own] is what only the Mac has. */
+    fun settingsText(own: Map<String, Boolean>): String = SettingsFile(context, store).write(own)
+
+    /** Takes in what [settingsText] once gave, or the person wrote. What only the Mac has comes back, or null without any sense in it. */
+    fun readSettings(text: String): Map<String, Boolean>? = SettingsFile(context, store).read(text)
+
     /** What the settings show, in the order of the Android app's. */
     fun settings(): List<SettingsSection> = SettingsForm(context, store).sections()
 
@@ -190,7 +199,7 @@ class WeatherApp(
         val context = contextFor(scale.toFloat(), isNight)
         // Behind its widgets Apple puts one color, on which light texts could not be read.
         val look = store.look.copy(transparency = 0)
-        val root = widget(context, time, height, Start(firstDay, firstHour), look)
+        val root = widget(context, time, width, height, Start(firstDay, firstHour), look)
         if (part != Part.ALL) {
             root.children.retainAll { (it.id == R.id.background_layers) == (part == Part.BACKGROUND) }
         }
@@ -220,7 +229,7 @@ class WeatherApp(
         isRefreshing: Boolean,
     ): Drawing {
         val context = contextFor(scale.toFloat(), isNight, mayMove)
-        val root = widget(context, time, height, Start(firstDay, firstHour), store.look, isRefreshing)
+        val root = widget(context, time, width, height, Start(firstDay, firstHour), store.look, isRefreshing)
         root.layOut((width * scale).toFloat(), (height * scale).toFloat())
         val drawing = Drawing(root.layers(), root.clickAreas(), root.texts().joinToString(", "))
         // Kotlin doesn't know how much memory pictures take, and would keep them for long.
@@ -231,6 +240,7 @@ class WeatherApp(
     private fun widget(
         context: Context,
         time: Double,
+        width: Double,
         height: Double,
         start: Start,
         look: WidgetLook,
@@ -238,9 +248,15 @@ class WeatherApp(
     ): ViewNode {
         val showsHours = height >= WidgetDrawing.MIN_HEIGHT_WITH_HOURS
         val views =
-            WidgetDrawing.draw(context, instantOf(time), start, isRefreshing, showsHours, look) { arrow, next ->
-                setClick(arrow, "turn/${next.day}/${next.hour}")
-            }
+            WidgetDrawing.draw(
+                context,
+                instantOf(time),
+                start,
+                isRefreshing,
+                showsHours,
+                look,
+                width.toFloat(),
+            ) { arrow, next -> setClick(arrow, "turn/${next.day}/${next.hour}") }
         views.setClick(R.id.next_place, "next_place")
         views.setClick(R.id.refresh, "refresh")
         views.setClick(R.id.open_settings, "settings")
@@ -262,6 +278,9 @@ class WeatherApp(
     private companion object {
         /** In pixels, two for each point: as large as the menu bar's other icons look. */
         const val MENU_ICON = 40
+
+        /** In dp. */
+        const val MIN_WIDTH = 440.0
     }
 }
 

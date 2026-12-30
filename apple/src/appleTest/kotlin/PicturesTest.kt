@@ -192,6 +192,66 @@ class PicturesTest {
     }
 
     @Test
+    fun getsWiderForMoreDays() {
+        seed()
+        store.hoursShown = 24
+        store.showsChanceOfRain = true
+        store.temperatureUnit = TemperatureUnit.FAHRENHEIT
+        assertEquals(440.0, app.designWidth)
+        store.daysShown = 7
+        for (days in 4..7) {
+            store.daysPerLine = days
+            draw("days-$days", app.designWidth, app.designHeight)
+            draw("days-$days-medium", 345.0, 162.0)
+        }
+        assertTrue(app.designWidth > 700)
+        store.daysPerLine = 3
+        store.hoursPerLine = 12
+        draw("hours-12", app.designWidth, app.designHeight)
+    }
+
+    @Test
+    fun takesTheSettingsToAnotherMac() {
+        val home = City(Place("New York, NY", 40.7, -74.0), "1 Main St")
+        store.saveFavorite("Home", home)
+        store.idShownWhenAway = store.favorites.single().id
+        store.daysShown = 6
+        store.look = store.look.copy(isFrosted = true, icons = IconPack.WATERCOLOR)
+        seed()
+        val file = app.settingsText(mapOf("opens_at_login" to true))
+        assertTrue("forecast" !in file, file)
+
+        val other = WeatherApp(NSTemporaryDirectory() + NSUUID().UUIDString, folder("RESOURCES"))
+        other.store.showsSunTimes = false
+        assertEquals(mapOf("opens_at_login" to true), other.readSettings(file))
+        assertEquals(store.favorites, other.store.favorites)
+        assertEquals(store.idShownWhenAway, other.store.idShownWhenAway)
+        assertEquals(store.place, other.store.place)
+        assertEquals(6, other.store.daysShown)
+        assertEquals(store.look, other.store.look)
+        assertTrue(other.store.showsSunTimes)
+        assertEquals(file, other.settingsText(mapOf("opens_at_login" to true)))
+
+        other.readSettings("""{"days_shown": 6}""")
+        assertEquals(emptyList(), other.store.favorites)
+        assertNull(other.store.idShownWhenAway)
+    }
+
+    @Test
+    fun leavesOutSettingsWithoutSense() {
+        store.daysShown = 6
+        assertNull(app.readSettings("{ days_shown"))
+        assertEquals(6, store.daysShown)
+        val some =
+            """{"days_shown": 5, "days_per_line": 0, "icon_pack": "NONE", "favorites": [1], "../x": 1, "mac": {"a": 1}}"""
+        assertEquals(emptyMap(), app.readSettings(some))
+        assertEquals(5, store.daysShown)
+        assertEquals(4, store.daysPerLine)
+        assertEquals(IconPack.CLASSIC, store.look.icons)
+        assertEquals(emptyList(), store.favorites)
+    }
+
+    @Test
     fun knowsJavaDatesAndTexts() {
         assertEquals("a%2Cb+c", java.net.URLEncoder.encode("a,b c", "UTF-8"))
         assertEquals("40.7", "%.1f".format(Locale.ROOT, 40.71))
