@@ -21,11 +21,7 @@ class RefreshJob : JobService() {
             GpsListener.start(applicationContext)
             // First for the place last known: the search for the phone can take longer than Android lets the job run.
             val refreshed = WeatherUpdater.refresh(applicationContext)
-            if (params.jobId == ASKED) {
-                // Also when that gave up without a redraw, or the button would go on turning.
-                WeatherWidget.redrawAll(applicationContext)
-                if (!refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
-            }
+            if (params.jobId == ASKED && !refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
             val followed = WeatherUpdater.followPhone(applicationContext)
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             WarningUpdater.refresh(applicationContext)
@@ -98,12 +94,13 @@ class RefreshJob : JobService() {
          * the new weather comes once there is one.
          */
         fun startAsked(context: Context) {
+            // First, because the job can be done at once, and has the last word.
+            WeatherWidget.redrawAll(context, isRefreshing = true)
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val asked = JobInfo.Builder(ASKED, ComponentName(context, RefreshJob::class.java))
             // Android allows an app only so many that run at once.
             val started = scheduler.schedule(asked.setExpedited(true).build())
             if (started != JobScheduler.RESULT_SUCCESS) scheduler.schedule(asked.setExpedited(false).build())
-            WeatherWidget.redrawAll(context, isRefreshing = true)
         }
 
         private fun sayThatItFailed(context: Context) =

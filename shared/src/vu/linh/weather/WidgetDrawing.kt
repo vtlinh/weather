@@ -99,10 +99,10 @@ object WidgetDrawing {
     /**
      * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
      *
-     * [start] says which days and hours come first. While [isRefreshing], the refresh button turns.
-     * Without [showsHours], the line of hours is left out, also if the person wants it. [clock] is the view [R.id.clock], on
-     * a device that has one, and goes where the person wants it. [onDay] gets the view of each day, and
-     * [onArrow] that of each arrow with what it leads to.
+     * [start] says which days and hours come first. While [isRefreshing], the refresh button turns, and a place without
+     * weather says that it loads. Without [showsHours], the line of hours is left out, also if the person wants it.
+     * [clock] is the view [R.id.clock], on a device that has one, and goes where the person wants it. [onDay] gets the
+     * view of each day, and [onArrow] that of each arrow with what it leads to.
      */
     fun draw(
         context: Context,
@@ -172,13 +172,13 @@ object WidgetDrawing {
             showPlace(shown?.name.orEmpty())
             views.setVisible(R.id.top, hasOtherPlaces || clockPlace != ClockPlace.OFF)
             views.setVisible(R.id.beside, false)
-            val choosePlace = shown == null && !store.followsPhone
-            look.setText(
-                context,
-                views,
-                R.id.message,
-                context.getText(if (choosePlace) R.string.tap_to_choose_place else R.string.no_weather_yet),
-            )
+            val message =
+                when {
+                    shown != null && isRefreshing -> context.getString(R.string.loading_weather, shown.name)
+                    shown != null || store.followsPhone -> context.getString(R.string.no_weather_yet)
+                    else -> context.getString(R.string.tap_to_choose_place)
+                }
+            look.setText(context, views, R.id.message, message)
             return views
         }
 

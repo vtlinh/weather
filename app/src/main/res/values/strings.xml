@@ -2,6 +2,7 @@
 <resources>
     <string name="tap_to_choose_place">Choose a place</string>
     <string name="no_weather_yet">No weather yet</string>
+    <string name="loading_weather">Loading weather information for %1$s</string>
     <string name="getting_weather">Getting the weather…</string>
     <string name="finding_phone">Finding your location…</string>
     <string name="showing_saved_weather">Could not refresh. Showing saved weather.</string>

@@ -87,7 +87,11 @@ class WeatherStore(
 
     fun pickCity(city: Place) {
         favoriteShown = null
-        if (city != place) forgetForecast()
+        if (city != place) {
+            forgetForecast()
+            // It may take long to get it anew, or there is no internet.
+            favorites.find { it.city.place == city }?.let { copyWeatherOf(it.id) }
+        }
         preferences
             .edit()
             .putBoolean("follows_phone", false)
@@ -158,6 +162,19 @@ class WeatherStore(
         if (favoriteShown == id) favoriteShown = null
         if (idShownWhenAway == id) idShownWhenAway = null
         forgetWeatherOf(id)
+    }
+
+    /** Has the weather that is saved for a favorite also as that of [place]. */
+    private fun copyWeatherOf(favoriteId: Int) {
+        val prefix = prefixOf(favoriteId)
+        val editor = preferences.edit()
+        for (key in listOf("forecast", "forecast_place", "observed", "us_hours", "warnings", "warnings_place")) {
+            editor.putString(key, preferences.getString(prefix + key, null))
+        }
+        for (key in listOf("forecast_time", "us_hours_time")) {
+            editor.putLong(key, preferences.getLong(prefix + key, 0))
+        }
+        editor.apply()
     }
 
     private fun forgetWeatherOf(favoriteId: Int) {
