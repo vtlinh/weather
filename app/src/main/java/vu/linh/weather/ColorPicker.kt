@@ -31,27 +31,11 @@ class ColorPicker(
 
     init {
         for ((choice, name) in ready) {
-            val circle = ImageView(context)
-            circle.scaleType = ImageView.ScaleType.CENTER
-            circle.contentDescription = context.getText(name)
-            circle.setOnClickListener { choose(choice) }
-            circles.addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            circles.addCircle(context.getText(name)) { choose(choice) }
         }
-        val onSlide =
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    bar: SeekBar,
-                    progress: Int,
-                    isByPerson: Boolean,
-                ) {
-                    if (isByPerson) slide(bar)
-                }
-
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            }
-        for (bar in listOf(hue, saturation, brightness)) bar.setOnSeekBarChangeListener(onSlide)
+        for (bar in listOf(hue, saturation, brightness)) {
+            bar.onChange { isByPerson -> if (isByPerson) slide(bar) }
+        }
         choose(color)
     }
 

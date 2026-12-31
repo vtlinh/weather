@@ -7,7 +7,6 @@ import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
-import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -50,15 +49,7 @@ class Updater(
         }
 
     /** Asks for the newest [releases], and keeps them. Blocking. False when it could not. */
-    fun refreshReleases(): Boolean =
-        try {
-            getPublished()
-            true
-        } catch (_: IOException) {
-            false
-        } catch (_: JSONException) {
-            false
-        }
+    fun refreshReleases(): Boolean = orNull(::getPublished) != null
 
     private fun getPublished(): JSONObject {
         val published = JSONObject(get("$RELEASE/version.json"))
@@ -85,7 +76,7 @@ class Updater(
             val now = Instant.now()
             val lastCheck = Instant.ofEpochMilli(preferences.getLong("checked", 0))
             if (Duration.between(lastCheck, now).abs() < atMostEvery) return true
-            try {
+            orNull {
                 val newest = getPublished().getLong("versionCode")
                 if (newest > installed.longVersionCode && readBuild(apk)?.longVersionCode != newest) fetch(newest)
                 if (newest != triedBuild) forgetFailure()
@@ -98,11 +89,7 @@ class Updater(
                     notifies && failure == null -> notifyReady(ready)
                 }
                 true
-            } catch (_: IOException) {
-                false
-            } catch (_: JSONException) {
-                false
-            }
+            } ?: false
         }
 
     /** Under another name until it is whole, so that a broken download never counts as ready. */

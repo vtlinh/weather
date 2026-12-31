@@ -61,16 +61,8 @@ final class Updates: ObservableObject {
         isInstalling = true
         Task {
             do {
-                let (zip, _) = try await URLSession.shared.download(from: URL(string: Self.folder + "Weather.zip")!)
                 let app = Bundle.main.bundleURL
-                let folder = try FileManager.default.url(
-                    for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true
-                )
-                try await run("/usr/bin/ditto", "-xk", zip.path, folder.path)
-                let new = folder.appendingPathComponent("Weather.app")
-                // Also when the download was cut short.
-                try await run("/usr/bin/codesign", "--verify", "--deep", "--strict", new.path)
-                _ = try FileManager.default.replaceItemAt(app, withItemAt: new)
+                try await replace(app)
                 try await run("/usr/bin/open", "-n", app.path)
                 NSApp.terminate(nil)
             } catch {
@@ -78,6 +70,20 @@ final class Updates: ObservableObject {
                 Model.shared.status = weather.text(name: "update_failed")
             }
         }
+    }
+
+    /// Quitting before it returns would leave the files of the download behind.
+    private func replace(_ app: URL) async throws {
+        let (zip, _) = try await URLSession.shared.download(from: URL(string: Self.folder + "Weather.zip")!)
+        let folder = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true
+        )
+        defer { [zip, folder].forEach { try? FileManager.default.removeItem(at: $0) } }
+        try await run("/usr/bin/ditto", "-xk", zip.path, folder.path)
+        let new = folder.appendingPathComponent("Weather.app")
+        // Also when the download was cut short.
+        try await run("/usr/bin/codesign", "--verify", "--deep", "--strict", new.path)
+        _ = try FileManager.default.replaceItemAt(app, withItemAt: new)
     }
 
     private func run(_ program: String, _ arguments: String...) async throws {

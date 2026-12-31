@@ -3,6 +3,7 @@ package vu.linh.weather
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.widget.SeekBar
 import android.widget.TextView
 
 /** Takes room on the screen only while there is a [message]. */
@@ -31,5 +32,21 @@ fun TextView.onTextChange(onChange: (CharSequence) -> Unit) =
                 before: Int,
                 count: Int,
             ) = Unit
+        },
+    )
+
+/** Calls [onChange] whenever the bar moves, and says whether the person moved it or the app did. */
+fun SeekBar.onChange(onChange: (isByPerson: Boolean) -> Unit) =
+    setOnSeekBarChangeListener(
+        object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                bar: SeekBar,
+                progress: Int,
+                isByPerson: Boolean,
+            ) = onChange(isByPerson)
+
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
         },
     )

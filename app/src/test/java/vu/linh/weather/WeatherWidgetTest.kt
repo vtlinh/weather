@@ -365,20 +365,24 @@ class WeatherWidgetTest {
                 Triple(0, 0, Condition.CLEAR),
                 Triple(2, 0, Condition.PARTLY_CLOUDY),
                 Triple(3, 0, Condition.CLOUDY),
+                Triple(45, 0, Condition.FOG),
                 Triple(61, 40, Condition.LIGHT_RAIN),
                 Triple(63, 90, Condition.RAIN),
                 Triple(95, 90, Condition.THUNDERSTORM),
-                Triple(45, 0, Condition.FOG),
                 Triple(71, 90, Condition.SNOW),
                 Triple(0, 60, Condition.POSSIBLE_RAIN),
                 Triple(0, 0, Condition.CLEAR),
                 Triple(0, 0, Condition.CLEAR),
                 Triple(63, 90, Condition.RAIN),
             )
-        forecast.forEachIndexed { index, (code, chance) ->
-            hourly.getJSONArray("weather_code").put(1 + index, code)
-            hourly.getJSONArray("precipitation").put(1 + index, if (chance > 0) 1.0 else 0.0)
-            hourly.getJSONArray("precipitation_probability").put(1 + index, chance)
+        // The code of an hour's end tells of its rain. So the dry hour after a wet one has only its clouds.
+        for ((index, hour) in forecast.withIndex().sortedBy { it.value.third.isWet }) {
+            val (code, chance, condition) = hour
+            val isWet = condition.isWet
+            hourly.getJSONArray("weather_code").put(if (isWet) 2 + index else 1 + index, code)
+            hourly.getJSONArray("cloud_cover").put(1 + index, if (code == 0) 0 else 50)
+            hourly.getJSONArray("precipitation").put(2 + index, if (isWet) 1.0 else 0.0)
+            hourly.getJSONArray("precipitation_probability").put(2 + index, chance)
         }
         store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
         for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
@@ -486,7 +490,7 @@ class WeatherWidgetTest {
         listOf(18, 21, 24, 27, 30, 34).forEachIndexed { index, degrees ->
             hourly.getJSONArray("temperature_2m").put(1 + index, degrees)
             hourly.getJSONArray("weather_code").put(1 + index, 0)
-            hourly.getJSONArray("precipitation").put(1 + index, 0.0)
+            hourly.getJSONArray("precipitation").put(2 + index, 0.0)
         }
         store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
         store.hoursShown = 6
@@ -753,6 +757,7 @@ class WeatherWidgetTest {
             val night = SAMPLE_TIME.plus(Duration.ofDays(days))
             val json = JSONObject(sampleFrom(LocalDate.of(2026, 12, 23).plusDays(days)))
             json.getJSONObject("current").put("is_day", 0).put("weather_code", 0)
+            json.getJSONObject("daily").apply { listOf("sunrise", "sunset").forEach(::remove) }
             val hourly = json.getJSONObject("hourly")
             for (hour in 0 until hourly.getJSONArray("time").length()) {
                 hourly.getJSONArray("is_day").put(hour, 0)
@@ -778,9 +783,11 @@ class WeatherWidgetTest {
         val json = JSONObject(sample("forecast.json"))
         val hourly = json.getJSONObject("hourly")
         for (hour in 0 until hourly.getJSONArray("time").length()) {
-            hourly.getJSONArray("weather_code").put(hour, if (hour % 6 == 5) 61 else 0)
-            hourly.getJSONArray("precipitation").put(hour, if (hour % 6 == 5) 1.0 else 0.0)
-            hourly.getJSONArray("precipitation_probability").put(hour, if (hour % 6 == 0) 20 else 60)
+            // The time of what falls is that of the hour's end.
+            hourly.getJSONArray("weather_code").put(hour, if (hour % 6 == 0) 61 else 0)
+            hourly.getJSONArray("cloud_cover").put(hour, 0)
+            hourly.getJSONArray("precipitation").put(hour, if (hour % 6 == 0) 1.0 else 0.0)
+            hourly.getJSONArray("precipitation_probability").put(hour, if (hour % 6 == 1) 20 else 60)
             hourly.getJSONArray("temperature_2m").put(hour, if (hour % 6 == 3) 0.0 else 9.0)
         }
         store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
@@ -935,7 +942,7 @@ class WeatherWidgetTest {
             uv: Double,
         ): String? {
             hourly.getJSONArray("apparent_temperature").put(0, felt)
-            hourly.getJSONArray("wind_gusts_10m").put(0, gusts)
+            hourly.getJSONArray("wind_gusts_10m").put(1, gusts)
             hourly.getJSONArray("uv_index").put(0, uv)
             store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
             val name = "widget-highlights-${felt.toInt()}-${gusts.toInt()}-${uv.toInt()}"
@@ -1654,13 +1661,26 @@ class WeatherWidgetTest {
     }
 
     @Test
+    fun `turns to night when the sun sets, and not with the next weather`() {
+        val json = JSONObject(sample("forecast.json"))
+        json.getJSONObject("current").put("weather_code", 0)
+        val fetchedAt = SAMPLE_TIME.plus(Duration.ofHours(7))
+        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), fetchedAt))
+        // The sun sets at 4:33 PM.
+        for ((minutes, isDay) in listOf(32L to true, 33L to false, 90L to false, 150L to false)) {
+            val now = fetchedAt.plus(Duration.ofMinutes(minutes))
+            assertEquals("after $minutes minutes", isDay, checkNotNull(store.shownForecast).weatherAt(now).isDay)
+            draw(400f, 118f, "widget-sunset-$minutes", now)
+        }
+    }
+
+    @Test
     fun `draws every condition`() {
         val codes = mapOf(0 to 0, 2 to 0, 3 to 1, 45 to 1, 61 to 1, 63 to 1, 71 to 1, 95 to 1)
         for ((code, isDay) in codes + mapOf(1 to 1, 80 to 1)) {
-            val json = sample("forecast.json").replace("\"weather_code\": 3,", "\"weather_code\": $code,")
-            store.saveForecast(
-                FetchedForecast("Code $code", json.replace("\"is_day\": 1", "\"is_day\": $isDay"), SAMPLE_TIME),
-            )
+            val json = JSONObject(sampleBy(isDay == 1))
+            json.getJSONObject("current").put("weather_code", code)
+            store.saveForecast(FetchedForecast("Code $code", json.toString(), SAMPLE_TIME))
             draw(400f, 118f, "condition-$code")
         }
     }

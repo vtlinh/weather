@@ -126,6 +126,7 @@ class WeatherUpdaterTest {
         assertEquals("New York, NY", store.forecast?.placeName)
         assertEquals("Paris, France", store.forecastOf(home)?.placeName)
         assertFalse(store.isRefreshDue())
+        assertTrue("once the clock is set back", store.isRefreshDue(now = Instant.now() - Duration.ofHours(3)))
         store.saveFavorite("My home", store.favorites.single().city, home)
         assertNotNull("only another name", store.forecastOf(home))
         store.saveFavorite("Home", City(Place("Albany, NY", 42.65, -73.75), "Albany, NY"), home)

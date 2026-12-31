@@ -52,6 +52,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // Drawing takes several gigabytes of memory in each.
+                it.maxParallelForks = 2
                 it.systemProperty("screenshots.dir", screenshots.path)
                 // Robolectric downloads Android itself: use the mirror settings.gradle.kts uses.
                 it.systemProperty(

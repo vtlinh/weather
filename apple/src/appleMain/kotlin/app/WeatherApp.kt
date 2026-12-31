@@ -6,11 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Layer
 import android.widget.ViewNode
-import org.json.JSONException
 import org.json.JSONObject
 import platform.Foundation.NSData
 import java.io.File
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import kotlin.native.runtime.GC
@@ -127,13 +125,7 @@ class WeatherApp(
 
     /** Null when it could not be searched. */
     fun search(text: String): List<City>? =
-        try {
-            findCitiesOrAddresses(text, ::httpGet) { findAddresses(context, it) }
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
-        }
+        orNull { findCitiesOrAddresses(text, ::httpGet) { findAddresses(context, it) } }
 
     /** Takes in where the Mac is. False when that place has no name yet, or no weather: trying again may help. */
     fun moveTo(

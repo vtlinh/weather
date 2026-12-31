@@ -24,6 +24,7 @@ object RainAlert {
      * Tells of the rain in the saved forecast that is due, and sets the alarm for the next one. Every new forecast needs
      * it again, because the rain can have moved.
      */
+    @Synchronized
     fun update(
         context: Context,
         now: Instant = Instant.now(),
