@@ -1670,6 +1670,7 @@ class WeatherWidgetTest {
         for ((minutes, isDay) in listOf(32L to true, 33L to false, 90L to false, 150L to false)) {
             val now = fetchedAt.plus(Duration.ofMinutes(minutes))
             assertEquals("after $minutes minutes", isDay, checkNotNull(store.shownForecast).weatherAt(now).isDay)
+            draw(400f, 118f, "widget-sunset-$minutes", now)
         }
     }
 

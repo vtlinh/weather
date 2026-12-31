@@ -44,13 +44,11 @@ private fun addressesFromPhone(
     address: String,
 ): List<City> {
     val found =
-        try {
+        orNull {
             // The replacement needs Android 13, and this already runs in the background.
             @Suppress("DEPRECATION")
-            Geocoder(context).getFromLocationName(address, 5).orEmpty()
-        } catch (_: IOException) {
-            emptyList()
-        }
+            Geocoder(context).getFromLocationName(address, 5)
+        }.orEmpty()
     return found.mapNotNull {
         val name = placeName(listOf(it)) ?: return@mapNotNull null
         City(name.at(it.latitude, it.longitude), fullName = it.getAddressLine(0) ?: name.text)
