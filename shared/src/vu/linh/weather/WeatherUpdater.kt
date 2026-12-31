@@ -39,10 +39,8 @@ object WeatherUpdater {
         store: WeatherStore,
         get: (String) -> String,
     ): Boolean {
-        // The main place is often one of the favorites, too.
-        val idsByPlace = store.placesToFetch.entries.groupBy({ it.value }, { it.key })
         val refreshed =
-            idsByPlace.map { (place, favoriteIds) ->
+            store.idsToFetch.map { (place, favoriteIds) ->
                 val fetched = fetch(place, get)
                 // The person may have changed the place while its answer was on its way.
                 val wantedIds = favoriteIds.filter { store.placesToFetch[it] == place }

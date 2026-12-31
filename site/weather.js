@@ -112,22 +112,34 @@ async function observedCondition() {
   }
 }
 
+const inNewYork = new Intl.DateTimeFormat("sv", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "short" });
+
+/** Every time in the forecast is as far from UTC as New York is now, also those after its clocks change. */
+const instantOf = (time, { utc_offset_seconds: offset }) => Date.parse(`${time}Z`) - offset * 1000;
+const localTime = (time, forecast) => inNewYork.format(instantOf(time, forecast)).replace(" ", "T");
+
 /** The forecast's hours that it knows. Their times are those in New York, such as 2026-12-23T09:00. */
-const hoursOf = ({ hourly, utc_offset_seconds: offset }) =>
+const hoursOf = ({ hourly, ...forecast }) =>
   hourly.time
-    .map((time, i) => ({
-      time,
-      instant: Date.parse(`${time}Z`) - offset * 1000,
-      condition: modelledCondition(
-        { weather_code: hourly.weather_code[i], precipitation: hourly.precipitation[i], cloud_cover: hourly.cloud_cover[i] }),
-      clouds: hourly.cloud_cover[i],
-      isDay: hourly.is_day[i] === 1,
-      temperature: hourly.temperature_2m[i],
-      felt: hourly.apparent_temperature[i],
-      chance: hourly.precipitation_probability[i],
-      gusts: hourly.wind_gusts_10m[i],
-      uv: hourly.uv_index[i],
-    }))
+    .map((time, i) => {
+      // What falls, its chance and the gusts are those of the hour before a time, and the rest is at that time.
+      const end = hourly.weather_code[i + 1] == null ? i : i + 1;
+      const modelled = (index, precipitation) =>
+        modelledCondition({ weather_code: hourly.weather_code[index], precipitation, cloud_cover: hourly.cloud_cover[i] });
+      const falling = modelled(end, hourly.precipitation[end]);
+      return {
+        time: localTime(time, forecast),
+        instant: instantOf(time, forecast),
+        condition: WET.includes(falling) ? falling : modelled(i, 0),
+        clouds: hourly.cloud_cover[i],
+        isDay: hourly.is_day[i] === 1,
+        temperature: hourly.temperature_2m[i],
+        felt: hourly.apparent_temperature[i],
+        chance: hourly.precipitation_probability[end],
+        gusts: hourly.wind_gusts_10m[end],
+        uv: hourly.uv_index[i],
+      };
+    })
     .filter((hour) => hour.temperature !== null);
 
 // The page shows imperial units, while the forecast and the app's limits are metric.
@@ -187,7 +199,7 @@ function timeText(time) {
 }
 
 /** The hours ahead, with the sunrises and sunsets between them. */
-function momentsOf({ current, daily }, hours) {
+function momentsOf({ current, daily, ...forecast }, hours) {
   const ahead = hours.filter(({ time }) => time > current.time).slice(0, HOURS).filter((_, i) => (i + 1) % HOUR_STEP === 0);
   const shown = ahead.map(({ time, condition, ...hour }) => ({
     time,
@@ -197,8 +209,8 @@ function momentsOf({ current, daily }, hours) {
     chance: hour.chance,
   }));
   const sun = [
-    ...daily.sunrise.map((time) => ({ time, sun: "Sunrise" })),
-    ...daily.sunset.map((time) => ({ time, sun: "Sunset" })),
+    ...daily.sunrise.map((time) => ({ time: localTime(time, forecast), sun: "Sunrise" })),
+    ...daily.sunset.map((time) => ({ time: localTime(time, forecast), sun: "Sunset" })),
   ].filter(({ time }) => time > current.time && time < ahead.at(-1).time);
   return [...shown, ...sun]
     .sort((a, b) => (a.time < b.time ? -1 : 1))

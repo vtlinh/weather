@@ -1,10 +1,13 @@
 package vu.linh.weather
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
+import kotlin.concurrent.Volatile
+import kotlin.reflect.KProperty
 
 data class Forecast(
     val placeName: String,
@@ -13,7 +16,7 @@ data class Forecast(
 ) {
     /** The weather at [now]: as fetched while that is recent, then what was forecast for this hour. */
     fun weatherAt(now: Instant): Weather =
-        if (Duration.between(fetchedAt, now) < RECENT) weather else weather.forecastFor(now)
+        (if (Duration.between(fetchedAt, now) < RECENT) weather else weather.forecastFor(now)).lightAt(now)
 
     /** Whether it still says anything about [now]. It reaches about two weeks ahead. */
     fun covers(now: Instant): Boolean = weather.daysFrom(now, 1).isNotEmpty()
@@ -51,6 +54,44 @@ class WeatherStore(
     context: Context,
 ) {
     private val preferences = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
+
+    /** Something that is saved as it is. */
+    private inner class Saved<T>(
+        private val read: () -> T,
+        private val write: SharedPreferences.Editor.(T) -> Unit,
+    ) {
+        operator fun getValue(
+            store: WeatherStore,
+            property: KProperty<*>,
+        ): T = read()
+
+        operator fun setValue(
+            store: WeatherStore,
+            property: KProperty<*>,
+            value: T,
+        ) = preferences.edit().also { it.write(value) }.apply()
+    }
+
+    private fun flag(
+        key: String,
+        standard: Boolean = false,
+    ) = Saved({ preferences.getBoolean(key, standard) }, { putBoolean(key, it) })
+
+    private fun number(
+        key: String,
+        standard: Int,
+    ) = Saved({ preferences.getInt(key, standard) }, { putInt(key, it) })
+
+    private fun time(key: String) =
+        Saved({ Instant.ofEpochMilli(preferences.getLong(key, 0)) }, { putLong(key, it.toEpochMilli()) })
+
+    private fun favoriteId(key: String) =
+        Saved<Int?>({ preferences.getInt(key, 0).takeIf { it != 0 } }, { putInt(key, it ?: 0) })
+
+    private inline fun <reified T : Enum<T>> choice(
+        key: String,
+        standard: T,
+    ) = Saved({ preferences.getString(key, null)?.let { enumValueOf<T>(it) } ?: standard }, { putString(key, it.name) })
 
     init {
         if (preferences.contains("home")) moveHomeToFavorites(context.getString(R.string.home))
@@ -205,9 +246,7 @@ class WeatherStore(
         }
 
     /** The one the person switched to. Null for [place]. */
-    private var favoriteShown: Int?
-        get() = preferences.getInt("favorite_shown", 0).takeIf { it != 0 }
-        set(value) = preferences.edit().putInt("favorite_shown", value ?: 0).apply()
+    private var favoriteShown: Int? by favoriteId("favorite_shown")
 
     /** The one of [places] that the widget shows now. */
     val shown: WidgetPlace?
@@ -217,9 +256,7 @@ class WeatherStore(
         }
 
     /** Whether the widget leaves out the name of a favorite while there is no other place to show. */
-    var hidesOnlyPlace: Boolean
-        get() = preferences.getBoolean("hides_only_place", false)
-        set(value) = preferences.edit().putBoolean("hides_only_place", value).apply()
+    var hidesOnlyPlace: Boolean by flag("hides_only_place")
 
     /** Whether the only one of [places] is a favorite. With one, the phone's place is only alone while it is there. */
     val isOnlyAtFavorite: Boolean
@@ -242,10 +279,12 @@ class WeatherStore(
                 .toMap()
         }
 
+    /** The [placesToFetch], each once: [place] is often one of the favorites, too. With all its ids there. */
+    val idsToFetch: Map<Place, List<Int?>>
+        get() = placesToFetch.entries.groupBy({ it.value }, { it.key })
+
     /** When the last rain that the person was told of ends. */
-    var toldOfRainUntil: Instant
-        get() = Instant.ofEpochMilli(preferences.getLong("told_of_rain_until", 0))
-        set(value) = preferences.edit().putLong("told_of_rain_until", value.toEpochMilli()).apply()
+    var toldOfRainUntil: Instant by time("told_of_rain_until")
 
     /**
      * The official ones for the favorite [favoriteId], or for [place] without one, the worst first. Empty while those
@@ -286,37 +325,23 @@ class WeatherStore(
         }
 
     /** How many days the widget shows, today included. */
-    var daysShown: Int
-        get() = preferences.getInt("days_shown", 3)
-        set(value) = preferences.edit().putInt("days_shown", value).apply()
+    var daysShown: Int by number("days_shown", 3)
 
     /** How many of them stand on the line at once. Arrows lead to the others. */
-    var daysPerLine: Int
-        get() = preferences.getInt("days_per_line", 4)
-        set(value) = preferences.edit().putInt("days_per_line", value).apply()
+    var daysPerLine: Int by number("days_per_line", 4)
 
-    var temperatureUnit: TemperatureUnit
-        get() = TemperatureUnit.valueOf(preferences.getString("temperature_unit", null) ?: "CELSIUS")
-        set(value) = preferences.edit().putString("temperature_unit", value.name).apply()
+    var temperatureUnit: TemperatureUnit by choice("temperature_unit", TemperatureUnit.CELSIUS)
 
     /** Whether temperatures are what they feel like. */
-    var showsFeelsLike: Boolean
-        get() = preferences.getBoolean("shows_feels_like", false)
-        set(value) = preferences.edit().putBoolean("shows_feels_like", value).apply()
+    var showsFeelsLike: Boolean by flag("shows_feels_like")
 
-    var showsChanceOfRain: Boolean
-        get() = preferences.getBoolean("shows_chance_of_rain", false)
-        set(value) = preferences.edit().putBoolean("shows_chance_of_rain", value).apply()
+    var showsChanceOfRain: Boolean by flag("shows_chance_of_rain")
 
     /** Whether the temperatures of the hours stand on a curve. Without it they are level. */
-    var showsTemperatureLine: Boolean
-        get() = preferences.getBoolean("shows_temperature_line", true)
-        set(value) = preferences.edit().putBoolean("shows_temperature_line", value).apply()
+    var showsTemperatureLine: Boolean by flag("shows_temperature_line", true)
 
     /** Whether that curve has the colors of the weather. */
-    var colorsLineByWeather: Boolean
-        get() = preferences.getBoolean("colors_line_by_weather", true)
-        set(value) = preferences.edit().putBoolean("colors_line_by_weather", value).apply()
+    var colorsLineByWeather: Boolean by flag("colors_line_by_weather", true)
 
     /** The color of each kind of weather in that curve. What isn't in a new map gets its standard one back. */
     var lineColors: Map<LineColor, Int>
@@ -340,29 +365,19 @@ class WeatherStore(
         set(value) = preferences.edit().putInt("hot_from_${temperatureUnit.name}", value).apply()
 
     /** Whether the hours have weather icons. They do in any case when no colored curve shows the weather. */
-    var showsHourIcons: Boolean
-        get() = preferences.getBoolean("shows_hour_icons", true)
-        set(value) = preferences.edit().putBoolean("shows_hour_icons", value).apply()
+    var showsHourIcons: Boolean by flag("shows_hour_icons", true)
 
     /** Whether sunrises and sunsets stand between the hours. */
-    var showsSunTimes: Boolean
-        get() = preferences.getBoolean("shows_sun_times", true)
-        set(value) = preferences.edit().putBoolean("shows_sun_times", value).apply()
+    var showsSunTimes: Boolean by flag("shows_sun_times", true)
 
     /** Whether the widget has a button that gets new weather at once. */
-    var showsRefreshButton: Boolean
-        get() = preferences.getBoolean("shows_refresh_button", false)
-        set(value) = preferences.edit().putBoolean("shows_refresh_button", value).apply()
+    var showsRefreshButton: Boolean by flag("shows_refresh_button")
 
     /** Whether the widget has a button that opens the app. */
-    var showsSettingsButton: Boolean
-        get() = preferences.getBoolean("shows_settings_button", false)
-        set(value) = preferences.edit().putBoolean("shows_settings_button", value).apply()
+    var showsSettingsButton: Boolean by flag("shows_settings_button")
 
     /** Whether the widget opens the settings only when the person holds it down, and no longer when they tap it. */
-    var holdsForSettings: Boolean
-        get() = preferences.getBoolean("holds_for_settings", false)
-        set(value) = preferences.edit().putBoolean("holds_for_settings", value).apply()
+    var holdsForSettings: Boolean by flag("holds_for_settings")
 
     var clockPlace: ClockPlace
         get() =
@@ -376,9 +391,7 @@ class WeatherStore(
             }
         set(value) = preferences.edit().putString("clock_place", value.name).apply()
 
-    var clockStyle: ClockStyle
-        get() = ClockStyle.valueOf(preferences.getString("clock_style", null) ?: "PLAIN")
-        set(value) = preferences.edit().putString("clock_style", value.name).apply()
+    var clockStyle: ClockStyle by choice("clock_style", ClockStyle.PLAIN)
 
     var look: WidgetLook
         get() =
@@ -444,26 +457,20 @@ class WeatherStore(
         }
 
     /** When GPS was last asked, whether it answered or not. */
-    var askedGpsAt: Instant
-        get() = Instant.ofEpochMilli(preferences.getLong("asked_gps", 0))
-        set(value) = preferences.edit().putLong("asked_gps", value.toEpochMilli()).apply()
+    var askedGpsAt: Instant by time("asked_gps")
 
     /** When the phone last knew anything of where it is, or was asked while the app was open. */
-    var askedPhoneAt: Instant
-        get() = Instant.ofEpochMilli(preferences.getLong("asked_phone", 0))
-        set(value) = preferences.edit().putLong("asked_phone", value.toEpochMilli()).apply()
+    var askedPhoneAt: Instant by time("asked_phone")
 
     /**
      * Whether the person wants the phone's place, which is older than they want. The weather can be new even so: where
      * the phone's location is only allowed while the app is open, the background goes on with the last place.
      */
     val isPhoneDue: Boolean
-        get() = followsPhone && askedPhoneAt + refreshEvery <= Instant.now()
+        get() = followsPhone && hasPassed(refreshEvery, since = askedPhoneAt, Instant.now())
 
     /** Of the favorite that the widget also shows while the phone is in another state or country, if any. */
-    var idShownWhenAway: Int?
-        get() = preferences.getInt("shown_when_away", 0).takeIf { it != 0 }
-        set(value) = preferences.edit().putInt("shown_when_away", value ?: 0).apply()
+    var idShownWhenAway: Int? by favoriteId("shown_when_away")
 
     /** The favorite to show beside the one in view. Null unless the phone is in another state or country. */
     val shownBeside: Favorite?
@@ -497,23 +504,24 @@ class WeatherStore(
     ): Boolean {
         val prefix = prefixOf(favoriteId)
         return preferences.getString(prefix + "forecast_place", null) != place.name ||
-            fetchedAt(prefix) + refreshEvery + late <= now
+            hasPassed(refreshEvery + late, since = fetchedAt(prefix), now)
     }
 
+    /** Also when [since] is still ahead, because someone has set the clock back. */
+    private fun hasPassed(
+        time: Duration,
+        since: Instant,
+        now: Instant,
+    ): Boolean = since > now || since + time <= now
+
     /** How many hours the widget shows. */
-    var hoursShown: Int
-        get() = preferences.getInt("hours_shown", 0)
-        set(value) = preferences.edit().putInt("hours_shown", value).apply()
+    var hoursShown: Int by number("hours_shown", 0)
 
     /** As [daysPerLine]. */
-    var hoursPerLine: Int
-        get() = preferences.getInt("hours_per_line", 6)
-        set(value) = preferences.edit().putInt("hours_per_line", value).apply()
+    var hoursPerLine: Int by number("hours_per_line", 6)
 
     /** How many hours lie between two that the widget shows. */
-    var hourStep: Int
-        get() = preferences.getInt("hour_step", 1)
-        set(value) = preferences.edit().putInt("hour_step", value).apply()
+    var hourStep: Int by number("hour_step", 1)
 
     /** Of [place]. */
     val forecast: Forecast?
@@ -532,13 +540,35 @@ class WeatherStore(
         val prefix = prefixOf(favoriteId)
         val json = preferences.getString(prefix + "forecast", null) ?: return null
         val observed = preferences.getString(prefix + "observed", null)?.let(Condition::valueOf)
-        val usHours = preferences.getString(prefix + "us_hours", null)?.let(WeatherGov::parseHours).orEmpty()
+        val usHours = preferences.getString(prefix + "us_hours", null)
         return Forecast(
             placeName = preferences.getString(prefix + "forecast_place", null).orEmpty(),
             fetchedAt = fetchedAt(prefix),
-            weather = OpenMeteo.parseForecast(json, showsFeelsLike).with(usHours).seenAs(observed),
+            weather = weatherIn(prefix, json, usHours).seenAs(observed),
         )
     }
+
+    /** Reads the answers [json] and [usHours] only when they are new: it takes long, and each drawing needs it several times. */
+    private fun weatherIn(
+        prefix: String,
+        json: String,
+        usHours: String?,
+    ): Weather {
+        val isFelt = showsFeelsLike
+        lastRead[prefix]
+            ?.takeIf { it.weather.isFelt == isFelt && it.json == json && it.usHours == usHours }
+            ?.let { return it.weather }
+        val better = usHours?.let(WeatherGov::parseHours).orEmpty()
+        val weather = OpenMeteo.parseForecast(json, isFelt).with(better)
+        lastRead += prefix to ReadForecast(json, usHours, weather)
+        return weather
+    }
+
+    private class ReadForecast(
+        val json: String,
+        val usHours: String?,
+        val weather: Weather,
+    )
 
     private fun fetchedAt(prefix: String): Instant =
         Instant.ofEpochMilli(preferences.getLong(prefix + "forecast_time", 0))
@@ -577,6 +607,10 @@ class WeatherStore(
         preferences.getString(key, null)?.let { Place.fromJson(JSONObject(it)) }
 
     companion object {
+        /** By what the names of its saved weather begin with. */
+        @Volatile
+        private var lastRead = emptyMap<String, ReadForecast>()
+
         /** In meters. So near a favorite, the phone is there, also when it goes for a walk or doesn't know its place well. */
         private const val AROUND_FAVORITE = 5_000f
 

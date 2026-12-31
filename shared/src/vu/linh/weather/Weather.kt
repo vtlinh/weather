@@ -22,7 +22,7 @@ data class Place(
         get() = name.substringAfterLast(", ")
 
     val isInUnitedStates: Boolean
-        get() = area in STATE_CODES.values
+        get() = countryCode == "US" || area in STATE_CODES.values
 
     fun metersTo(other: Place): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
 
@@ -174,6 +174,15 @@ data class Weather(
         val hour = hourAt(now) ?: return this
         val condition = hour.conditionAt(hour.chanceOfRain)
         return copy(temperature = hour.temperature, condition = condition, isDay = hour.isDay)
+    }
+
+    /** With the day or night of [now], which begin at any minute. Unchanged where the sun doesn't rise and set that day. */
+    fun lightAt(now: Instant): Weather {
+        val time = now.atZone(zone).toLocalDateTime()
+        val day = forecast.find { it.date == time.toLocalDate() }
+        val sunrise = day?.sunrise ?: return this
+        val sunset = day.sunset ?: return this
+        return copy(isDay = time.toLocalTime() >= sunrise && time.toLocalTime() < sunset)
     }
 
     /** The forecast for the hour of [now]. Null when it doesn't reach it. */

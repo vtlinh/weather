@@ -11,29 +11,30 @@ import java.util.UUID
  * The warnings that the weather services of the world publish, each in a feed of its own. A feed lists messages for the
  * whole country, and only the messages say where they are for. So each is fetched once, and kept in [folder] for as long
  * as the feed lists it.
+ *
+ * These are the feeds of [country], a code of two letters, as they are [now], in [language] where there is a choice.
  */
 class CapFeeds(
     private val folder: File,
+    private val country: String,
+    private val language: String,
+    private val now: Instant,
     private val get: (String) -> String,
 ) {
-    /**
-     * The warnings at [place] that aren't over, in [language] where there is a choice. Blocking. Empty when its
-     * [country], a code of two letters, has no feed. Throws [IOException] when it has but none can be fetched, or when that can't be found out.
-     */
-    fun warningsAt(
-        place: Place,
-        country: String,
-        language: String,
-        now: Instant,
-    ): List<Warning> {
+    /** Those that no other one replaces. The same for every place in the country. */
+    private val messages: List<CapMessage> by lazy {
         folder.mkdirs()
-        val messages = messagesAt(linksIn(feedsOf(country, language, now), since = now - OLDEST).take(MOST_MESSAGES))
-        val replaced = messages.flatMap(CapMessage::replaces).toSet()
-        return messages
-            .filter { it.id !in replaced }
-            .flatMap { it.warningsAt(place, language) }
-            .filter { it.end > now }
+        val all = messagesAt(linksIn(feeds(), since = now - OLDEST).take(MOST_MESSAGES))
+        val replaced = all.flatMap(CapMessage::replaces).toSet()
+        all.filter { it.id !in replaced }
     }
+
+    /**
+     * The warnings at [place] that aren't over. Blocking. Empty when the country has no feed. Throws [IOException] when
+     * it has but none can be fetched, or when that can't be found out.
+     */
+    fun warningsAt(place: Place): List<Warning> =
+        messages.flatMap { it.warningsAt(place, language) }.filter { it.end > now }
 
     /** A country can have several feeds, and one that is down for good must not silence the others. */
     private fun linksIn(
@@ -82,30 +83,22 @@ class CapFeeds(
         }
     }
 
-    /** Where the weather services of [country] publish. One that does so in several languages has a feed for each. */
-    private fun feedsOf(
-        country: String,
-        language: String,
-        now: Instant,
-    ): List<String> {
+    /** Where the country's weather services publish. One that does so in several languages has a feed for each. */
+    private fun feeds(): List<String> {
         val list = File(folder, "feeds.json")
         val isRecent = Duration.between(Instant.ofEpochMilli(list.lastModified()), now) < FEEDS_LAST
-        if (isRecent) return parseFeeds(list.readText(), country, language)
+        if (isRecent) return parseFeeds(list.readText())
         val json =
             try {
                 get(FEEDS_URL)
             } catch (e: IOException) {
                 if (!list.exists()) throw e
-                return parseFeeds(list.readText(), country, language)
+                return parseFeeds(list.readText())
             }
-        return parseFeeds(json, country, language).also { list.replace(json) }
+        return parseFeeds(json).also { list.replace(json) }
     }
 
-    private fun parseFeeds(
-        json: String,
-        country: String,
-        language: String,
-    ): List<String> {
+    private fun parseFeeds(json: String): List<String> {
         val sources = JSONObject(json).getJSONArray("sources")
         return List(sources.length()) { sources.getJSONObject(it).getJSONObject("source") }
             .filter { it.getString("authorityCountry").equals(country, ignoreCase = true) }

@@ -50,15 +50,7 @@ class Updater(
         }
 
     /** Asks for the newest [releases], and keeps them. Blocking. False when it could not. */
-    fun refreshReleases(): Boolean =
-        try {
-            getPublished()
-            true
-        } catch (_: IOException) {
-            false
-        } catch (_: JSONException) {
-            false
-        }
+    fun refreshReleases(): Boolean = orNull(::getPublished) != null
 
     private fun getPublished(): JSONObject {
         val published = JSONObject(get("$RELEASE/version.json"))

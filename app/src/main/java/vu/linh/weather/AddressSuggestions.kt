@@ -5,8 +5,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.widget.ArrayAdapter
 import android.widget.Filter
-import org.json.JSONException
-import java.io.IOException
 
 /** The list under an address being typed, whose text it must watch, filled with what [find] finds for it. */
 class AddressSuggestions(
@@ -51,14 +49,7 @@ class AddressSuggestions(
                 if (address.isEmpty()) return resultsOf(emptyList())
                 Thread.sleep(TYPING_PAUSE)
                 if (address != typed) return resultsOf(cities)
-                val found =
-                    try {
-                        find(address)
-                    } catch (_: IOException) {
-                        emptyList()
-                    } catch (_: JSONException) {
-                        emptyList()
-                    }
+                val found = orNull { find(address) }.orEmpty()
                 return resultsOf(if (address == typed) found else cities)
             }
 

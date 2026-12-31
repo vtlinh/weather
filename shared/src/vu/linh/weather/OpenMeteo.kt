@@ -5,6 +5,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.time.DateTimeException
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -58,6 +59,7 @@ object OpenMeteo {
         val chances = daily.optJSONArray("precipitation_probability_max")
         val sunrises = daily.optJSONArray("sunrise")
         val sunsets = daily.optJSONArray("sunset")
+        val clock = PlaceClock(root)
         return Weather(
             temperature = current.optDouble(temperature, current.getDouble(MEASURED)),
             condition =
@@ -67,7 +69,7 @@ object OpenMeteo {
                     current.optInt("cloud_cover"),
                 ),
             isDay = current.getInt("is_day") == 1,
-            zone = ZoneId.of(root.getString("timezone")),
+            zone = clock.zone,
             forecast =
                 dates.indices().whereKnown(codes, highs, lows).map {
                     val date = LocalDate.parse(dates.getString(it))
@@ -77,11 +79,11 @@ object OpenMeteo {
                         high = highs.getDouble(it),
                         low = lows.getDouble(it),
                         chanceOfRain = chances?.percentAt(it),
-                        sunrise = sunrises?.timeOn(date, it),
-                        sunset = sunsets?.timeOn(date, it),
+                        sunrise = sunrises?.timeOn(date, it, clock),
+                        sunset = sunsets?.timeOn(date, it, clock),
                     )
                 },
-            hours = readHours(root, feelsLike),
+            hours = readHours(root, clock, feelsLike),
             isFelt = feelsLike,
             isSouthern = root.optDouble("latitude") < 0,
         )
@@ -90,6 +92,7 @@ object OpenMeteo {
     /** Empty in a forecast that an older version of the app fetched. */
     private fun readHours(
         root: JSONObject,
+        clock: PlaceClock,
         feelsLike: Boolean,
     ): List<Hour> {
         val hourly = root.optJSONObject("hourly") ?: return emptyList()
@@ -104,15 +107,18 @@ object OpenMeteo {
         val gusts = hourly.optJSONArray("wind_gusts_10m")
         val uvIndexes = hourly.optJSONArray("uv_index")
         return times.indices().whereKnown(codes, days, felt, measured).map {
+            // What falls, its chance and the gusts are those of the hour before a time, and the rest is at that time.
+            val end = if (it + 1 < times.length() && !codes.isNull(it + 1)) it + 1 else it
+            val falling = conditionOf(codes.getInt(end), rains.optDouble(end), clouds.optInt(it))
             Hour(
-                time = LocalDateTime.parse(times.getString(it)),
-                condition = conditionOf(codes.getInt(it), rains.optDouble(it), clouds.optInt(it)),
+                time = clock.read(times.getString(it)),
+                condition = if (falling.isWet) falling else conditionOf(codes.getInt(it), 0.0, clouds.optInt(it)),
                 dryCondition = Condition.ofClouds(clouds.optInt(it)),
                 isDay = days.getInt(it) == 1,
                 temperature = (if (feelsLike) felt else measured).getDouble(it),
-                chanceOfRain = chances?.percentAt(it),
+                chanceOfRain = chances?.percentAt(end),
                 feltDifference = felt.getDouble(it) - measured.getDouble(it),
-                gusts = gusts?.numberAt(it),
+                gusts = gusts?.numberAt(end),
                 uvIndex = uvIndexes?.numberAt(it),
             )
         }
@@ -131,12 +137,28 @@ object OpenMeteo {
     private fun JSONArray.timeOn(
         date: LocalDate,
         index: Int,
+        clock: PlaceClock,
     ): LocalTime? =
         if (isNull(index)) {
             null
         } else {
-            LocalDateTime.parse(getString(index)).takeIf { it.toLocalDate() == date }?.toLocalTime()
+            clock.read(getString(index)).takeIf { it.toLocalDate() == date }?.toLocalTime()
         }
+
+    /** Every time in an answer is as far from UTC as the place is now, also those after its clocks change. */
+    private class PlaceClock(
+        root: JSONObject,
+    ) {
+        val zone: ZoneId = ZoneId.of(root.getString("timezone"))
+        private val aheadOfUtc = Duration.ofMinutes(root.getLong("utc_offset_seconds") / 60)
+
+        fun read(time: String): LocalDateTime =
+            (LocalDateTime.parse(time).atZone(UTC).toInstant() - aheadOfUtc).atZone(zone).toLocalDateTime()
+
+        private companion object {
+            val UTC: ZoneId = ZoneId.of("UTC")
+        }
+    }
 
     /** The model can call it a storm because one is likely, while not a drop falls. Then only its clouds count. */
     private fun conditionOf(

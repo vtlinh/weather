@@ -36,7 +36,6 @@ import android.widget.Spinner
 import android.widget.SpinnerAdapter
 import android.widget.Switch
 import android.widget.TextView
-import org.json.JSONException
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.Executor
@@ -171,28 +170,12 @@ class MainActivity : Activity() {
             is SeekBar -> {
                 view.max = setting.choices.lastIndex
                 view.progress = setting.chosen
-                view.setOnSeekBarChangeListener(
-                    object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(
-                            bar: SeekBar,
-                            progress: Int,
-                            isByPerson: Boolean,
-                        ) = change(setting, progress)
-
-                        override fun onStartTrackingTouch(bar: SeekBar) = Unit
-
-                        override fun onStopTrackingTouch(bar: SeekBar) = Unit
-                    },
-                )
+                view.onChange { change(setting, view.progress) }
             }
 
             is LinearLayout -> {
                 for ((index, name) in setting.choices.withIndex()) {
-                    val circle = ImageView(this)
-                    circle.scaleType = ImageView.ScaleType.CENTER
-                    circle.contentDescription = name
-                    circle.setOnClickListener { change(setting, index) }
-                    view.addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                    view.addCircle(name) { change(setting, index) }
                 }
             }
         }
@@ -626,15 +609,7 @@ class MainActivity : Activity() {
         onChosen: (City) -> Unit,
     ) {
         status.say(R.string.searching)
-        val findOrFail = {
-            try {
-                find()
-            } catch (_: IOException) {
-                null
-            } catch (_: JSONException) {
-                null
-            }
-        }
+        val findOrFail = { orNull(find) }
         searches.runThenShow(findOrFail) { found ->
             status.say(null)
             if (found.isNullOrEmpty()) {

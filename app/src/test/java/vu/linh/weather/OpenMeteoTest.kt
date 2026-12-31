@@ -84,6 +84,39 @@ class OpenMeteoTest {
         assertEquals(26.4, hours.first().temperature, 0.0)
     }
 
+    @Test
+    fun `an hour has the rain, its chance and the gusts that the forecast gives for its end`() {
+        val json = JSONObject(sample("forecast.json"))
+        val hourly = json.getJSONObject("hourly")
+        // The sample starts at 9 AM. From noon to 1 PM it rains, and the sun shines before and after that.
+        for (hour in 0..5) {
+            val isEnd = hour == 4
+            hourly.getJSONArray("weather_code").put(hour, if (isEnd) 63 else 0)
+            hourly.getJSONArray("cloud_cover").put(hour, 0)
+            hourly.getJSONArray("precipitation").put(hour, if (isEnd) 2.0 else 0.0)
+            hourly.getJSONArray("precipitation_probability").put(hour, if (isEnd) 90 else 0)
+            hourly.getJSONArray("wind_gusts_10m").put(hour, if (isEnd) 70 else 10)
+        }
+        val hours = OpenMeteo.parseForecast(json.toString()).hoursFrom(SAMPLE_TIME, 4)
+        assertEquals(listOf(10, 11, 12, 13), hours.map { it.time.hour })
+        assertEquals(
+            listOf(Condition.CLEAR, Condition.CLEAR, Condition.RAIN, Condition.CLEAR),
+            hours.map(Hour::condition),
+        )
+        assertEquals(listOf(0, 0, 90, 0), hours.map(Hour::chanceOfRain))
+        assertEquals(listOf(10.0, 10.0, 70.0, 10.0), hours.map(Hour::gusts))
+    }
+
+    @Test
+    fun `moves the hours and the sun along when the clocks change`() {
+        // Summer time ends in New York on November 1, 2026, and the forecast goes on counting in it.
+        val json = JSONObject(sampleFrom(LocalDate.of(2026, 10, 31)))
+        val weather = OpenMeteo.parseForecast(json.toString())
+        val evening = Instant.parse("2026-11-01T03:30:00Z")
+        assertEquals(listOf(0, 1, 1, 2, 3), weather.hoursFrom(evening, 5).map { it.time.hour })
+        assertEquals(listOf(SUNRISE, SUNRISE.minusHours(1)), weather.daysFrom(SAMPLE_OCTOBER, 2).map(Day::sunrise))
+    }
+
     /** Every hour the same, but for the chance of rain in [everyOther]. */
     private fun sameHours(
         code: Int,
@@ -276,6 +309,7 @@ class OpenMeteoTest {
     }
 
     private companion object {
+        val SAMPLE_OCTOBER: Instant = Instant.parse("2026-10-31T13:00:00Z")
         val SUNRISE: LocalTime = LocalTime.of(7, 17)
         val SUNSET: LocalTime = LocalTime.of(16, 33)
     }

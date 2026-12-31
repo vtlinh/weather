@@ -153,94 +153,55 @@ object WidgetDrawing {
         showClock(context, look, views, clock, clockPlace)
         val forecast = store.shownForecast
         val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
-        val hasWeather = forecast != null && days.isNotEmpty()
-        look.paintBackground(context, views, if (hasWeather) forecast.weatherAt(now) else null, now)
+        val weather = if (days.isEmpty()) null else forecast?.weatherAt(now)
+        look.paintBackground(context, views, weather, now)
         // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
+        val shown = store.shown
         val hasOtherPlaces = store.places.size > 1
         views.setVisible(R.id.next_place, hasOtherPlaces)
-        views.setVisible(R.id.weather, hasWeather)
-        views.setVisible(R.id.message, !hasWeather)
+        views.setVisible(R.id.weather, weather != null)
+        views.setVisible(R.id.message, weather == null)
         val timeline =
-            if (hasWeather && showsHours) {
-                forecast.weather.timelineFrom(
-                    now,
-                    store.hoursShown,
-                    store.hourStep,
-                    store.showsSunTimes,
-                )
-            } else {
+            if (weather == null || !showsHours) {
                 emptyList()
+            } else {
+                weather.timelineFrom(now, store.hoursShown, store.hourStep, store.showsSunTimes)
             }
         views.setVisible(R.id.hours_line, timeline.isNotEmpty())
         views.setVisible(R.id.top_buttons_hours, timeline.isNotEmpty())
-        val shown = store.shown
 
         fun showPlace(name: String) {
             val text = if (hasOtherPlaces) context.getString(R.string.place_of_several, name) else name
             look.setText(context, views, R.id.place, text)
         }
-        if (forecast == null || days.isEmpty()) {
+        if (forecast == null || weather == null) {
             showPlace(shown?.name.orEmpty())
             views.setVisible(R.id.top, hasOtherPlaces || clockPlace != ClockPlace.OFF)
             views.setVisible(R.id.beside, false)
-            val message =
-                when {
-                    shown != null && isRefreshing -> context.getString(R.string.loading_weather, shown.name)
-                    shown != null || store.followsPhone -> context.getString(R.string.no_weather_yet)
-                    else -> context.getString(R.string.tap_to_choose_place)
-                }
-            look.setText(context, views, R.id.message, message)
+            look.setText(context, views, R.id.message, messageFor(context, store, shown, isRefreshing))
             return views
         }
 
-        val staleAfter = store.refreshEvery + REFRESH_MARGIN
-        val isCurrent = Duration.between(forecast.fetchedAt, now) < staleAfter
+        val isCurrent = Duration.between(forecast.fetchedAt, now) < store.refreshEvery + REFRESH_MARGIN
         // Until its own weather is there, the name says whose this is.
         val isOfFavorite = store.isOnlyAtFavorite && forecast.placeName == shown?.name
         val hidesPlace = store.hidesOnlyPlace && isOfFavorite && isCurrent
         showPlace(if (hidesPlace) "" else placeLine(context, forecast, isCurrent, now))
-
-        val unit = store.temperatureUnit
-        val weather = forecast.weatherAt(now)
-        look.setIcon(context, views, R.id.icon, weather.condition, weather.currentMoon(now))
-        val temperature = context.getString(R.string.degrees, unit.degrees(weather.temperature))
-        look.setText(context, views, R.id.temperature, temperature)
-        val temperatureWidth = widthOf(temperature, TEMPERATURE_WEIGHT, "sans-serif-light") * WIDTH_MARGIN
-        views.setImageViewBitmap(R.id.temperature_width, emptyPicture(temperatureWidth, TEMPERATURE_WIDTH_WEIGHT))
-        val warnings = store.warningsFrom(now, shown?.favoriteId)
-        val highlights =
-            if (warnings.isEmpty()) {
-                weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS).joinToString(" · ")
-            } else {
-                warningLine(context, warnings, now, weather.zone)
-            }
-        if (warnings.isEmpty()) {
-            look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
-        } else {
-            look.paintTexts(context, views, R.color.widget_warning, R.color.widget_warning_light, R.id.highlights)
-        }
-        look.setText(context, views, R.id.highlights, highlights)
-        views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
-        val isShort = widthOf(highlights, HIGHLIGHTS_WEIGHT) <= ICON_WEIGHT + temperatureWidth
-        views.setVisible(R.id.highlights_end, isShort)
-        val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
-        views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
-
-        val beside = store.shownBeside.takeIf { clockPlace != ClockPlace.TOP_RIGHT }
-        val besideWeather = beside?.let { store.forecastOf(it.id) }?.takeIf { it.covers(now) }?.weatherAt(now)
-        views.setVisible(R.id.beside, besideWeather != null)
-        if (besideWeather != null) {
-            views.setVisible(R.id.clock_corner_box, false)
-            val degrees = unit.degrees(besideWeather.temperature)
-            val besideText = context.getString(R.string.place_temperature, beside.name, degrees)
-            look.setText(context, views, R.id.beside_temperature, besideText)
-            look.setIcon(context, views, R.id.beside_icon, besideWeather.condition, besideWeather.currentMoon(now))
-        }
-
+        showCurrent(
+            context,
+            look,
+            views,
+            weather,
+            store.warningsFrom(now, shown?.favoriteId),
+            store.temperatureUnit,
+            now,
+        )
+        val showsBeside = clockPlace != ClockPlace.TOP_RIGHT && showBeside(context, look, views, store, now)
+        views.setVisible(R.id.beside, showsBeside)
+        if (showsBeside) views.setVisible(R.id.clock_corner_box, false)
         // Its room goes to the others once it is empty.
         val hasMoreAtTop =
-            besideWeather != null || clockPlace != ClockPlace.OFF ||
-                store.showsRefreshButton || store.showsSettingsButton
+            showsBeside || clockPlace != ClockPlace.OFF || store.showsRefreshButton || store.showsSettingsButton
         views.setVisible(R.id.top, !hidesPlace || hasMoreAtTop)
 
         val dayLine = days.lineFrom(start.day, store.daysPerLine)
@@ -257,29 +218,102 @@ object WidgetDrawing {
             views.setVisible(room, next != null)
             if (next != null) views.onArrow(arrow, next)
         }
+        showArrow(R.id.earlier_days, R.id.earlier_days_room, dayLine.earlier?.let { shownStart.copy(day = it) })
+        showArrow(R.id.later_days, R.id.later_days_room, dayLine.later?.let { shownStart.copy(day = it) })
+        showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
+        showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
 
-        val showsChance = store.showsChanceOfRain
-        val daysWeights = if (showsChance) DAYS_WEIGHTS_WITH_CHANCE else DAYS_WEIGHTS
-        views.setFloat(R.id.days_box, "setWeightSum", daysWeights)
         val hoursWidth = width - SIDES
+        showDays(context, look, views, weather.moonAt(now), dayLine.shown, store, hoursWidth * DAYS_SHARE, onDay)
+        // Where the chance of rain goes, a sunset has its name. Level on every part of the timeline.
+        val hasChanceRow = store.showsChanceOfRain || timeline.any { it is SunEvent }
+        showTimeline(context, look, views, weather, hourLine.shown, store, hasChanceRow, hoursWidth)
+        return views
+    }
+
+    /** What stands in the place of the weather while there is none. */
+    private fun messageFor(
+        context: Context,
+        store: WeatherStore,
+        shown: WidgetPlace?,
+        isRefreshing: Boolean,
+    ): String =
+        when {
+            shown != null && isRefreshing -> context.getString(R.string.loading_weather, shown.name)
+            shown != null || store.followsPhone -> context.getString(R.string.no_weather_yet)
+            else -> context.getString(R.string.tap_to_choose_place)
+        }
+
+    /** Shows the weather there is now, and below it the [warnings] or else what is unusual about it. */
+    private fun showCurrent(
+        context: Context,
+        look: WidgetLook,
+        views: RemoteViews,
+        weather: Weather,
+        warnings: List<Warning>,
+        unit: TemperatureUnit,
+        now: Instant,
+    ) {
+        look.setIcon(context, views, R.id.icon, weather.condition, weather.currentMoon(now))
+        val temperature = context.getString(R.string.degrees, unit.degrees(weather.temperature))
+        look.setText(context, views, R.id.temperature, temperature)
+        val temperatureWidth = widthOf(temperature, TEMPERATURE_WEIGHT, "sans-serif-light") * WIDTH_MARGIN
+        views.setImageViewBitmap(R.id.temperature_width, emptyPicture(temperatureWidth, TEMPERATURE_WIDTH_WEIGHT))
+        val highlights =
+            if (warnings.isEmpty()) {
+                look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
+                weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS).joinToString(" · ")
+            } else {
+                look.paintTexts(context, views, R.color.widget_warning, R.color.widget_warning_light, R.id.highlights)
+                warningLine(context, warnings, now, weather.zone)
+            }
+        look.setText(context, views, R.id.highlights, highlights)
+        views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
+        val isShort = widthOf(highlights, HIGHLIGHTS_WEIGHT) <= ICON_WEIGHT + temperatureWidth
+        views.setVisible(R.id.highlights_end, isShort)
+        val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
+        views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
+    }
+
+    /** Fills the top right with the weather at a favorite. False when the person wants none there now, or it isn't known. */
+    private fun showBeside(
+        context: Context,
+        look: WidgetLook,
+        views: RemoteViews,
+        store: WeatherStore,
+        now: Instant,
+    ): Boolean {
+        val favorite = store.shownBeside ?: return false
+        val weather = store.forecastOf(favorite.id)?.takeIf { it.covers(now) }?.weatherAt(now) ?: return false
+        val degrees = store.temperatureUnit.degrees(weather.temperature)
+        val text = context.getString(R.string.place_temperature, favorite.name, degrees)
+        look.setText(context, views, R.id.beside_temperature, text)
+        look.setIcon(context, views, R.id.beside_icon, weather.condition, weather.currentMoon(now))
+        return true
+    }
+
+    /** Fills the line of days, which is [width] wide, with [shown]. */
+    private fun showDays(
+        context: Context,
+        look: WidgetLook,
+        views: RemoteViews,
+        moon: Moon,
+        shown: List<Day>,
+        store: WeatherStore,
+        width: Float,
+        onDay: RemoteViews.(column: Int, day: Day) -> Unit,
+    ) {
+        val showsChance = store.showsChanceOfRain
+        views.setFloat(R.id.days_box, "setWeightSum", if (showsChance) DAYS_WEIGHTS_WITH_CHANCE else DAYS_WEIGHTS)
         views.removeAllViews(R.id.days)
-        dayLine.shown.forEach { day ->
+        for (day in shown) {
             // Also before the first, which stands beside the current weather.
-            views.addGaps(context, R.id.days, gapsFor(hoursWidth * DAYS_SHARE, dayLine.shown.size, dayLine.shown.size))
-            val column = drawDay(context, look, day, weather.moonAt(now), unit)
+            views.addGaps(context, R.id.days, gapsFor(width, shown.size, shown.size))
+            val column = drawDay(context, look, day, moon, store.temperatureUnit)
             column.onDay(R.id.column, day)
             if (showsChance) column.showChance(context, look, R.string.percent, day.chanceOfRain)
             views.addView(R.id.days, column)
         }
-        showArrow(R.id.earlier_days, R.id.earlier_days_room, dayLine.earlier?.let { shownStart.copy(day = it) })
-        showArrow(R.id.later_days, R.id.later_days_room, dayLine.later?.let { shownStart.copy(day = it) })
-
-        // Where the chance of rain goes, a sunset has its name. Level on every part of the timeline.
-        val hasChanceRow = showsChance || timeline.any { it is SunEvent }
-        showTimeline(context, look, views, weather, hourLine.shown, store, hasChanceRow, hoursWidth)
-        showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
-        showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
-        return views
     }
 
     private fun showClock(

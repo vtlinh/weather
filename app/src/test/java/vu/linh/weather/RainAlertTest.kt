@@ -46,8 +46,8 @@ class RainAlertTest {
         val hourly = json.getJSONObject("hourly")
         val count = hourly.getJSONArray("time").length()
 
-        // The sample starts at 9 AM.
-        fun byHour(value: (Int?) -> Number) = JSONArray(List(count) { value(codes.toMap()[it + 9]) })
+        // The sample starts at 9 AM, and what falls until 10 AM has the time 10 AM.
+        fun byHour(value: (Int?) -> Number) = JSONArray(List(count) { value(codes.toMap()[it + 8]) })
         hourly.put("weather_code", byHour { it ?: 0 })
         hourly.put("precipitation", byHour { if (it == null) 0.0 else 1.0 })
         hourly.put("precipitation_probability", byHour { if (it == null) 0 else chance })

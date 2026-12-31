@@ -32,11 +32,11 @@ class CapFeedsTest {
     ): List<Warning> {
         asked.clear()
         val feeds =
-            CapFeeds(cache.root) { url ->
+            CapFeeds(cache.root, country, language, at) { url ->
                 asked += url
                 answers[url] ?: throw IOException("$url is down")
             }
-        return feeds.warningsAt(place, country, language, at)
+        return feeds.warningsAt(place)
     }
 
     private fun publish(vararg messages: String) {

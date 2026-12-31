@@ -53,7 +53,12 @@ object WeatherStations {
     /** From the codes for weather, such as "-RA" for light rain, and for cloud cover. */
     private fun conditionOf(report: JSONObject): Condition? {
         // "VC" is weather in the vicinity, which isn't at the station.
-        val weather = report.text("wxString").split(" ").filterNot { it.startsWith("VC") }
+        val weather =
+            report
+                .text("wxString")
+                .orEmpty()
+                .split(" ")
+                .filterNot { it.startsWith("VC") }
 
         fun sees(vararg codes: String) = weather.any { group -> codes.any { it in group } }
         val clouds = report.optJSONArray("clouds") ?: JSONArray()
@@ -70,7 +75,4 @@ object WeatherStations {
             else -> null
         }
     }
-
-    /** Not optString: it reads a JSON null as the word "null". */
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else getString(key)
 }

@@ -47,9 +47,8 @@ class SkyTest {
         gusts: Int = 10,
     ) {
         val json =
-            sample("forecast.json")
-                .replace("\"is_day\": 1", "\"is_day\": ${if (isDay) 1 else 0}")
-                .replace(Regex("(\"wind_gusts_10m\": \\[)[^]]*]")) { match ->
+            sampleBy(isDay)
+                .replace(Regex("(\"wind_gusts_10m\":\\[)[^]]*]")) { match ->
                     val count = match.value.count { it == ',' } + 1
                     match.groupValues[1] + List(count) { gusts }.joinToString() + "]"
                 }

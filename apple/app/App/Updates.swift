@@ -66,6 +66,7 @@ final class Updates: ObservableObject {
                 let folder = try FileManager.default.url(
                     for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true
                 )
+                defer { [zip, folder].forEach { try? FileManager.default.removeItem(at: $0) } }
                 try await run("/usr/bin/ditto", "-xk", zip.path, folder.path)
                 let new = folder.appendingPathComponent("Weather.app")
                 // Also when the download was cut short.

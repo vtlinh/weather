@@ -80,52 +80,27 @@ object WeatherGov {
             throw org.json.JSONException("Unknown time in the forecast", e)
         }
 
+    private val ICE = Regex("\\bice\\b")
+
+    /** What makes rain light. */
+    private val LIGHT = arrayOf("light", "chance", "isolated", "scattered", "intermittent", "periods")
+
     /** From words such as "Slight Chance Light Rain". Null for those without an icon here, such as "Haze". */
     fun conditionOf(words: String): Condition? {
-        fun says(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(words)
+        val text = words.lowercase()
+
+        fun says(vararg parts: String) = parts.any { it in text }
         return when {
-            says("thunder|t-storm") -> {
-                Condition.THUNDERSTORM
-            }
-
-            says("snow|sleet|flurries|wintry|blizzard|\\bice\\b") -> {
-                Condition.SNOW
-            }
-
-            says("drizzle|sprinkles") -> {
-                Condition.LIGHT_RAIN
-            }
-
-            says("rain|showers") -> {
-                if (says(
-                        "light|chance|isolated|scattered|intermittent|periods",
-                    )
-                ) {
-                    Condition.LIGHT_RAIN
-                } else {
-                    Condition.RAIN
-                }
-            }
-
-            says("fog") -> {
-                Condition.FOG
-            }
-
-            says("partly") -> {
-                Condition.PARTLY_CLOUDY
-            }
-
-            says("cloudy|overcast") -> {
-                Condition.CLOUDY
-            }
-
-            says("sunny|clear|fair") -> {
-                Condition.CLEAR
-            }
-
-            else -> {
-                null
-            }
+            says("thunder", "t-storm") -> Condition.THUNDERSTORM
+            says("snow", "sleet", "flurries", "wintry", "blizzard") || ICE in text -> Condition.SNOW
+            says("drizzle", "sprinkles") -> Condition.LIGHT_RAIN
+            says("rain", "showers") && says(*LIGHT) -> Condition.LIGHT_RAIN
+            says("rain", "showers") -> Condition.RAIN
+            says("fog") -> Condition.FOG
+            says("partly") -> Condition.PARTLY_CLOUDY
+            says("cloudy", "overcast") -> Condition.CLOUDY
+            says("sunny", "clear", "fair") -> Condition.CLEAR
+            else -> null
         }
     }
 }

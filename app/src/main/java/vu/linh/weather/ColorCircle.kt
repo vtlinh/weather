@@ -5,6 +5,20 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
+import android.widget.ImageView
+import android.widget.LinearLayout
+
+/** Adds an empty circle beside the others, for a color with this [name]. */
+fun LinearLayout.addCircle(
+    name: CharSequence,
+    onTap: () -> Unit,
+) {
+    val circle = ImageView(context)
+    circle.scaleType = ImageView.ScaleType.CENTER
+    circle.contentDescription = name
+    circle.setOnClickListener { onTap() }
+    addView(circle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+}
 
 /** A color to choose. The chosen one has a ring, with a gap between them, because the two can have the same color. */
 fun colorCircle(
