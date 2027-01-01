@@ -100,12 +100,6 @@ jobs:
           key: konan-${{ hashFiles('apple/build.gradle.kts') }}
       - name: Test
         run: ./gradlew -p apple macosArm64Test
-      - name: Compare
-        run: |
-          git worktree add /tmp/old origin/main
-          (cd /tmp/old && ./gradlew -p apple macosArm64Test)
-          echo "COMPARED $(ls apple/build/pictures | wc -l) with $(ls /tmp/old/apple/build/pictures | wc -l)"
-          diff -rq /tmp/old/apple/build/pictures apple/build/pictures | sed 's/^/COMPARED /' || true
       - name: Build
         run: |
           brew install --quiet xcodegen
