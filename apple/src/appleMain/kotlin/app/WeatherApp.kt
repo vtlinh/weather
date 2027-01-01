@@ -57,19 +57,16 @@ enum class Part {
 
 /**
  * All that the Mac app and its widget do with the shared code. What it knows is in the folder [data], and the Android app's
- * resources are in the folder [resources]. What asks the internet blocks, and should run once at a time. Times are in
- * seconds since 1970.
+ * resources are in the folder [resources]. What asks the internet blocks. [refreshWeather] and [moveTo] should run one at
+ * a time, and so should [refreshWarnings]. Times are in seconds since 1970.
  */
 class WeatherApp(
     private val data: String,
     private val resources: String,
 ) {
-    private val context get() = contextFor(density = 2f, isNight = true)
-    internal val store get() = WeatherStore(context)
-
-    init {
-        File(data).mkdirs()
-    }
+    /** For all but drawing, which also depends on the screen. */
+    private val context = contextFor(density = 1f, isNight = true)
+    internal val store = WeatherStore(context)
 
     private fun contextFor(
         density: Float,
@@ -92,19 +89,21 @@ class WeatherApp(
     val designWidth: Double get() = maxOf(MIN_WIDTH, WidgetDrawing.roomyWidth(context).toDouble())
 
     /** One of the Android app's texts. */
-    fun text(name: String): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1)
+    fun text(name: String): String = context.getString(textNumberOf(name))
 
     /** One that has a place for a [value]. */
     fun text(
         name: String,
         value: String,
-    ): String = context.getString(RESOURCE_NAMES.indexOf("string/$name") + 1, value)
+    ): String = context.getString(textNumberOf(name), value)
+
+    private fun textNumberOf(name: String) = context.resources.numberOf("string/$name")
 
     /** What each version brought: see [Release.list]. [published] is the newest version's `version.json`, if known. */
     fun releases(
         installed: String,
         published: String?,
-    ): List<Release> = Release.list(installed, published?.let { JSONObject(it).optJSONArray("releases")?.toString() })
+    ): List<Release> = Release.list(installed, published?.let { JSONObject(it).getJSONArray("releases").toString() })
 
     fun followLocation() = store.followPhone()
 
@@ -127,14 +126,15 @@ class WeatherApp(
     fun search(text: String): List<City>? =
         orNull { findCitiesOrAddresses(text, ::httpGet) { findAddresses(context, it) } }
 
-    /** Takes in where the Mac is. False when that place has no name yet, or no weather: trying again may help. */
+    /** Takes in where the Mac is, unless that place has no name yet, or no weather. */
     fun moveTo(
         latitude: Double,
         longitude: Double,
-    ): Boolean =
-        WeatherUpdater.followPhone(context, ::httpGet) {
+    ) {
+        WeatherUpdater.followPhone(context) {
             placeNameAt(context, Spot(latitude, longitude), ::httpGet)?.at(latitude, longitude)
         }
+    }
 
     /** False when some of it could not be fetched. */
     fun refreshWeather(): Boolean = WeatherUpdater.refresh(context)
@@ -152,6 +152,13 @@ class WeatherApp(
 
     /** What the settings show, in the order of the Android app's. */
     fun settings(): List<SettingsSection> = SettingsForm(context, store).sections()
+
+    /** What the widget begins with after a click that does this [action]. Null unless it was on an arrow. */
+    fun startAfter(action: String): Start? {
+        if (!action.startsWith(TURN)) return null
+        val (day, hour) = action.removePrefix(TURN).split('/').map(String::toInt)
+        return Start(day, hour)
+    }
 
     /** Null without any weather. */
     fun summary(
@@ -174,8 +181,8 @@ class WeatherApp(
     }
 
     /**
-     * The widget as it is at a [time], [width] and [height] dp large, with [scale] pixels for each. [firstDay] and
-     * [firstHour] say what its lines begin with: see [Start].
+     * The widget as it is at a [time], [width] and [height] dp large, with [scale] pixels for each. [start] says what its
+     * lines begin with.
      */
     @OptIn(NativeRuntimeApi::class)
     fun draw(
@@ -184,14 +191,13 @@ class WeatherApp(
         height: Double,
         scale: Double,
         isNight: Boolean,
-        firstDay: Int,
-        firstHour: Int,
+        start: Start,
         part: Part,
     ): Picture {
         val context = contextFor(scale.toFloat(), isNight)
         // Behind its widgets Apple puts one color, on which light texts could not be read.
         val look = store.look.copy(transparency = 0)
-        val root = widget(context, time, width, height, Start(firstDay, firstHour), look)
+        val root = widget(context, time, width, height, start, look)
         if (part != Part.ALL) {
             root.children.retainAll { (it.id == R.id.background_layers) == (part == Part.BACKGROUND) }
         }
@@ -215,13 +221,12 @@ class WeatherApp(
         height: Double,
         scale: Double,
         isNight: Boolean,
-        firstDay: Int,
-        firstHour: Int,
+        start: Start,
         mayMove: Boolean,
         isRefreshing: Boolean,
     ): Drawing {
         val context = contextFor(scale.toFloat(), isNight, mayMove)
-        val root = widget(context, time, width, height, Start(firstDay, firstHour), store.look, isRefreshing)
+        val root = widget(context, time, width, height, start, store.look, isRefreshing)
         root.layOut((width * scale).toFloat(), (height * scale).toFloat())
         val drawing = Drawing(root.layers(), root.clickAreas(), root.texts().joinToString(", "))
         // Kotlin doesn't know how much memory pictures take, and would keep them for long.
@@ -248,10 +253,10 @@ class WeatherApp(
                 showsHours,
                 look,
                 width.toFloat(),
-            ) { arrow, next -> setClick(arrow, "turn/${next.day}/${next.hour}") }
-        views.setClick(R.id.next_place, "next_place")
-        views.setClick(R.id.refresh, "refresh")
-        views.setClick(R.id.open_settings, "settings")
+            ) { arrow, next -> setClick(arrow, "$TURN${next.day}/${next.hour}") }
+        views.setClick(R.id.next_place, NEXT_PLACE)
+        views.setClick(R.id.refresh, REFRESH)
+        views.setClick(R.id.open_settings, SETTINGS)
         return views.inflate(context)
     }
 
@@ -267,12 +272,20 @@ class WeatherApp(
             )
         }
 
-    private companion object {
+    /** The actions of what can be clicked. */
+    companion object {
+        const val NEXT_PLACE = "next_place"
+        const val REFRESH = "refresh"
+        const val SETTINGS = "settings"
+
+        /** What that of an arrow begins with, before the day and the hour that it leads to. */
+        private const val TURN = "turn/"
+
         /** In pixels, two for each point: as large as the menu bar's other icons look. */
-        const val MENU_ICON = 40
+        private const val MENU_ICON = 40
 
         /** In dp. */
-        const val MIN_WIDTH = 440.0
+        private const val MIN_WIDTH = 440.0
     }
 }
 

@@ -16,7 +16,7 @@ internal object System {
     fun nanoTime(): Long = start.elapsedNow().inWholeNanoseconds
 }
 
-/** Does nothing, because the app fetches one thing after the other. */
+/** Does nothing: see [OneAtATime]. */
 internal annotation class Synchronized
 
 internal fun String.toByteArray(): ByteArray = encodeToByteArray()

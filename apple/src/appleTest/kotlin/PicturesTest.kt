@@ -8,9 +8,11 @@ import kotlinx.cinterop.toKString
 import platform.Foundation.NSData
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
+import platform.Foundation.create
 import platform.Foundation.writeToFile
 import platform.posix.getenv
 import java.io.File
+import java.io.toText
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
@@ -53,10 +55,12 @@ class PicturesTest {
         width: Double = 384.0,
         height: Double = 220.0,
         isNight: Boolean = true,
-        firstDay: Int = 0,
-        firstHour: Int = 0,
+        start: Start = Start(),
         part: Part = Part.ALL,
-    ): Picture = app.draw(time, width, height, 2.0, isNight, firstDay, firstHour, part).also { it.png.save(name) }
+    ): Picture = app.draw(time, width, height, 2.0, isNight, start, part).also { it.png.save(name) }
+
+    private fun layers(mayMove: Boolean): List<Layer> =
+        app.drawLayers(time, 384.0, 220.0, 2.0, true, Start(), mayMove, isRefreshing = false).layers
 
     @Test
     fun showsThePlaceTheCurrentWeatherAndThreeDays() {
@@ -75,11 +79,11 @@ class PicturesTest {
         store.showsRefreshButton = true
         store.showsSettingsButton = true
         val clicks = draw("everything").clicks.map { it.action }
-        assertContains(clicks, "refresh")
-        assertContains(clicks, "settings")
-        assertEquals(2, clicks.count { it.startsWith("turn/") }, clicks.toString())
-        val turned = draw("everything-turned", firstDay = 2, firstHour = 5).clicks
-        assertEquals(4, turned.count { it.action.startsWith("turn/") })
+        assertContains(clicks, WeatherApp.REFRESH)
+        assertContains(clicks, WeatherApp.SETTINGS)
+        assertEquals(setOf(Start(day = 3), Start(hour = 6)), clicks.mapNotNull(app::startAfter).toSet())
+        val turned = draw("everything-turned", start = Start(day = 2, hour = 5)).clicks
+        assertEquals(4, turned.mapNotNull { app.startAfter(it.action) }.size)
         draw("everything-medium", 329.0, 155.0)
         draw("everything-large", 329.0, 345.0)
         draw("everything-content", part = Part.CONTENT)
@@ -118,20 +122,7 @@ class PicturesTest {
         for (condition in Condition.entries) {
             for (hours in listOf(3L, 14L)) {
                 seed(SAMPLE_TIME.plus(Duration.ofHours(hours)), condition)
-                val layers =
-                    app
-                        .drawLayers(
-                            time,
-                            384.0,
-                            220.0,
-                            2.0,
-                            true,
-                            0,
-                            0,
-                            mayMove = true,
-                            isRefreshing = false,
-                        ).layers
-                val moving = layers.flatMap { it.withInner() }.mapNotNull { it.movement }
+                val moving = layers(mayMove = true).flatMap { it.withInner() }.mapNotNull { it.movement }
                 assertTrue(moving.isNotEmpty(), condition.name)
                 assertTrue(
                     moving.all { movement ->
@@ -143,9 +134,15 @@ class PicturesTest {
                 )
             }
         }
-        val still = app.drawLayers(time, 384.0, 220.0, 2.0, true, 0, 0, mayMove = false, isRefreshing = false).layers
-        assertEquals(1, still.size)
-        assertNull(still.single().movement)
+        assertNull(layers(mayMove = false).single().movement)
+    }
+
+    @Test
+    fun turnsTheSunAroundTheTopRightCorner() {
+        store.look = store.look.copy(sky = SkyBackground.MOVING)
+        seed(SAMPLE_TIME.plus(Duration.ofHours(3)), Condition.CLEAR)
+        val sun = layers(mayMove = true).flatMap { it.withInner() }.first { it.width == 480.0 }
+        assertEquals(384.0 to 0.0, sun.x + sun.width / 2 to sun.y + sun.height / 2)
     }
 
     @Test
@@ -252,7 +249,9 @@ class PicturesTest {
     }
 
     @Test
-    fun knowsJavaDatesAndTexts() {
+    fun readsTextsAsJavaDoes() {
+        // "A", a letter that isn't in UTF-8, and "B".
+        assertEquals("A\uFFFDB", NSData.create("QelC", 0u)?.toText())
         assertEquals("a%2Cb+c", java.net.URLEncoder.encode("a,b c", "UTF-8"))
         assertEquals("40.7", "%.1f".format(Locale.ROOT, 40.71))
     }

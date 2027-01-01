@@ -77,33 +77,31 @@ internal class Layers(
         private val margin = MARGIN * density
         private val left = floor(place.left - margin)
         private val top = floor(place.top - margin)
-        private val bitmap by lazy {
-            val width = ceil(place.right + margin - left).toInt()
-            val height = ceil(place.bottom + margin - top).toInt()
-            isDrawn = true
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        }
-        private var isDrawn = false
+        private val bitmap =
+            lazy {
+                val width = ceil(place.right + margin - left).toInt()
+                val height = ceil(place.bottom + margin - top).toInt()
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            }
 
         /** What [draw] draws, moved by [x] and [y]. */
         fun draw(
             x: Float,
             y: Float,
             draw: (Canvas) -> Unit,
-        ) = Canvas(bitmap).run {
+        ) = Canvas(bitmap.value).run {
             saved {
                 translate(x - left, y - top)
                 draw(this)
             }
         }
 
-        fun toLayer(): Layer? =
-            if (isDrawn) {
-                val place = RectF(left, top, left + bitmap.width, top + bitmap.height)
-                Layer(place, density, picture = bitmap)
-            } else {
-                null
-            }
+        /** Null when nothing was drawn. */
+        fun toLayer(): Layer? {
+            if (!bitmap.isInitialized()) return null
+            val picture = bitmap.value
+            return Layer(RectF(left, top, left + picture.width, top + picture.height), density, picture = picture)
+        }
     }
 
     private companion object {

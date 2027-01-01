@@ -10,7 +10,6 @@ import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.languageCode
-import platform.Foundation.preferredLanguages
 import java.time.Instant
 
 class Locale internal constructor(

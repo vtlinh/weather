@@ -15,11 +15,12 @@ final class Updates: ObservableObject {
     @Published private var published: String?
     @Published private(set) var isInstalling = false
 
-    private let installed = Bundle.main.infoDictionary!
+    private let installed = Version(
+        versionCode: Int(Bundle.main.infoDictionary!["CFBundleVersion"] as! String)!,
+        versionName: Bundle.main.infoDictionary!["CFBundleShortVersionString"] as! String
+    )
 
-    var installedText: String {
-        weather.text(name: "version", value: installed["CFBundleShortVersionString"] as! String)
-    }
+    var installedText: String { weather.text(name: "version", value: installed.versionName) }
 
     /// What each version brought, newest first.
     var releases: [Release] {
@@ -30,11 +31,11 @@ final class Updates: ObservableObject {
     /// A new issue on GitHub, which says at its end what the person has.
     var featureRequest: URL {
         let system = ProcessInfo.processInfo.operatingSystemVersion
-        let version = installed["CFBundleShortVersionString"] as! String
         var issue = URLComponents(string: "https://github.com/vtlinh/weather/issues/new")!
         issue.queryItems = [
             URLQueryItem(
-                name: "body", value: "\n\nMac, macOS \(system.majorVersion).\(system.minorVersion), version \(version)"
+                name: "body",
+                value: "\n\nMac, macOS \(system.majorVersion).\(system.minorVersion), version \(installed.versionName)"
             )
         ]
         return issue.url!
@@ -51,9 +52,8 @@ final class Updates: ObservableObject {
             guard let (data, _) = try? await URLSession.shared.data(for: request),
                 let newest = try? JSONDecoder().decode(Version.self, from: data)
             else { return }
-            let isNew = newest.versionCode > Int(installed["CFBundleVersion"] as! String) ?? 0
             published = String(decoding: data, as: UTF8.self)
-            ready = isNew ? newest : nil
+            ready = newest.versionCode > installed.versionCode ? newest : nil
         }
     }
 

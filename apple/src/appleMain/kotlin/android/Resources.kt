@@ -22,7 +22,7 @@ class Resources(
     /** By type and name, such as "color/widget_text". */
     private val values: Map<String, Element> by lazy {
         listOf("strings", "brand", "icon_packs", "styles")
-            .map { parseXml(File(folder, "values/$it.xml").readText()) }
+            .map { read("values/$it") }
             .flatMap(Element::children)
             .associateBy {
                 it.tagName.replace("string-array", "array") + "/" + it.getAttribute("name").replace('.', '_')
@@ -80,14 +80,15 @@ class Resources(
 
     internal fun layoutOf(id: Int): Element {
         val name = nameOf(id).substringAfter('/')
-        return layouts.getOrPut(name) { parseXml(File(folder, "layout/$name.xml").readText()) }
+        return layouts.getOrPut(name) { read("layout/$name") }
     }
 
-    internal fun animationOf(name: String) =
-        Animation(parseXml(File(folder, "${name.removePrefix("@")}.xml").readText()), this)
+    internal fun animationOf(name: String) = Animation(read(name), this)
 
-    internal fun interpolatorOf(name: String): Element =
-        parseXml(File(folder, "${name.removePrefix("@")}.xml").readText())
+    internal fun interpolatorOf(name: String): Element = read(name)
+
+    /** From "@anim/name" or "anim/name". */
+    private fun read(name: String): Element = parseXml(File(folder, "${name.removePrefix("@")}.xml"))
 
     /** With the attributes of its style and of what that builds on, where [element] has none of its own. */
     internal fun attributesOf(element: Element): Map<String, String> {
