@@ -75,7 +75,10 @@ object Photon {
                 val properties = town.getJSONObject("properties")
                 // Not the country's name, which the phone can have in another language.
                 properties.text("name") == name.city &&
-                    properties.text("countrycode").equals(name.countryCode, ignoreCase = true)
+                    (
+                        name.countryCode == null ||
+                            name.countryCode.equals(properties.text("countrycode"), ignoreCase = true)
+                    )
             }.map { positionOf(it).metersTo(spot) }
 
     /** For the cities, towns and villages within 50 miles, the closest first. */

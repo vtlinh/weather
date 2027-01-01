@@ -6,9 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -100,6 +102,20 @@ class OneAtATimeTest {
         assertTrue(cleaned.await(10, TimeUnit.SECONDS))
         assertTrue("a new one afterwards", runs.run(null) { true })
         callers.shutdown()
+    }
+
+    @Test
+    fun `what was given up asks the internet for nothing more`() {
+        val runs = OneAtATime(Duration.ofMillis(300))
+        val ended = LinkedBlockingQueue<Result<String>>()
+        val work = {
+            val stopAt = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+            while (!Thread.currentThread().isInterrupted && System.nanoTime() < stopAt) Thread.onSpinWait()
+            ended += runCatching { orNull { httpGet("http://localhost:1") }.orEmpty() }
+            true
+        }
+        assertFalse(runs.run(null, work))
+        assertTrue(ended.poll(10, TimeUnit.SECONDS)?.exceptionOrNull() is CancellationException)
     }
 
     @Test

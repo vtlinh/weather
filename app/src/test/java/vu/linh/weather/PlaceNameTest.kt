@@ -199,6 +199,8 @@ class PlaceNameTest {
         val fromPhone = address("Leiria", "Leiria").apply { countryName = "Portugal (in another language)" }
         fromPhone.countryCode = "PT"
         assertEquals("the phone says it, too", "Batalha, Portugal", named(far, here = listOf(fromPhone)))
+        fromPhone.countryCode = null
+        assertEquals("without the country's code", "Batalha, Portugal", named(far, here = listOf(fromPhone)))
         assertEquals("11 km away", "Leiria, Portugal", named(townAt(40.1, "Leiria")))
         assertEquals("no such town", "Leiria, Portugal", named(none))
         assertEquals("only a part of the city", "Leiria, Portugal", named(far, town = none))
