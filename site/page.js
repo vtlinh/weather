@@ -1,6 +1,6 @@
 import { drawSkyline } from "./skyline.js";
 import { weatherTheGlass } from "./glass.js";
-import { LABELS, newYorkWeather, ONLY_POSSIBLE, sunHeight } from "./weather.js";
+import { LABELS, newYorkWeather, sunHeight } from "./weather.js";
 import { SAMPLE } from "./sample.js";
 import { showWidget } from "./widget.js";
 
@@ -24,19 +24,22 @@ const prefersStill = matchMedia("(prefers-reduced-motion: reduce)");
 
 // To see another weather than New York has now: ?sky=snow, and &sun=-20 for the sun's height in degrees.
 const asked = new URLSearchParams(location.search);
-const askedSky = Object.keys(LABELS).find((sky) => sky === asked.get("sky") && !ONLY_POSSIBLE.includes(sky));
-const sunNow = () => (asked.has("sun") ? Number(asked.get("sun")) || 0 : sunHeight(new Date()));
+const askedSky = asked.get("sky");
+const sunNow = () => Number(asked.get("sun") ?? sunHeight(Date.now()));
 
 // Until New York's weather is here, that of the sample.
 let condition = askedSky ?? SAMPLE.now.condition;
 let stop = () => {};
+let drawnWidth;
+let drawnHeight;
 
 function draw() {
   stop();
+  [drawnWidth, drawnHeight] = [glass.clientWidth, glass.clientHeight];
   const scale = Math.min(devicePixelRatio, 2);
   for (const canvas of [scene, glass]) {
-    canvas.width = Math.round(canvas.clientWidth * scale);
-    canvas.height = Math.round(canvas.clientHeight * scale);
+    canvas.width = Math.round(drawnWidth * scale);
+    canvas.height = Math.round(drawnHeight * scale);
   }
   drawSkyline(scene, condition, sunNow());
   stop = weatherTheGlass(glass, scene, flash, condition, prefersStill.matches);
@@ -76,13 +79,9 @@ new ResizeObserver(() => {
   clearTimeout(resized);
   // A phone's browser changes the height a little while its address bar slides away: the canvases stretch for that.
   resized = setTimeout(() => {
-    const isNewWidth = Math.abs(glass.clientWidth - lastSize[0]) > 1;
-    if (!isNewWidth && Math.abs(glass.clientHeight - lastSize[1]) < 120) return;
-    lastSize = [glass.clientWidth, glass.clientHeight];
-    draw();
+    if (glass.clientWidth !== drawnWidth || Math.abs(glass.clientHeight - drawnHeight) >= 120) draw();
   }, 150);
 }).observe(city);
-let lastSize = [glass.clientWidth, glass.clientHeight];
 prefersStill.addEventListener("change", draw);
 
 draw();

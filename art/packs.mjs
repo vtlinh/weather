@@ -1,7 +1,7 @@
 // The look of each pack. A vector pack is a list of shapes per part, a picture pack a piece of SVG.
 import {
-  around, arcOutside, BACK_CLOUD, circle, CLOUD, cloudOutside, cloudPath, drop, HIGH_CLOUD, isInCloud, line, rays,
-  raysOutside, SMALL_SUN, streak, SUN,
+  around, arcOutside, BACK_CLOUD, circle, CLOUD, cloudOutside, cloudPath, disc, drop, GAP, HIGH_CLOUD, isInCloud, line,
+  rays, raysOutside, SMALL_SUN, streak, SUN,
 } from "./shapes.mjs";
 
 /** In the order of IconPart. */
@@ -81,8 +81,8 @@ function classic(isLight) {
   const mist = isLight ? "#7796B9" : "#A9BDD3";
   return {
     sun_rays: [{ d: rays(SUN, 15.4, 20.35), stroke: sun, width: 2.42 }],
-    sun: [{ d: circle(24, 24, 10.45), fill: sun }],
-    ...behind([{ d: rays(SMALL_SUN, 8.68, 11.47), stroke: sun, width: 1.36 }], [{ d: circle(34.5, 13.5, 5.89), fill: sun }]),
+    sun: [{ d: disc(SUN, 10.45), fill: sun }],
+    ...behind([{ d: rays(SMALL_SUN, 8.68, 11.47), stroke: sun, width: 1.36 }], [{ d: disc(SMALL_SUN, 5.89), fill: sun }]),
     moon: [
       { d: circle(...MOON), fill: isLight ? "#E0B04A" : "#F3E3B0" },
       { d: balls(SEAS), fill: "#000000", alpha: 0.14 },
@@ -107,6 +107,13 @@ function classic(isLight) {
 /** The same sun behind either cloud, which hides what is behind it. */
 const behind = (small_rays, small_sun) => ({ small_rays, small_sun, possible_rays: small_rays, possible_sun: small_sun });
 
+/** The sun behind each cloud, cut off where that begins, as [cut] draws its rays and itself behind the cloud it is given. */
+const cutOff = (cut) => {
+  const [small_rays, small_sun] = cut(CLOUD);
+  const [possible_rays, possible_sun] = cut(HIGH_CLOUD);
+  return { small_rays, small_sun, possible_rays, possible_sun };
+};
+
 /** One flat color each, and a sun with a halo instead of rays. */
 function simple(isLight) {
   const cloud = isLight ? "#8FA9C6" : "#E4ECF5";
@@ -115,9 +122,9 @@ function simple(isLight) {
   const wide = { base: 41, circles: [[11, 32, 9], [23, 26.5, 12], [32.5, 33.5, 7.5]] };
   const wideHigh = { base: 29, circles: [[11.5, 21.5, 7.5], [20.5, 17.5, 10], [30.5, 22.8, 6.2]] };
   return {
-    sun_rays: [{ d: circle(24, 24, 20), fill: sun, alpha: 0.32 }],
-    sun: [{ d: circle(24, 24, 14), fill: sun }],
-    ...behind([{ d: circle(34.5, 13.5, 12.6), fill: sun, alpha: 0.32 }], [{ d: circle(34.5, 13.5, 9), fill: sun }]),
+    sun_rays: [{ d: disc(SUN, 20), fill: sun, alpha: 0.32 }],
+    sun: [{ d: disc(SUN, 14), fill: sun }],
+    ...behind([{ d: disc(SMALL_SUN, 12.6), fill: sun, alpha: 0.32 }], [{ d: disc(SMALL_SUN, 9), fill: sun }]),
     moon: [
       { d: circle(...MOON), fill: isLight ? "#E5B544" : "#FFE9A8" },
       { d: balls(SEAS), fill: "#000000", alpha: 0.12 },
@@ -134,23 +141,16 @@ function simple(isLight) {
 
 /** Lines only. One doesn't see through a cloud, so what is behind it ends at it. */
 const outlined = ({ width, sun, cloud, back, rain, snow, bolt }) => {
-  const gap = 2.4;
   const stroke = (d, color) => [{ d, stroke: color, width }];
-  const hidden = (front) => [
-    stroke(raysOutside(SMALL_SUN, 9.8, 12.6, front, gap), sun),
-    stroke(arcOutside([34.5, 13.5, 7.2], front, gap), sun),
-  ];
-  const [small_rays, small_sun] = hidden(CLOUD);
-  const [possible_rays, possible_sun] = hidden(HIGH_CLOUD);
   return {
     sun_rays: stroke(rays(SUN, 15.5, 20.2), sun),
-    sun: stroke(circle(24, 24, 10), sun),
-    small_rays,
-    small_sun,
-    possible_rays,
-    possible_sun,
+    sun: stroke(disc(SUN, 10), sun),
+    ...cutOff((front) => [
+      stroke(raysOutside(SMALL_SUN, 9.8, 12.6, front, GAP), sun),
+      stroke(arcOutside([34.5, 13.5, 7.2], front, GAP), sun),
+    ]),
     moon: null,
-    back_cloud: stroke(cloudOutside(BACK_CLOUD, CLOUD, gap), back),
+    back_cloud: stroke(cloudOutside(BACK_CLOUD, CLOUD, GAP), back),
     cloud: stroke(cloudPath(CLOUD), cloud),
     high_cloud: stroke(cloudPath(HIGH_CLOUD), cloud),
     rainAt: (at) => stroke(strokes(at, 6.5), rain),
@@ -177,23 +177,16 @@ const fine = () => outlined({ width: 1.6, sun: ONE, cloud: ONE, back: ONE, rain:
 
 /** Filled shapes, with a gap between one and what is behind it. */
 function solid() {
-  const gap = 2.4;
   const fill = (d, clip) => [{ d, fill: ONE, clip }];
-  const hidden = (front) => [
-    [{ d: raysOutside(SMALL_SUN, 10.1, 12.4, front, gap), stroke: ONE, width: 2.4 }],
-    fill(circle(34.5, 13.5, 7.8), around(front, gap)),
-  ];
-  const [small_rays, small_sun] = hidden(CLOUD);
-  const [possible_rays, possible_sun] = hidden(HIGH_CLOUD);
   return {
     sun_rays: [{ d: rays(SUN, 16, 20), stroke: ONE, width: 3.2 }],
-    sun: fill(circle(24, 24, 11)),
-    small_rays,
-    small_sun,
-    possible_rays,
-    possible_sun,
+    sun: fill(disc(SUN, 11)),
+    ...cutOff((front) => [
+      [{ d: raysOutside(SMALL_SUN, 10.1, 12.4, front, GAP), stroke: ONE, width: 2.4 }],
+      fill(disc(SMALL_SUN, 7.8), around(front, GAP)),
+    ]),
     moon: fill(circle(...MOON)),
-    back_cloud: fill(cloudPath(BACK_CLOUD), around(CLOUD, gap)),
+    back_cloud: fill(cloudPath(BACK_CLOUD), around(CLOUD, GAP)),
     cloud: fill(cloudPath(CLOUD)),
     high_cloud: fill(cloudPath(HIGH_CLOUD)),
     rainAt: (at) => fill(drops(at, 2.5)),
@@ -311,7 +304,7 @@ function paper(isLight) {
     sun_rays: art(sheet(teeth(SUN, 15.5, 20.5), "#F0792B")),
     sun: sun(SUN, 13.5),
     ...behind(art(sheet(teeth(SMALL_SUN, 9.6, 13), "#F0792B")), sun(SMALL_SUN, 8.8)),
-    moon: art(sheet(circle(24, 24, 22.4), "#F6E3A6"), sheet(circle(16.6, 16.2, 6), "#E9CF83"), sheet(circle(32.3, 25.5, 4.2), "#E9CF83"), sheet(circle(19.4, 34.4, 3.6), "#E9CF83")),
+    moon: art(sheet(disc(SUN, 22.4), "#F6E3A6"), sheet(circle(16.6, 16.2, 6), "#E9CF83"), sheet(circle(32.3, 25.5, 4.2), "#E9CF83"), sheet(circle(19.4, 34.4, 3.6), "#E9CF83")),
     back_cloud: layered(BACK_CLOUD, isLight ? ["#8EABCD", "#6F90B8"] : ["#8BA9CC", "#6D8DB4"]),
     cloud: layered(CLOUD, cloud),
     high_cloud: layered(HIGH_CLOUD, cloud),
@@ -350,9 +343,9 @@ function watercolor(isLight) {
   const mist = isLight ? ["#9DB3D2", "#7D92BD", "#6A7EA9"] : ["#D3DEEE", "#A5B7DA", "#8FA3CB"];
   return {
     sun_rays: wash(rays(SUN, 15.8, 20), sun, 3, { width: 2.6, rough: 0.5 }),
-    sun: wash(circle(24, 24, 11.2), sun, 8),
-    ...behind(wash(rays(SMALL_SUN, 9.9, 12.4), sun, 5, { width: 2, rough: 0.4 }), wash(circle(34.5, 13.5, 8), sun, 11, { rough: 1.2 })),
-    moon: wash(circle(24, 24, 22), ["#FFF1C4", "#E7C98A", "#CFAE6C"], 6, { rough: 0.8 }) + wash(balls(SEAS), ["#D9B877", "#C9A562", "#B08C4C"], 10, { rough: 1.2 }),
+    sun: wash(disc(SUN, 11.2), sun, 8),
+    ...behind(wash(rays(SMALL_SUN, 9.9, 12.4), sun, 5, { width: 2, rough: 0.4 }), wash(disc(SMALL_SUN, 8), sun, 11, { rough: 1.2 })),
+    moon: wash(disc(SUN, 22), ["#FFF1C4", "#E7C98A", "#CFAE6C"], 6, { rough: 0.8 }) + wash(balls(SEAS), ["#D9B877", "#C9A562", "#B08C4C"], 10, { rough: 1.2 }),
     back_cloud: wash(cloudPath(BACK_CLOUD), back, 15),
     cloud: wash(cloudPath(CLOUD), cloud, 2),
     high_cloud: wash(cloudPath(HIGH_CLOUD), cloud, 9),
@@ -431,21 +424,22 @@ function round(isLight) {
       <feComposite in="spot" in2="SourceAlpha" operator="in" result="gloss"/>
       <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="shine"/><feMergeNode in="gloss"/></feMerge></filter></defs><g filter="url(#p)">${paint}</g>`;
   };
-  /** Each ball of the cloud by itself, so that they bulge. */
-  const cloud = (shape, colors) => {
-    const [light, middle, dark] = colors;
-    const balls = shape.circles
-      .map(([x, y, r], i) => [`<radialGradient id="g${i}" gradientUnits="userSpaceOnUse" cx="${x - r * 0.35}" cy="${y - r * 0.45}" r="${r * 1.5}"><stop stop-color="${light}"/><stop offset=".55" stop-color="${middle}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`, `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#g${i})"/>`]);
-    const [left, big, right] = balls;
-    const id = "c";
-    return `<defs>${balls.map(([gradient]) => gradient).join("")}
-      <clipPath id="${id}"><path d="${cloudPath(shape)}"/></clipPath>
+  /** Each ball of the cloud by itself, so that they bulge. The two at the sides throw a shadow on the one between them. */
+  const cloud = (shape, [light, middle, dark]) => {
+    const outline = cloudPath(shape);
+    const ball = (index, look) => {
+      const [x, y, r] = shape.circles[index];
+      return `<circle cx="${x}" cy="${y}" r="${r}" ${look}/>`;
+    };
+    const lit = (index) => ball(index, `fill="url(#g${index})"`);
+    const inFront = (index) => ball(index, `fill="${dark}" opacity=".55" filter="url(#s)"`) + lit(index);
+    const gradients = shape.circles.map(([x, y, r], i) => `<radialGradient id="g${i}" gradientUnits="userSpaceOnUse" cx="${x - r * 0.35}" cy="${y - r * 0.45}" r="${r * 1.5}"><stop stop-color="${light}"/><stop offset=".55" stop-color="${middle}"/><stop offset="1" stop-color="${dark}"/></radialGradient>`);
+    return `<defs>${gradients.join("")}
+      <clipPath id="c"><path d="${outline}"/></clipPath>
       <linearGradient id="low" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="${dark}" stop-opacity="0"/><stop offset="1" stop-color="${dark}"/></linearGradient>
       <filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.3"/></filter></defs>
-      <g clip-path="url(#${id})"><path d="${cloudPath(shape)}" fill="${middle}"/>${big[1]}
-      <circle cx="${shape.circles[0][0]}" cy="${shape.circles[0][1]}" r="${shape.circles[0][2]}" fill="${dark}" opacity=".55" filter="url(#s)"/>${left[1]}
-      <circle cx="${shape.circles[2][0]}" cy="${shape.circles[2][1]}" r="${shape.circles[2][2]}" fill="${dark}" opacity=".55" filter="url(#s)"/>${right[1]}
-      <path d="${cloudPath(shape)}" fill="url(#low)" opacity=".8"/></g>`;
+      <g clip-path="url(#c)"><path d="${outline}" fill="${middle}"/>${lit(1)}${inFront(0)}${inFront(2)}
+      <path d="${outline}" fill="url(#low)" opacity=".8"/></g>`;
   };
   const sun = ["#FFF2A6", "#FFC22E", "#F08A12"];
   const colors = isLight ? ["#EAF3FD", "#A9C4E4", "#6D93C4"] : ["#FFFFFF", "#DCE8F7", "#93B2DA"];
@@ -454,9 +448,9 @@ function round(isLight) {
   const ice = isLight ? ["#FFFFFF", "#A5CDF2", "#5E97D2"] : ["#FFFFFF", "#E8F3FF", "#A4C4E8"];
   return {
     sun_rays: puff(rays(SUN, 16.3, 19.8), sun, 0.7, 3.4),
-    sun: puff(circle(24, 24, 11.6), sun, 2.4),
-    ...behind(puff(rays(SMALL_SUN, 10.3, 12.3), sun, 0.5, 2.5), puff(circle(34.5, 13.5, 8.2), sun, 1.8)),
-    moon: puff(circle(24, 24, 22.6), ["#FFFBE6", "#F0DFAE", "#C9AC6A"], 4) + SEAS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#B99A58" opacity=".35"/><circle cx="${x + 0.5}" cy="${y + 0.6}" r="${r - 0.5}" fill="#E2CB92" opacity=".8"/>`).join(""),
+    sun: puff(disc(SUN, 11.6), sun, 2.4),
+    ...behind(puff(rays(SMALL_SUN, 10.3, 12.3), sun, 0.5, 2.5), puff(disc(SMALL_SUN, 8.2), sun, 1.8)),
+    moon: puff(disc(SUN, 22.6), ["#FFFBE6", "#F0DFAE", "#C9AC6A"], 4) + SEAS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#B99A58" opacity=".35"/><circle cx="${x + 0.5}" cy="${y + 0.6}" r="${r - 0.5}" fill="#E2CB92" opacity=".8"/>`).join(""),
     back_cloud: cloud(BACK_CLOUD, back),
     cloud: cloud(CLOUD, colors),
     high_cloud: cloud(HIGH_CLOUD, colors),

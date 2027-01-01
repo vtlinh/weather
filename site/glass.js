@@ -13,15 +13,15 @@ const FALLS = {
 const TURN = Math.PI * 2;
 
 /**
- * Animates `canvas`, which lies over the blurred `scene`. Lengths are in CSS pixels. `flash` lights up when lightning
- * strikes. Returns a function that stops it.
+ * Animates `canvas`, which lies over the blurred `scene` and is as large. Lengths are in CSS pixels. `flash` lights up
+ * when lightning strikes. Returns a function that stops it.
  */
 export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
   const context = canvas.getContext("2d");
   const scale = canvas.width / canvas.clientWidth;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const random = Math.random;
+  const { random } = Math;
   const falls = FALLS[condition] ?? {};
   // Drops that stay where they are, drawn once and wiped away by the ones that run over them.
   const resting = document.createElement("canvas");
@@ -39,11 +39,10 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
     on.ellipse(0, 0, radius, radius * stretch, 0, 0, TURN);
     on.clip();
     const view = Math.min(radius * 26, width / 2);
-    const toScene = scene.width / width;
     const left = Math.min(width - view, Math.max(0, x - view / 2));
     const top = Math.min(height - view, Math.max(0, y - view / 2));
     on.scale(1, -1);
-    on.drawImage(scene, left * toScene, top * toScene, view * toScene, view * toScene,
+    on.drawImage(scene, left * scale, top * scale, view * scale, view * scale,
       -radius, -radius * stretch, radius * 2, radius * 2 * stretch);
     on.scale(1, -1);
     const shade = on.createRadialGradient(0, radius * 0.35, radius * 0.2, 0, 0, radius * Math.max(1, stretch));
@@ -64,26 +63,26 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
     drop(rest, random() * width, random() * height, falls.size * (0.35 + 1.1 * random() ** 3), 1 + random() * 0.25);
   }
 
-  function crystal(on, x, y, radius, alpha) {
-    on.save();
-    on.translate(x, y);
-    on.rotate(random() * TURN);
-    on.strokeStyle = `rgba(255,255,255,${alpha})`;
-    on.lineWidth = Math.max(0.7, radius / 9);
-    on.lineCap = "round";
-    on.beginPath();
+  function crystal(x, y, radius, alpha) {
+    rest.save();
+    rest.translate(x, y);
+    rest.rotate(random() * TURN);
+    rest.strokeStyle = `rgba(255,255,255,${alpha})`;
+    rest.lineWidth = Math.max(0.7, radius / 9);
+    rest.lineCap = "round";
+    rest.beginPath();
     for (let arm = 0; arm < 6; arm++) {
-      on.rotate(TURN / 6);
-      on.moveTo(0, 0);
-      on.lineTo(0, -radius);
+      rest.rotate(TURN / 6);
+      rest.moveTo(0, 0);
+      rest.lineTo(0, -radius);
       for (const [at, length] of [[0.45, 0.3], [0.7, 0.2]]) {
-        on.moveTo(-radius * length, -radius * (at + length * 0.6));
-        on.lineTo(0, -radius * at);
-        on.lineTo(radius * length, -radius * (at + length * 0.6));
+        rest.moveTo(-radius * length, -radius * (at + length * 0.6));
+        rest.lineTo(0, -radius * at);
+        rest.lineTo(radius * length, -radius * (at + length * 0.6));
       }
     }
-    on.stroke();
-    on.restore();
+    rest.stroke();
+    rest.restore();
   }
 
   /** Ferns of ice that grow in from the edges of the window. */
@@ -119,8 +118,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
       else if (at > width + height) [x, y, inward] = [at - width - height, height, -Math.PI / 2];
       else if (at > width) [x, y, inward] = [width, at - width, Math.PI];
       // Thickest in the corners.
-      const corner = Math.min(Math.hypot(x, y), Math.hypot(width - x, y), Math.hypot(x, height - y),
-        Math.hypot(width - x, height - y));
+      const corner = Math.hypot(Math.min(x, width - x), Math.min(y, height - y));
       const length = reach * (0.35 + 0.75 * Math.exp(-corner / (reach * 1.3))) * (0.6 + grow() * 0.6);
       branch(x, y, inward + (grow() - 0.5) * 0.9, length, 2);
     }
@@ -129,7 +127,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
   for (let i = 0; i < (falls.drops ?? 0) * Math.sqrt((width * height) / 330000); i++) restingDrop();
   if (falls.flakes) {
     frost();
-    for (let i = 0; i < falls.stuck; i++) crystal(rest, random() * width, random() * height, 4 + random() * 8, 0.35 + random() * 0.5);
+    for (let i = 0; i < falls.stuck; i++) crystal(random() * width, random() * height, 4 + random() * 8, 0.35 + random() * 0.5);
   }
 
   const streaks = Array.from({ length: falls.streaks ?? 0 }, () => ({
@@ -142,23 +140,20 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
   const banks = condition === "fog"
     ? Array.from({ length: 7 }, (_, i) => ({ x: random() * width, y: height * (0.2 + i * 0.12), size: Math.max(width, height) * (0.35 + random() * 0.25), speed: 6 + random() * 9 }))
     : [];
-  const runners = [];
+  let runners = [];
   let due = 0;
   let strikesIn = 2;
 
   function fallBehind(seconds, now) {
-    if (streaks.length) {
-      context.lineWidth = 1;
-      for (const streak of streaks) {
-        streak.y += streak.speed * seconds;
-        streak.x -= streak.speed * seconds * 0.12;
-        if (streak.y > height + 40) Object.assign(streak, { y: -40, x: random() * width * 1.2 });
-        context.strokeStyle = `rgba(225,236,250,${streak.alpha})`;
-        context.beginPath();
-        context.moveTo(streak.x, streak.y);
-        context.lineTo(streak.x + streak.length * 0.12, streak.y - streak.length);
-        context.stroke();
-      }
+    for (const streak of streaks) {
+      streak.y += streak.speed * seconds;
+      streak.x -= streak.speed * seconds * 0.12;
+      if (streak.y > height + 40) Object.assign(streak, { y: -40, x: random() * width * 1.2 });
+      context.strokeStyle = `rgba(225,236,250,${streak.alpha})`;
+      context.beginPath();
+      context.moveTo(streak.x, streak.y);
+      context.lineTo(streak.x + streak.length * 0.12, streak.y - streak.length);
+      context.stroke();
     }
     for (const flake of flakes) {
       flake.y += flake.speed * seconds;
@@ -206,7 +201,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
       rest.restore();
       if (random() < seconds * 9) drop(rest, runner.x + (random() - 0.5) * runner.radius, from - runner.radius * 2, runner.radius * (0.15 + random() * 0.25));
     }
-    for (let i = runners.length - 1; i >= 0; i--) if (runners[i].y > height + 30) runners.splice(i, 1);
+    runners = runners.filter((runner) => runner.y <= height + 30);
   }
 
   function strike(seconds) {

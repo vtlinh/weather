@@ -36,10 +36,9 @@ const AIR = {
 };
 
 function skyColors(condition, sun) {
-  let upper = SKIES.findIndex(([height]) => sun < height);
-  if (upper === -1) upper = SKIES.length - 1;
-  const [above, below] = [SKIES[upper], SKIES[Math.max(0, upper - 1)]];
-  const share = above === below ? 0 : clamp((sun - below[0]) / (above[0] - below[0]));
+  const lower = clamp(SKIES.findLastIndex(([height]) => height <= sun), 0, SKIES.length - 2);
+  const [below, above] = SKIES.slice(lower);
+  const share = clamp((sun - below[0]) / (above[0] - below[0]));
   const light = clamp((sun + 10) / 25);
   const stormy = condition === "thunderstorm" ? 0.55 : 1;
   const overcast = [
@@ -51,32 +50,27 @@ function skyColors(condition, sun) {
 }
 
 // Each landmark in a box from 0 to 1 across and from 0 (street) to 1 (tip) up. `at` is where along the skyline its
-// middle stands, `width` and `height` are shares of the skyline's height.
+// middle stands, `width` and `height` are shares of the skyline's height. On a narrow screen the towers would hide each
+// other, so only those with a place of their own there, `narrowAt`, stand.
 const LANDMARKS = [
-  { name: "One World Trade Center", at: 0.1, width: 0.16, height: 0.94,
+  { name: "One World Trade Center", at: 0.1, narrowAt: 0.13, width: 0.16, height: 0.94,
     shape: [[0, 0], [0.04, 0.1], [0.2, 0.76], [0.46, 0.76], [0.48, 1], [0.52, 1], [0.54, 0.76], [0.8, 0.76], [0.96, 0.1], [1, 0]] },
   { name: "Woolworth Building", at: 0.225, width: 0.1, height: 0.5,
     shape: [[0, 0], [0, 0.6], [0.25, 0.6], [0.25, 0.84], [0.5, 1], [0.75, 0.84], [0.75, 0.6], [1, 0.6], [1, 0]] },
   { name: "Edge at Hudson Yards", at: 0.35, width: 0.13, height: 0.68,
     shape: [[0, 0], [0.05, 0.86], [0.75, 1], [0.8, 0.78], [1, 0.76], [0.84, 0.72], [0.95, 0]] },
-  { name: "Empire State Building", at: 0.5, width: 0.22, height: 1,
+  { name: "Empire State Building", at: 0.5, narrowAt: 0.42, width: 0.22, height: 1,
     shape: [[0, 0], [0, 0.2], [0.1, 0.2], [0.1, 0.32], [0.2, 0.32], [0.2, 0.68], [0.28, 0.68], [0.28, 0.74], [0.36, 0.74],
       [0.36, 0.78], [0.43, 0.8], [0.45, 0.87], [0.485, 0.89], [0.49, 1], [0.51, 1], [0.515, 0.89], [0.55, 0.87], [0.57, 0.8],
       [0.64, 0.78], [0.64, 0.74], [0.72, 0.74], [0.72, 0.68], [0.8, 0.68], [0.8, 0.32], [0.9, 0.32], [0.9, 0.2], [1, 0.2], [1, 0]] },
-  { name: "Chrysler Building", at: 0.66, width: 0.14, height: 0.86,
+  { name: "Chrysler Building", at: 0.66, narrowAt: 0.7, width: 0.14, height: 0.86,
     shape: [[0, 0], [0, 0.3], [0.14, 0.3], [0.14, 0.66], [0.2, 0.72], [0.3, 0.78], [0.38, 0.82], [0.44, 0.86], [0.485, 0.9],
       [0.5, 1], [0.515, 0.9], [0.56, 0.86], [0.62, 0.82], [0.7, 0.78], [0.8, 0.72], [0.86, 0.66], [0.86, 0.3], [1, 0.3], [1, 0]] },
   { name: "Citigroup Center", at: 0.78, width: 0.12, height: 0.62, shape: [[0, 0], [0, 0.84], [1, 1], [1, 0]] },
-  { name: "432 Park Avenue", at: 0.865, width: 0.06, height: 0.92, shape: [[0, 0], [0, 1], [1, 1], [1, 0]] },
+  { name: "432 Park Avenue", at: 0.865, narrowAt: 0.92, width: 0.06, height: 0.92, shape: [[0, 0], [0, 1], [1, 1], [1, 0]] },
   { name: "Central Park Tower", at: 0.95, width: 0.08, height: 0.96,
     shape: [[0, 0], [0, 0.72], [0.12, 0.72], [0.12, 1], [0.85, 1], [0.85, 0.62], [1, 0.62], [1, 0]] },
 ];
-
-function tower(context, left, ground, width, height, shape) {
-  context.beginPath();
-  for (const [x, y] of shape) context.lineTo(left + x * width, ground - y * height);
-  context.closePath();
-}
 
 const BLOCK = [[0, 0], [0, 1], [1, 1], [1, 0]];
 const STEPPED = [[0, 0], [0, 0.8], [0.18, 0.8], [0.18, 1], [0.82, 1], [0.82, 0.8], [1, 0.8], [1, 0]];
@@ -85,7 +79,8 @@ const STEPPED = [[0, 0], [0, 0.8], [0.18, 0.8], [0.18, 1], [0.82, 1], [0.82, 0.8
 function building(context, random, box, look) {
   const { left, ground, width, height, shape } = box;
   context.save();
-  tower(context, left, ground, width, height, shape);
+  context.beginPath();
+  for (const [x, y] of shape) context.lineTo(left + x * width, ground - y * height);
   const walls = context.createLinearGradient(left, 0, left + width, 0);
   walls.addColorStop(0, css(mix(look.color, look.glow, 0.28)));
   walls.addColorStop(0.45, css(look.color));
@@ -93,7 +88,7 @@ function building(context, random, box, look) {
   context.fillStyle = walls;
   context.fill();
   context.clip();
-  const pane = look.pane;
+  const { pane } = look;
   for (let y = ground - height; y < ground; y += pane * 2.3) {
     for (let x = left + pane; x < left + width; x += pane * 1.9) {
       const isLit = random() < look.lit;
@@ -116,14 +111,14 @@ function building(context, random, box, look) {
   context.stroke();
 }
 
-function cloud(context, random, x, y, size, color, alpha) {
+function cloud(context, random, x, y, size, color) {
   for (let i = 0; i < 9; i++) {
     const radius = size * (0.28 + random() * 0.3);
     const cx = x + (random() - 0.5) * size * 2.2;
     const cy = y + (random() - 0.5) * size * 0.4;
     const puff = context.createRadialGradient(cx, cy - radius * 0.2, 0, cx, cy, radius);
-    puff.addColorStop(0, css(color, alpha));
-    puff.addColorStop(0.55, css(color, alpha * 0.6));
+    puff.addColorStop(0, css(color, 0.5));
+    puff.addColorStop(0.55, css(color, 0.3));
     puff.addColorStop(1, css(color, 0));
     context.fillStyle = puff;
     context.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
@@ -179,7 +174,7 @@ export function drawSkyline(canvas, condition, sun) {
   for (let i = 0; i < air.clouds; i++) {
     const size = Math.max(width, height) * (0.1 + random() * 0.12);
     const shade = mix(cloudColor, top, random() * 0.6);
-    cloud(context, random, random() * width, random() * height * 0.42, size, shade, 0.5);
+    cloud(context, random, random() * width, random() * height * 0.42, size, shade);
   }
 
   // Three rows, each nearer, darker and less hazy than the one behind it.
@@ -204,16 +199,15 @@ export function drawSkyline(canvas, condition, sun) {
   };
   row(lookOf(0.52), 0.28, 0.6);
   row(lookOf(0.34), 0.18, 0.46);
-  // On a narrow screen the towers would hide each other, so only the ones that fit stand there.
-  const room = width / skylineHeight;
-  const standing = room > 1.5 ? LANDMARKS : LANDMARKS.filter((_, i) => [0, 3, 4, 6].includes(i));
+  const isNarrow = width <= skylineHeight * 1.5;
   const landmarks = lookOf(0.16);
-  standing.forEach((landmark, i) => {
-    const at = room > 1.5 ? landmark.at : [0.13, 0.42, 0.7, 0.92][i];
-    const size = landmark.width * skylineHeight * (room > 1.5 ? 1 : 0.9);
-    const box = { left: at * width - size / 2, ground: water, width: size, height: landmark.height * skylineHeight };
-    building(context, random, { ...box, shape: landmark.shape }, landmarks);
-  });
+  for (const { at, narrowAt, width: share, height: rise, shape } of LANDMARKS) {
+    const middle = isNarrow ? narrowAt : at;
+    if (middle === undefined) continue;
+    const size = share * skylineHeight * (isNarrow ? 0.9 : 1);
+    const box = { left: middle * width - size / 2, ground: water, width: size, height: rise * skylineHeight, shape };
+    building(context, random, box, landmarks);
+  }
   row(lookOf(0.02), 0.08, 0.24);
 
   // The river mirrors the city, broken up by its waves.
@@ -221,7 +215,8 @@ export function drawSkyline(canvas, condition, sun) {
   context.translate(0, water * 2);
   context.scale(1, -1);
   context.globalAlpha = 0.5;
-  context.drawImage(canvas, 0, water - (height - water), width, height - water, 0, water - (height - water), width, height - water);
+  const depth = height - water;
+  context.drawImage(canvas, 0, water - depth, width, depth, 0, water - depth, width, depth);
   context.restore();
   context.fillStyle = css(mix(dark, middle, 0.35), 0.55);
   context.fillRect(0, water, width, height - water);

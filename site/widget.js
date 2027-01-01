@@ -64,6 +64,7 @@ const SKIES = {
 /** The line at an hour with this weather, as in LineColor.kt: its color, and an edge where a dark sky could hide that. */
 const LINE_COLORS = {
   "clear": ["#ffd93b"],
+  "hot": ["#ff4a2e", "#ff8a82"],
   "clear-night": ["#a0a4ee"],
   "partly-cloudy": ["#e3d6a2"],
   "cloudy": ["#a3afbc"],
@@ -75,6 +76,9 @@ const LINE_COLORS = {
   "snow": ["#ffffff"],
   "thunderstorm": ["#9b5cff", "#b490ff"],
 };
+/** In °F: from here on a sunny hour is hot, and it begins to look so this many degrees before. As in Weather.kt. */
+const HOT = 90;
+const WARMING = 20;
 /** Of these, the higher the chance, the stronger the color. */
 const FALLING = ["possible-rain", "light-rain", "rain", "possible-snow", "snow", "thunderstorm"];
 const LEAST_STRENGTH = 0.4;
@@ -87,10 +91,13 @@ const BLEND_STEPS = 8;
 /** As light mixes, which keeps it bright on the way. */
 const blend = (share, from, to) => `color-mix(in srgb-linear, ${from}, ${to} ${share * 100}%)`;
 
-function lineAt({ condition, moonAngle, chance }) {
-  const [core, edge = core] = LINE_COLORS[condition === "clear" && moonAngle !== null ? "clear-night" : condition];
-  const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * (chance ?? 100)) / 100 : 1;
-  return { core, edge, strength: `rgb(255 255 255 / ${strength})` };
+function lineAt({ condition, moonAngle, temperature, chance }) {
+  const kind = condition === "clear" && moonAngle !== null ? "clear-night" : condition;
+  const heat = kind === "clear" ? Math.min(1, Math.max(0, 1 - (HOT - temperature) / WARMING)) : 0;
+  const [core, edge = core] = LINE_COLORS[kind];
+  const [hotCore, hotEdge] = LINE_COLORS.hot;
+  const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * chance) / 100 : 1;
+  return { core: blend(heat, core, hotCore), edge: blend(heat, edge, hotEdge), strength: `rgb(255 255 255 / ${strength})` };
 }
 
 /** Along the line from `from` to `to`, with each of the `colors` at its place in `xs`, and the same before the first and after the last. */
@@ -108,6 +115,9 @@ function lineGradient(id, { from, to, xs, colors }) {
 }
 
 const FONT = "Roboto, system-ui, sans-serif";
+/** How large a font is that fills its line, and how far below the line's middle its letters stand. */
+const FILLING = 0.85;
+const BELOW_MIDDLE = 0.34;
 const measure = document.createElement("canvas").getContext("2d");
 
 function widthOf(content, size, weight = 400) {
@@ -117,9 +127,9 @@ function widthOf(content, size, weight = 400) {
 
 /** A text as large as fits into a line from `top`, `height` high and at most `room` wide. */
 function text(content, x, top, height, { room = Infinity, weight = 400, anchor = "middle", name = "" } = {}) {
-  const full = height * 0.85;
+  const full = height * FILLING;
   const size = full * Math.min(1, room / widthOf(content, full, weight));
-  const y = top + height / 2 + size * 0.34;
+  const y = top + height / 2 + size * BELOW_MIDDLE;
   return `<text class="${name}" x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${content}</text>`;
 }
 
@@ -179,31 +189,29 @@ const sunIcon = (isSunrise, x, top, size) =>
 /** What of `all` a line shows from `first` on, where its columns are, and where its arrows lead: null for none. */
 function lineOf(name, all, first) {
   const { count, gaps, left } = LINES[name];
-  const last = Math.max(0, all.length - count);
-  const start = Math.min(first, last);
-  const earlier = start === 0 ? null : Math.max(0, start - count);
-  const later = start === last ? null : Math.min(last, start + count);
+  const last = all.length - count;
+  const earlier = first === 0 ? null : Math.max(0, first - count);
+  const later = first === last ? null : Math.min(last, first + count);
   const from = left + (earlier === null ? 0 : ARROW_ROOM);
   const to = WIDTH - SIDE - (later === null ? 0 : ARROW_ROOM);
-  const shown = all.slice(start, start + count);
+  const shown = all.slice(first, first + count);
   // The days also have gaps before the first, which stands beside the current weather.
   const leading = name === "days" ? gaps : 0;
-  const unit = (to - from) / (leading + shown.length * (4 + gaps) - gaps);
+  const unit = (to - from) / (leading + count * (4 + gaps) - gaps);
   const xs = shown.map((_, index) => from + unit * (leading + index * (4 + gaps) + 2));
   return { shown, xs, earlier, later, from, to, room: 4 * unit - 3 };
 }
 
-/** Nothing for 0%, or when it isn't known. */
+/** Nothing for 0%. */
 const percent = (chance) => (chance ? `${chance}%` : "");
 
 function current({ now, highlights }) {
   const degrees = `${now.temperature}°`;
-  const size = 48 * 0.85;
-  const width = widthOf(degrees, size, 300);
+  const width = widthOf(degrees, 48 * FILLING, 300);
   const middle = SIDE + (36 + 6 + width) / 2;
   const small = highlights.join(" · ");
   // A line longer than what it belongs to begins with it.
-  const isShort = widthOf(small, 14 * 0.85) <= 42 + width;
+  const isShort = widthOf(small, 14 * FILLING) <= 42 + width;
   return icon(now, SIDE + 18, 55, 36) + text(degrees, SIDE + 42, 49, 48, { weight: 300, anchor: "start" }) +
     text(small, isShort ? middle : SIDE, 98, 14, { room: DAYS_START - SIDE, anchor: isShort ? "middle" : "start", name: "small" });
 }
@@ -216,11 +224,11 @@ const days = ({ shown, xs, room }) =>
     const x = xs[index];
     const high = `${day.high}°`;
     const low = `${day.low}°`;
-    const full = 18.6 * 0.85;
+    const full = 18.6 * FILLING;
     const size = full * Math.min(1, room / (widthOf(high, full) + widthOf(low, full * 0.8, 300)));
     return text(day.weekday, x, 37.7, 16.6, { room }) + icon(day, x, 54.4, 21.5) +
       text(percent(day.chance), x, 75.9, 13.7, { room, name: "chance" }) +
-      `<text x="${x}" y="${98.9 + size * 0.34}" font-size="${size}" text-anchor="middle">${high}<tspan font-size="${size * 0.8}" font-weight="300">${low}</tspan></text>`;
+      `<text x="${x}" y="${98.9 + size * BELOW_MIDDLE}" font-size="${size}" text-anchor="middle">${high}<tspan font-size="${size * 0.8}" font-weight="300">${low}</tspan></text>`;
   }).join("");
 
 /** The hours with the sunrises and sunsets between them, on a line through their temperatures, colored by their weather as in TemperatureCurve.kt. */
@@ -286,11 +294,7 @@ function paintSky(sky, { condition, moonAngle }, isWindy) {
   const behind = !isOpen ? [] : isDay ? ["sun", "rays"] : ["stars", "stars-twinkling"];
   sky.style.backgroundColor = isDay ? dayColor : nightColor;
   sky.classList.toggle("windy", isWindy);
-  sky.replaceChildren(...[...behind, ...layers, ...(isWindy ? ["wind"] : [])].map((name) => {
-    const layer = document.createElement("div");
-    layer.className = name;
-    return layer;
-  }));
+  sky.innerHTML = [...behind, ...layers, ...(isWindy ? ["wind"] : [])].map((name) => `<div class="${name}"></div>`).join("");
 }
 
 /** Draws `weather`, as weather.js has it, into `widget`, whose arrows then lead to its other days and hours. */
@@ -318,6 +322,7 @@ export function showWidget(widget, weather, label) {
   }
 
   paintSky(widget.querySelector(".sky"), weather.now, weather.isWindy);
+  view.style.fontFamily = FONT;
   view.setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
   view.setAttribute("aria-label", label);
   draw();

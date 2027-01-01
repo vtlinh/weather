@@ -54,7 +54,7 @@
     --dp: calc(100cqw / 384); position: relative; aspect-ratio: 384 / 220; overflow: hidden;
     border-radius: calc(24 * var(--dp)); background: #000; box-shadow: 0 18px 50px rgb(5 12 25 / .5);
   }
-  #widget > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff; font-family: Roboto, system-ui, sans-serif; }
+  #widget > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff; }
   #widget img { display: block; width: 100%; }
   #widget .small { fill: #e1e9f1; }
   #widget .chance { fill: #bbddff; }
@@ -85,18 +85,19 @@
     --tile: 480; top: calc(-240 * var(--dp)); left: auto; right: calc(-240 * var(--dp)); width: calc(480 * var(--dp));
     height: calc(480 * var(--dp)); background: #ffd98a; mask-image: url(sky/rays.webp); animation: turn 12s linear infinite;
   }
-  .sky .stars { background: #dde6ff; mask-image: url(sky/stars.webp); }
-  .sky .stars-twinkling {
-    background: #dde6ff; mask-image: url(sky/stars_twinkling.webp); animation: twinkle 4s linear infinite alternate;
-  }
-  .sky .clouds-patches { --tile: 480; background: #7e9ab8; mask-image: url(sky/clouds_patches.webp); animation: drift 60s linear infinite; }
-  .sky .clouds-cover { --tile: 480; background: #6f7f90; mask-image: url(sky/clouds_cover.webp); animation: drift 60s linear infinite; }
-  .sky .fog { --tile: 480; background: #7f8b96; mask-image: url(sky/fog.webp); animation: drift 60s linear infinite; }
-  .sky .wind { --tile: 480; background: #dcebfa; mask-image: url(sky/wind.webp); animation: drift 2.2s linear infinite; }
-  .sky .rain-far { --tilt: -8deg; background: #dcebfa; mask-image: url(sky/rain_far.webp); animation: fall .62s linear infinite; }
-  .sky .rain-near { --tilt: -8deg; background: #dcebfa; mask-image: url(sky/rain_near.webp); animation: fall .43s linear infinite; }
-  .sky .snow-far { --tilt: -14deg; background: #fff; mask-image: url(sky/snow_far.webp); animation: fall 14s linear infinite; }
-  .sky .snow-near { --tilt: 6deg; background: #fff; mask-image: url(sky/snow_near.webp); animation: fall 8s linear infinite; }
+  .sky .stars, .sky .stars-twinkling { background: #dde6ff; mask-image: url(sky/stars.webp); }
+  .sky .stars-twinkling { mask-image: url(sky/stars_twinkling.webp); animation: twinkle 4s linear infinite alternate; }
+  .sky .clouds-patches, .sky .clouds-cover, .sky .fog, .sky .wind { --tile: 480; animation: drift 60s linear infinite; }
+  .sky .clouds-patches { background: #7e9ab8; mask-image: url(sky/clouds_patches.webp); }
+  .sky .clouds-cover { background: #6f7f90; mask-image: url(sky/clouds_cover.webp); }
+  .sky .fog { background: #7f8b96; mask-image: url(sky/fog.webp); }
+  .sky .wind { background: #dcebfa; mask-image: url(sky/wind.webp); animation-duration: 2.2s; }
+  .sky .rain-far, .sky .rain-near { --tilt: -8deg; background: #dcebfa; animation: fall .62s linear infinite; }
+  .sky .rain-far { mask-image: url(sky/rain_far.webp); }
+  .sky .rain-near { mask-image: url(sky/rain_near.webp); animation-duration: .43s; }
+  .sky .snow-far, .sky .snow-near { --tilt: -14deg; background: #fff; animation: fall 14s linear infinite; }
+  .sky .snow-far { mask-image: url(sky/snow_far.webp); }
+  .sky .snow-near { --tilt: 6deg; mask-image: url(sky/snow_near.webp); animation-duration: 8s; }
   .sky.windy .rain-far, .sky.windy .rain-near { --tilt: -30deg; }
   .sky.windy .snow-far { --tilt: -50deg; }
   .sky.windy .snow-near { --tilt: -56deg; }
@@ -120,9 +121,10 @@
   #widget image, #widget g, #widget circle { transform-origin: 24px 24px; }
   .turning { animation: icon-turn 1.6s linear infinite; }
   #widget .turning.behind { transform-origin: 34.5px 13.5px; }
-  .pulsing { animation: icon-pulse 1.5s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
-  .glowing { animation: icon-glow 2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
-  .drifting { --way: 1; animation: icon-drift 2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+  .pulsing, .glowing, .drifting { animation: icon-drift 2s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+  .pulsing { animation-name: icon-pulse; animation-duration: 1.5s; }
+  .glowing { animation-name: icon-glow; }
+  .drifting { --way: 1; }
   .drifting.back { --way: -1; }
   .raining { animation: icon-rain 1s linear infinite; }
   .snowing { animation: icon-snow 2.4s linear infinite; }
@@ -203,7 +205,7 @@
 <main>
   <p>The weather, on your home screen.</p>
   <div class="frame">
-    <!-- widget.js fills it in. The workflow puts the picture beside this page, and the app that the link leads to. -->
+    <!-- widget.js fills it in. -->
     <div id="widget">
       <div class="sky"></div>
       <svg role="img" aria-label="The widget"></svg>
@@ -215,6 +217,7 @@
     </div>
   </div>
   <div class="downloads">
+    <!-- The workflow puts the app beside this page. -->
     <a class="download" href="weather.apk" download>Download for Android</a>
     <a class="download" href="https://github.com/vtlinh/weather/releases/download/mac-latest/Weather.zip">Download for Mac</a>
   </div>
