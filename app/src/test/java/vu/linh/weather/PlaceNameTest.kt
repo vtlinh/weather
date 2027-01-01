@@ -6,7 +6,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -165,7 +164,7 @@ class PlaceNameTest {
         asked.clear()
         val city = address("New York", "New York")
         assertEquals("New York, NY", placeNameAt(context, spot, get) { listOf(municipality, city) }?.text)
-        val towns = "https://photon.komoot.io/api?q=New%20York%2C%20NY&limit=10&lang=en&layer=city&lat=40.0&lon=-9.0"
+        val towns = "https://photon.komoot.io/api?q=New%20York&limit=10&lang=en&lat=40.0&lon=-9.0&layer=city"
         assertEquals("the phone knows it", listOf(towns), asked)
     }
 
@@ -174,31 +173,46 @@ class PlaceNameTest {
         val spot = Spot(40.0, -9.0)
         val inPortugal = """"country":"Portugal","countrycode":"PT""""
 
+        fun townAt(
+            latitude: Double,
+            name: String,
+        ) = """{"features":[{"properties":{"name":"$name",$inPortugal},"geometry":{"coordinates":[-9.0,$latitude]}}]}"""
+        val none = """{"features":[]}"""
+        val batalha = """{"properties":{"city":"Leiria","district":"Batalha",$inPortugal}}"""
+
         fun named(
-            towns: String,
-            addresses: String = """{"properties":{"city":"Leiria","district":"Batalha",$inPortugal}}""",
+            leiria: String,
+            town: String = townAt(40.01, "Batalha"),
+            addresses: String = batalha,
+            last: Place? = null,
             here: List<Address> = emptyList(),
-        ) = placeNameAt(context, spot, { url ->
+        ) = placeNameAt(context, spot, last = last, get = { url ->
             when {
                 "radius=5" in url -> """{"features":[$addresses]}"""
-                "api?q=Leiria%2C%20Portugal&" in url -> towns
+                "api?q=Leiria&" in url && "layer=city" in url -> leiria
+                "api?q=Batalha&" in url && "layer=district&osm_tag=place:town&" in url -> town
                 else -> throw IOException("offline")
             }
         }) { here }?.text
-
-        fun leiriaAt(latitude: Double) =
-            """{"features":[{"properties":{"name":"Leiria",$inPortugal},
-            "geometry":{"coordinates":[-9.0,$latitude]}}]}"""
-        assertEquals("33 km away", "Batalha, Portugal", named(leiriaAt(40.3)))
-        val fromPhone = address("Leiria", "Leiria").apply { countryName = "Portugal" }
+        val far = townAt(40.3, "Leiria")
+        assertEquals("33 km away", "Batalha, Portugal", named(far))
+        val fromPhone = address("Leiria", "Leiria").apply { countryName = "Portugal (in another language)" }
         fromPhone.countryCode = "PT"
-        assertEquals("the phone says it, too", "Batalha, Portugal", named(leiriaAt(40.3), here = listOf(fromPhone)))
-        assertEquals("11 km away", "Leiria, Portugal", named(leiriaAt(40.1)))
-        assertEquals("another with its name", "Leiria, Portugal", named(leiriaAt(41.0)))
-        assertEquals("no such town", "Leiria, Portugal", named("""{"features":[]}"""))
-        assertEquals("nobody can say", "Leiria, Portugal", named("busy"))
+        assertEquals("the phone says it, too", "Batalha, Portugal", named(far, here = listOf(fromPhone)))
+        assertEquals("11 km away", "Leiria, Portugal", named(townAt(40.1, "Leiria")))
+        assertEquals("no such town", "Leiria, Portugal", named(none))
+        assertEquals("only a part of the city", "Leiria, Portugal", named(far, town = none))
+        assertEquals("another with its name", "Leiria, Portugal", named(far, town = townAt(41.0, "Batalha")))
         val withoutDistrict = """{"properties":{"city":"Leiria",$inPortugal}}"""
-        assertEquals("no better name", "Leiria, Portugal", named(leiriaAt(40.3), withoutDistrict))
+        assertEquals("no better name", "Leiria, Portugal", named(far, addresses = withoutDistrict))
+
+        val last = Place("Batalha, Portugal", 40.001, -9.0, "PT")
+        assertEquals("nobody can say", "Leiria, Portugal", named("busy"))
+        assertEquals("still there", last.name, named("busy", last = last))
+        assertEquals("still there", last.name, named(far, town = "busy", last = last))
+        assertEquals("still there", last.name, named(far, addresses = "busy", last = last))
+        assertEquals("gone", "Leiria, Portugal", named("busy", last = last.copy(latitude = 40.1)))
+        assertEquals("known better", "Leiria, Portugal", named(none, last = last))
     }
 
     private fun forecastOnly(url: String): String =

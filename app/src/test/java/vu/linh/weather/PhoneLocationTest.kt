@@ -112,7 +112,8 @@ class PhoneLocationTest {
         store.savePhonePlace(Place("Trenton, NJ", newYork.latitude, newYork.longitude))
         find(gpsAt(newYork))
         letPass(Duration.ofHours(1))
-        val get = { _: String -> """{"city":"New York","principalSubdivision":"New York","countryCode":"US"}""" }
+        val inNewYork = """{"city":"New York","state":"New York","country":"United States","countrycode":"US"}"""
+        val get = { _: String -> """{"features":[{"properties":$inNewYork}]}""" }
         assertEquals("New York, NY", PhoneLocation(context, get) { null }.find()?.name)
     }
 

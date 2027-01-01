@@ -38,9 +38,9 @@ class RefreshJob : JobService() {
     /** Between the turns, when GPS didn't find the phone: the weather is new enough, unless the phone is elsewhere. */
     private fun searchOnly(params: JobParameters) {
         val last = WeatherStore(applicationContext).place
-        WeatherUpdater.followPhone(applicationContext)
+        val followed = WeatherUpdater.followPhone(applicationContext)
         if (WeatherStore(applicationContext).place != last) WarningUpdater.refresh(applicationContext)
-        jobFinished(params, false)
+        jobFinished(params, !followed && triesAgain(params))
         // Only now, because scheduling a job that is running stops it.
         searchAgainIfLost(applicationContext)
     }
@@ -61,7 +61,6 @@ class RefreshJob : JobService() {
     private fun triesAgain(params: JobParameters): Boolean {
         // The last widget's removal stops it too, and takes it off the list.
         val isWanted = getSystemService(JobScheduler::class.java).getPendingJob(REFRESH) != null
-        if (params.jobId == SEARCH) return isWanted
         if (params.jobId != NOW && isWanted) startNow(this)
         return params.jobId == NOW
     }

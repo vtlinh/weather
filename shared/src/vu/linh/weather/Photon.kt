@@ -11,12 +11,6 @@ import java.util.Locale
 object Photon {
     private const val MOST_ANSWERS = 10
 
-    /** In meters. Farther than to the other end of most cities. */
-    private const val ELSEWHERE = 20_000f
-
-    /** In meters. Farther away is another town with the same name. */
-    private const val SAME_MUNICIPALITY = 80_000f
-
     /** Those its server is set up for, besides the local names. */
     private val LANGUAGES = setOf("en", "de", "fr")
 
@@ -53,28 +47,36 @@ object Photon {
             .maxByOrNull { it.value }
             ?.key
 
-    /** For the towns with this name, those around [spot] first. */
+    /** For the cities, towns and villages called like [name], those around [spot] first. */
     fun townsUrl(
         name: PlaceName,
         spot: Spot,
         language: String,
-    ): String =
-        searchUrl(name.text, language) +
-            "&layer=city&lat=%.1f&lon=%.1f".format(Locale.ROOT, spot.latitude, spot.longitude)
+    ): String = searchUrl(name.city, language) + around(spot) + "&layer=city"
 
-    /**
-     * Whether the town called [name] is so far from [spot] that only its municipality reaches there. Not when there is no
-     * such town in [json], the answer of [townsUrl].
-     */
-    fun isTownElsewhere(
+    /** As [townsUrl], for a town or village that lies in a municipality. Parts of a city are left out. */
+    fun townsInMunicipalityUrl(
+        name: PlaceName,
+        spot: Spot,
+        language: String,
+    ): String =
+        searchUrl(name.city, language) + around(spot) + "&layer=district&osm_tag=place:town&osm_tag=place:village"
+
+    private fun around(spot: Spot): String = "&lat=%.1f&lon=%.1f".format(Locale.ROOT, spot.latitude, spot.longitude)
+
+    /** How many meters [spot] is from each of the towns in [json] that are called [name], in the same country. */
+    fun metersToTowns(
         json: String,
         name: PlaceName,
         spot: Spot,
-    ): Boolean =
+    ): List<Float> =
         featuresIn(json)
-            .filter { town -> town.getJSONObject("properties").let { it.placeNamed(it.text("name")) } == name }
-            .minOfOrNull { positionOf(it).metersTo(spot) }
-            ?.let { it > ELSEWHERE && it < SAME_MUNICIPALITY } == true
+            .filter { town ->
+                val properties = town.getJSONObject("properties")
+                // Not the country's name, which the phone can have in another language.
+                properties.text("name") == name.city &&
+                    properties.text("countrycode").equals(name.countryCode, ignoreCase = true)
+            }.map { positionOf(it).metersTo(spot) }
 
     /** For the cities, towns and villages within 50 miles, the closest first. */
     fun closestTownUrl(

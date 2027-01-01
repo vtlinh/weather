@@ -54,9 +54,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   networks, which put the phone in other towns, and on a ship in other countries. What GPS says to other apps counts too
   (`GpsListener.kt`). Without GPS the last known place stays, however old, and GPS is asked again after 5 minutes, then after twice as long
   each time, until the next refresh comes sooner (`RefreshJob.searchAgainIfLost`).
-- A phone's or Photon's "city" can be only the municipality. Photon's "district" is then the town: a `place=town` of OpenStreetMap
-  that lies within a municipality with a city of its own. So when the town called like the city is more than 20 km away, the place
-  has the name of the district (`placeNameAt`).
+- A phone's or Photon's "city" can be only the municipality. So when the town called like it is more than 20 km away, the place has
+  the name of Photon's "district", if OpenStreetMap has a town or village of that name there (`placeNameAt`). In a large city the
+  district is only a part, such as a borough, and the city's name stays. Photon often doesn't answer, and then the last name stays nearby.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
   Weather is never fetched twice at the same time: a refresh for other places waits for the one that is running.

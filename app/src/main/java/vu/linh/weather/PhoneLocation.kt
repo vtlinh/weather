@@ -28,7 +28,7 @@ class PhoneLocation(
     private val store = WeatherStore(context)
     private val manager = context.getSystemService(LocationManager::class.java)
 
-    /** Android lets nobody else ask GPS. */
+    /** The approximate location alone isn't enough to ask GPS. */
     val isAllowed: Boolean
         get() = context.checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED
 
@@ -51,8 +51,8 @@ class PhoneLocation(
         if (!isFoundWithin(JUST_NOW)) askGps(this)?.let(::believe)
         if (isFoundWithin(JUST_NOW)) store.askedPhoneAt = Instant.now()
         val spot = store.sureSpot?.spot ?: return null
-        // Also the last place again: its name may have been the best that could be had then.
-        return placeNameAt(context, spot, get)?.at(spot)
+        // Also when the phone hasn't moved: the last name may only have been the best that could be had then.
+        return placeNameAt(context, spot, get, last = store.place)?.at(spot)
     }
 
     /**
@@ -82,10 +82,10 @@ class PhoneLocation(
         }
 
     /** Its first good position can take a minute, and needs a view of the sky. Null without one. */
-    internal fun locationFromGps(wait: Duration = Duration.ofMinutes(1)): Location? {
+    internal fun locationFromGps(): Location? {
         if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return null
         return try {
-            awaitGps(wait)
+            awaitGps()
         } catch (_: SecurityException) {
             null
         }
@@ -93,14 +93,14 @@ class PhoneLocation(
 
     /** Not getCurrentLocation, which gives up after half a minute and takes the first position, however rough. */
     @SuppressLint("MissingPermission") // The caller handles the refusal.
-    private fun awaitGps(wait: Duration): Location? {
+    private fun awaitGps(): Location? {
         val found = CompletableFuture<Location>()
         val listener = LocationListener { if (isPrecise(it)) found.complete(it) }
         val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, request, Runnable::run, listener)
         // Also when the search is given up meanwhile: GPS would stay on.
         return try {
-            found.get(wait.toMillis(), TimeUnit.MILLISECONDS)
+            found.get(1, TimeUnit.MINUTES)
         } catch (_: TimeoutException) {
             null
         } finally {

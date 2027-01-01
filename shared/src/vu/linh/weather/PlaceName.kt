@@ -49,6 +49,9 @@ data class PlaceName(
     val countryCode: String?,
     val isCity: Boolean = true,
 ) {
+    /** Without the state or country. */
+    val city: String get() = text.substringBefore(", ")
+
     fun at(spot: Spot): Place = Place(text, spot.latitude, spot.longitude, countryCode)
 }
 

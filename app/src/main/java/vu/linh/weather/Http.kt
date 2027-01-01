@@ -2,6 +2,7 @@ package vu.linh.weather
 
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -28,6 +29,8 @@ private fun <T> request(
     url: String,
     read: (HttpURLConnection) -> T,
 ): T {
+    // Work that was given up would otherwise go on beside the next: see [OneAtATime].
+    if (Thread.currentThread().isInterrupted) throw InterruptedIOException(url)
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         // The Aviation Weather Center blocks apps that don't name themselves.

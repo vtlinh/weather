@@ -455,6 +455,11 @@ class MainActivityTest {
         val answers = List(2) { LinkedBlockingQueue<Boolean>() }
         val asked = AtomicInteger()
         activity.getWeather = { answers[asked.getAndIncrement()].take() }
+        val warningsAsked = AtomicInteger()
+        activity.get = {
+            if ("alerts" in it) warningsAsked.incrementAndGet()
+            throw IOException("offline")
+        }
         activity.findPhone = {}
         screen.start().resume().visible()
         activity.findViewById<View>(R.id.refresh_now).performClick()
@@ -474,7 +479,8 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-loading")
         answers[1].add(false)
-        shadowOf(Looper.getMainLooper()).idle()
+        // They come once its answer was shown.
+        waitUntil { warningsAsked.get() > 0 }
         // The one that the button started ends last.
         answers[0].add(false)
         waitUntil { !activity.findViewById<View>(R.id.refreshing).isShown }

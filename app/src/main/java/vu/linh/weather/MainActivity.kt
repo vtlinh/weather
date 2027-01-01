@@ -35,8 +35,7 @@ import java.util.concurrent.Executors
 
 /** Where the person chooses the place, and sees the widget as it will look. */
 class MainActivity : Activity() {
-    // Apart, so that nothing waits for the phone to find itself. And the weather of a place just picked doesn't wait for
-    // that of the one before.
+    // Apart, so that nothing waits for the phone to find itself.
     private val background = Executors.newCachedThreadPool()
     private val searches = Executors.newSingleThreadExecutor()
     private val updater by lazy { Updater(this, get) }
@@ -298,10 +297,16 @@ class MainActivity : Activity() {
 
     private fun stopFollowingPhone() {
         store.stopFollowingPhone()
-        WeatherUpdater.stopLookingForPhone(this)
+        stopLookingForPhone()
         status.say(null)
         WeatherWidget.redrawAll(this)
         if (store.isRefreshDue()) refresh() else showWeather()
+    }
+
+    private fun stopLookingForPhone() {
+        WeatherUpdater.stopLookingForPhone(this)
+        // Not any more: nobody wants to know where it is.
+        RefreshJob.searchAgainIfLost(this)
     }
 
     /** Not each time the person opens the app, but as often as they chose. */
@@ -489,7 +494,7 @@ class MainActivity : Activity() {
         if (text.isEmpty()) return
         searchCityOrAddress(text) {
             store.pickCity(it.place)
-            WeatherUpdater.stopLookingForPhone(this)
+            stopLookingForPhone()
             followsPhone.isChecked = false
             search.text.clear()
             refresh()

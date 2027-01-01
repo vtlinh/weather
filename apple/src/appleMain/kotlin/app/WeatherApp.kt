@@ -133,7 +133,7 @@ class WeatherApp(
     ) {
         WeatherUpdater.followPhone(context) {
             val spot = Spot(latitude, longitude)
-            placeNameAt(context, spot, ::httpGet)?.at(spot)
+            placeNameAt(context, spot, ::httpGet, last = store.place)?.at(spot)
         }
     }
 
