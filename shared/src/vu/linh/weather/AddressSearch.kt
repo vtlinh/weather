@@ -63,15 +63,28 @@ fun findCitiesOrAddresses(
         .parseCities(get(OpenMeteo.citySearchUrl(text, Locale.getDefault().language)))
         .ifEmpty { addressSearch(text) }
 
-/** What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the phone is. Blocking. */
+/**
+ * What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the
+ * phone is. Blocking.
+ *
+ * Towns around it come late, because they would take the place of the city that the phone is in.
+ */
 fun placeNameAt(
     context: Context,
     spot: Spot,
     get: (String) -> String,
-): PlaceName? =
-    placeName(addressesAt(context, spot).orEmpty())
-        ?: closestTown(spot) { addressesAt(context, it) }
-        ?: nameFromWeb(context, spot, get)
+    addressesAt: (Spot) -> List<Address>? = { addressesAt(context, it) },
+): PlaceName? {
+    // Twice, because weak internet can lose an answer.
+    val here = addressesAt(spot) ?: addressesAt(spot)
+    cityName(here.orEmpty())?.let { return it }
+    val language = Locale.getDefault().language
+    orNull { Photon.parseCityOfMost(get(Photon.nearbyUrl(spot, language))) }?.let { return it }
+    placeName(here.orEmpty())?.let { return it }
+    val fromWeb by lazy { nameFromWeb(context, spot, get) }
+    if (here == null) fromWeb?.takeIf(PlaceName::isCity)?.let { return it }
+    return closestTown(spot, addressesAt) ?: fromWeb
+}
 
 private fun nameFromWeb(
     context: Context,

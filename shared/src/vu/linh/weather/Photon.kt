@@ -19,14 +19,37 @@ object Photon {
         language: String,
     ): String = "https://photon.komoot.io/api?q=${Uri.encode(text)}&limit=$MOST_ANSWERS&lang=${known(language)}"
 
+    /** For the addresses around, the closest first. */
+    fun nearbyUrl(
+        spot: Spot,
+        language: String,
+    ): String = reverseUrl(spot, language) + "&radius=5"
+
+    /**
+     * The city in most of these addresses. A single one can name the municipality instead, whose own town can be far
+     * away. Null when there is none.
+     */
+    fun parseCityOfMost(json: String): PlaceName? =
+        featuresIn(json)
+            .mapNotNull { feature -> feature.getJSONObject("properties").let { it.placeNamed(it.text("city")) } }
+            .groupingBy { it }
+            .eachCount()
+            .maxByOrNull { it.value }
+            ?.key
+
     /** For the cities, towns and villages within 50 miles, the closest first. */
     fun closestTownUrl(
         spot: Spot,
         language: String,
+    ): String = reverseUrl(spot, language) + "&radius=80&layer=city"
+
+    private fun reverseUrl(
+        spot: Spot,
+        language: String,
     ): String =
-        // About a kilometer: enough for the closest town.
-        "https://photon.komoot.io/reverse?lat=%.2f&lon=%.2f".format(Locale.ROOT, spot.latitude, spot.longitude) +
-            "&radius=80&layer=city&limit=$MOST_ANSWERS&lang=${known(language)}"
+        // About a hundred meters, because the next city can begin that close.
+        "https://photon.komoot.io/reverse?lat=%.3f&lon=%.3f".format(Locale.ROOT, spot.latitude, spot.longitude) +
+            "&limit=$MOST_ANSWERS&lang=${known(language)}"
 
     private fun known(language: String): String = if (language in LANGUAGES) language else "en"
 

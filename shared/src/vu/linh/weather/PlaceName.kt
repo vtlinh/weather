@@ -53,17 +53,22 @@ data class PlaceName(
 }
 
 /** From the phone's own answers for one position, the most precise first. */
-fun placeName(addresses: List<Address>): PlaceName? {
-    // Region and country come from the same answer as the city: another answer can be across a border.
-    for (cityOf in listOf(Address::getLocality, Address::getSubLocality, Address::getSubAdminArea)) {
-        addresses
-            .firstNotNullOfOrNull { address ->
-                placeName(cityOf(address), address.adminArea, address.countryName, address.countryCode)
-                    ?.let { PlaceName(it, address.countryCode) }
-            }?.let { return it }
+fun placeName(addresses: List<Address>): PlaceName? =
+    cityName(addresses) ?: firstName(addresses, Address::getSubAdminArea)
+
+/** As [placeName], but null rather than the county or municipality, which can be named after a town far away. */
+fun cityName(addresses: List<Address>): PlaceName? =
+    firstName(addresses, Address::getLocality) ?: firstName(addresses, Address::getSubLocality)
+
+/** Region and country come from the same answer as the city: another answer can be across a border. */
+private fun firstName(
+    addresses: List<Address>,
+    cityOf: (Address) -> String?,
+): PlaceName? =
+    addresses.firstNotNullOfOrNull { address ->
+        placeName(cityOf(address), address.adminArea, address.countryName, address.countryCode)
+            ?.let { PlaceName(it, address.countryCode) }
     }
-    return null
-}
 
 /**
  * BigDataCloud's free API, for when the phone can't name a place. It needs no key, but it may only be

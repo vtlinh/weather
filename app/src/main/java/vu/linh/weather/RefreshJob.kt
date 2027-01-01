@@ -18,11 +18,13 @@ import kotlin.concurrent.thread
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
+            val isAsked = params.jobId == ASKED
             GpsListener.start(applicationContext)
             // First for the place last known: the search for the phone can take longer than Android lets the job run.
             val refreshed = WeatherUpdater.refresh(applicationContext)
-            if (params.jobId == ASKED && !refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
-            val followed = WeatherUpdater.followPhone(applicationContext)
+            if (isAsked && !refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
+            val followed =
+                WeatherUpdater.followPhone(applicationContext) { PhoneLocation(applicationContext).find(isAsked) }
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             WarningUpdater.refresh(applicationContext)
             jobFinished(params, !(refreshed && followed) && triesAgain(params))

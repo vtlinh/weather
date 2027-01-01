@@ -45,7 +45,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - A day's column shows the most common weather of its waking hours (`Weather.daysFrom`), so that rain at 1 AM never
   makes an afternoon look rainy.
 - The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. Where
-  there is none, as off a coast, it is the closest town within 50 miles, as the phone (`closestTown`) or else Photon says, and only without one the region
+  the phone knows no city, it is the one in most of the 10 closest addresses within 5 km, as Photon says: a municipality can be named after a town far
+  away. Where there is none, as off a coast, it is the closest town within 50 miles, as the phone (`closestTown`) or else Photon says, and only without one the region
   or "At sea" (`BigDataCloud.parsePlaceName`), as long as there is a forecast for it. The name of a sea zone is never shown. When the
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
@@ -53,7 +54,8 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the phone
   is near where GPS last said, to this app or any other (`GpsListener.kt`), however long ago. A guess far from there counts
   only if GPS never said anything. One near there counts too, but after 3 hours GPS is asked again, because the networks of
-  a ship can agree with a port it left.
+  a ship can agree with a port it left. GPS is also asked when a guess can be off by more than 1 km, and whenever the person taps refresh.
+  For 10 minutes after GPS found the phone, only a guess within 20 km counts.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
 - Opening the app refreshes, or looks for the phone, only when the chosen interval has passed since the last time. The button and a new place refresh at once.
