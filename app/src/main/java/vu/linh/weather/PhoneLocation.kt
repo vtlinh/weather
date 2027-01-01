@@ -190,8 +190,8 @@ class PhoneLocation(
         /** In meters. Farther than to the other end of most cities, and than most cars get in [JUST_FOUND_FOR]. */
         const val ELSEWHERE = 20_000f
 
-        /** In meters. Wi-Fi networks are this good, and most cell towers. */
-        const val PRECISE = 5_000f
+        /** In meters. Wi-Fi networks are this good, but cell towers often aren't. */
+        const val PRECISE = 1_000f
 
         /** Of a car on a highway. */
         const val METERS_PER_SECOND = 30f

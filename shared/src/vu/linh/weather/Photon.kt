@@ -47,8 +47,8 @@ object Photon {
         spot: Spot,
         language: String,
     ): String =
-        // About a kilometer: enough for the closest town.
-        "https://photon.komoot.io/reverse?lat=%.2f&lon=%.2f".format(Locale.ROOT, spot.latitude, spot.longitude) +
+        // About a hundred meters, because the next city can begin that close.
+        "https://photon.komoot.io/reverse?lat=%.3f&lon=%.3f".format(Locale.ROOT, spot.latitude, spot.longitude) +
             "&limit=$MOST_ANSWERS&lang=${known(language)}"
 
     private fun known(language: String): String = if (language in LANGUAGES) language else "en"

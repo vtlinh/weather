@@ -111,7 +111,7 @@ class PlaceNameTest {
                 if ("layer=city" in url) photon() else atSea
             })
         assertEquals(PlaceName("Marinha Grande, Portugal", "PT"), nameWith { town })
-        val url = "https://photon.komoot.io/reverse?lat=40.00&lon=-9.47&limit=10&lang=en&radius=80&layer=city"
+        val url = "https://photon.komoot.io/reverse?lat=40.004&lon=-9.470&limit=10&lang=en&radius=80&layer=city"
         assertEquals(url, asked.last())
         assertEquals("none", "At sea", nameWith { """{"features":[]}""" }?.text)
         assertEquals("offline", "At sea", nameWith { throw IOException("offline") }?.text)
@@ -157,7 +157,7 @@ class PlaceNameTest {
         val municipality = address(null, "Leiria").apply { subAdminArea = "Leiria" }
         assertEquals(PlaceName("Batalha, Portugal", "PT"), placeNameAt(context, spot, get) { listOf(municipality) })
         assertEquals(
-            listOf("https://photon.komoot.io/reverse?lat=40.00&lon=-9.00&limit=10&lang=en&radius=5"),
+            listOf("https://photon.komoot.io/reverse?lat=40.000&lon=-9.000&limit=10&lang=en&radius=5"),
             asked,
         )
         assertEquals("offline", "Leiria, Leiria", placeNameAt(context, spot, { "" }) { listOf(municipality) }?.text)

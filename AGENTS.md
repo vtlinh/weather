@@ -54,7 +54,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the phone
   is near where GPS last said, to this app or any other (`GpsListener.kt`), however long ago. A guess far from there counts
   only if GPS never said anything. One near there counts too, but after 3 hours GPS is asked again, because the networks of
-  a ship can agree with a port it left. GPS is also asked when a guess is off by more than 5 km, and whenever the person taps refresh.
+  a ship can agree with a port it left. GPS is also asked when a guess can be off by more than 1 km, and whenever the person taps refresh.
   For 10 minutes after GPS found the phone, only a guess within 20 km counts.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).

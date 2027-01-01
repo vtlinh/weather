@@ -124,10 +124,10 @@ class PhoneLocationTest {
     @Test
     fun `asks GPS when the guess is rough or old, or when the person asks`() {
         find(guess = newYork, gps = newYork)
-        assertEquals(newark, find(guess = newark, gps = null, margin = 2_000f))
+        assertEquals(newark, find(guess = newark, gps = null, margin = 900f))
         assertEquals("good enough", 0, gpsAsked)
-        assertEquals("rough", newark, find(guess = newYork, gps = newark, margin = 20_000f))
-        assertEquals("old", newYork, find(guess = newark, gps = newYork, age = Duration.ofMinutes(30)))
+        assertEquals("rough", newark, find(guess = newYork, gps = newark, margin = 1_100f))
+        assertEquals("old", newYork, find(guess = newark, gps = newYork, age = Duration.ofMinutes(1)))
         assertEquals("asked", newark, find(guess = newYork, gps = newark, isAsking = true))
         assertEquals("GPS sees nothing", newYork, find(guess = newYork, gps = null, isAsking = true))
         assertEquals(1, gpsAsked)
