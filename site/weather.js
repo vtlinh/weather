@@ -24,6 +24,7 @@ const HOUR_STEP = 2;
 const STATION = "https://api.weather.gov/stations/KNYC/observations/latest";
 const STATION_REPORT_LASTS = 100 * 60 * 1000;
 
+/** From the best to the worst. The possible ones are never the weather now, but what a chance makes of dry weather. */
 export const LABELS = {
   "clear": "clear",
   "partly-cloudy": "partly cloudy",
@@ -37,8 +38,6 @@ export const LABELS = {
   "thunderstorm": "thunderstorm",
 };
 
-/** What only a chance of rain or snow makes of dry weather, so never the weather now. */
-export const ONLY_POSSIBLE = ["possible-rain", "possible-snow"];
 const WET = ["light-rain", "rain", "snow", "thunderstorm"];
 
 /** From a WMO weather code, as listed at https://open-meteo.com/en/docs. */
@@ -104,25 +103,20 @@ async function getJson(url) {
   return response.json();
 }
 
-/** Null without a recent report: the forecast is enough. */
+/** Null without a recent report. */
 async function observedCondition() {
-  try {
-    const report = (await getJson(STATION)).properties;
-    const isRecent = Date.now() - Date.parse(report.timestamp) < STATION_REPORT_LASTS;
-    return isRecent ? conditionOfReport(report.rawMessage) : null;
-  } catch {
-    return null;
-  }
+  const { timestamp, rawMessage } = (await getJson(STATION)).properties;
+  return Date.now() - Date.parse(timestamp) < STATION_REPORT_LASTS ? conditionOfReport(rawMessage) : null;
 }
 
 const inNewYork = new Intl.DateTimeFormat("sv", { timeZone: "America/New_York", dateStyle: "short", timeStyle: "short" });
 
 /** Every time in the forecast is as far from UTC as New York is now, also those after its clocks change. */
-const instantOf = (time, { utc_offset_seconds: offset }) => Date.parse(`${time}Z`) - offset * 1000;
-const localTime = (time, forecast) => inNewYork.format(instantOf(time, forecast)).replace(" ", "T");
+const instantOf = (time, offset) => Date.parse(`${time}Z`) - offset * 1000;
+const localTime = (time, offset) => inNewYork.format(instantOf(time, offset)).replace(" ", "T");
 
 /** The forecast's hours. Their times are those in New York, such as 2026-12-23T09:00. */
-const hoursOf = ({ hourly, ...forecast }) =>
+const hoursOf = ({ hourly, utc_offset_seconds: offset }) =>
   hourly.time.map((time, i) => {
     // What falls, its chance and the gusts are those of the hour before a time, and the rest is at that time.
     const end = Math.min(i + 1, hourly.time.length - 1);
@@ -130,8 +124,8 @@ const hoursOf = ({ hourly, ...forecast }) =>
       modelledCondition({ weather_code: hourly.weather_code[index], precipitation, cloud_cover: hourly.cloud_cover[i] });
     const falling = modelled(end, hourly.precipitation[end]);
     return {
-      time: localTime(time, forecast),
-      instant: instantOf(time, forecast),
+      time: localTime(time, offset),
+      instant: instantOf(time, offset),
       condition: WET.includes(falling) ? falling : modelled(i, 0),
       clouds: hourly.cloud_cover[i],
       isDay: hourly.is_day[i] === 1,
@@ -197,19 +191,18 @@ function timeText(time) {
 }
 
 /** The hours ahead, with the sunrises and sunsets between them. */
-function momentsOf({ current, daily, ...forecast }, hours) {
+function momentsOf({ current, daily, utc_offset_seconds: offset }, hours) {
   const ahead = hours.filter(({ time }) => time > current.time).slice(0, HOURS).filter((_, i) => (i + 1) % HOUR_STEP === 0);
-  const shown = ahead.map(({ time, condition, ...hour }) => ({
-    time,
-    condition: withChance(likelyCondition({ condition, ...hour }, hour.chance), hour.chance, hour.temperature),
+  const shown = ahead.map((hour) => ({
+    time: hour.time,
+    condition: withChance(likelyCondition(hour, hour.chance), hour.chance, hour.temperature),
     moonAngle: hour.isDay ? null : moonAngle(hour.instant),
     temperature: fahrenheit(hour.temperature),
     chance: hour.chance,
   }));
-  const sun = [
-    ...daily.sunrise.map((time) => ({ time: localTime(time, forecast), sun: "Sunrise" })),
-    ...daily.sunset.map((time) => ({ time: localTime(time, forecast), sun: "Sunset" })),
-  ].filter(({ time }) => time > current.time && time < ahead.at(-1).time);
+  const sun = ["Sunrise", "Sunset"]
+    .flatMap((event) => daily[event.toLowerCase()].map((time) => ({ time: localTime(time, offset), sun: event })))
+    .filter(({ time }) => time > current.time && time < ahead.at(-1).time);
   return [...shown, ...sun]
     .sort((a, b) => (a.time < b.time ? -1 : 1))
     .map(({ time, ...moment }) => ({ weekday: weekdayOf(time.slice(0, 10)), time: timeText(time), ...moment }));
@@ -240,24 +233,19 @@ export async function newYorkWeather() {
   return weather;
 }
 
-const currentOf = (current, observed = null) => ({
+const currentOf = (current, observed) => ({
   temperature: fahrenheit(current.temperature_2m),
   condition: observed ?? modelledCondition(current),
   moonAngle: current.is_day === 1 ? null : moonAngle(Date.now()),
 });
 
-/** Null when it can't be fetched: the widget does without. */
-async function homeWeather() {
-  try {
-    return currentOf((await getJson(HOME)).current);
-  } catch {
-    return null;
-  }
-}
+/** What the widget can do without. */
+const orNull = (promise) => promise.catch(() => null);
 
 /** What widget.js draws. */
 async function fetchWeather() {
-  const [forecast, observed, home] = await Promise.all([getJson(FORECAST), observedCondition(), homeWeather()]);
+  const [forecast, observed, home] =
+    await Promise.all([getJson(FORECAST), orNull(observedCondition()), orNull(getJson(HOME))]);
   const { current } = forecast;
   const hours = hoursOf(forecast);
   const nowHour = hours.find(({ time }) => time.slice(0, 13) === current.time.slice(0, 13));
@@ -265,7 +253,7 @@ async function fetchWeather() {
     now: currentOf(current, observed),
     isWindy: nowHour.gusts >= STRONG_GUSTS,
     highlights: highlightsOf(nowHour, current.temperature_2m),
-    home,
+    home: home && currentOf(home.current),
     days: daysOf(forecast, hours),
     moments: momentsOf(forecast, hours),
   };

@@ -21,7 +21,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
   const scale = canvas.width / canvas.clientWidth;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const random = Math.random;
+  const { random } = Math;
   const falls = FALLS[condition] ?? {};
   // Drops that stay where they are, drawn once and wiped away by the ones that run over them.
   const resting = document.createElement("canvas");
@@ -140,7 +140,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
   const banks = condition === "fog"
     ? Array.from({ length: 7 }, (_, i) => ({ x: random() * width, y: height * (0.2 + i * 0.12), size: Math.max(width, height) * (0.35 + random() * 0.25), speed: 6 + random() * 9 }))
     : [];
-  const runners = [];
+  let runners = [];
   let due = 0;
   let strikesIn = 2;
 
@@ -201,7 +201,7 @@ export function weatherTheGlass(canvas, scene, flash, condition, isStill) {
       rest.restore();
       if (random() < seconds * 9) drop(rest, runner.x + (random() - 0.5) * runner.radius, from - runner.radius * 2, runner.radius * (0.15 + random() * 0.25));
     }
-    for (let i = runners.length - 1; i >= 0; i--) if (runners[i].y > height + 30) runners.splice(i, 1);
+    runners = runners.filter((runner) => runner.y <= height + 30);
   }
 
   function strike(seconds) {

@@ -91,20 +91,13 @@ const BLEND_STEPS = 8;
 /** As light mixes, which keeps it bright on the way. */
 const blend = (share, from, to) => `color-mix(in srgb-linear, ${from}, ${to} ${share * 100}%)`;
 
-function colorsAt({ condition, moonAngle, temperature }) {
-  const edged = ([core, edge = core]) => [core, edge];
-  if (condition !== "clear") return edged(LINE_COLORS[condition]);
-  if (moonAngle !== null) return edged(LINE_COLORS["clear-night"]);
-  const heat = Math.min(1, Math.max(0, 1 - (HOT - temperature) / WARMING));
-  const hot = edged(LINE_COLORS.hot);
-  return edged(LINE_COLORS.clear).map((color, index) => blend(heat, color, hot[index]));
-}
-
-function lineAt(hour) {
-  const { condition, chance } = hour;
-  const [core, edge] = colorsAt(hour);
+function lineAt({ condition, moonAngle, temperature, chance }) {
+  const kind = condition === "clear" && moonAngle !== null ? "clear-night" : condition;
+  const heat = kind === "clear" ? Math.min(1, Math.max(0, 1 - (HOT - temperature) / WARMING)) : 0;
+  const [core, edge = core] = LINE_COLORS[kind];
+  const [hotCore, hotEdge] = LINE_COLORS.hot;
   const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * chance) / 100 : 1;
-  return { core, edge, strength: `rgb(255 255 255 / ${strength})` };
+  return { core: blend(heat, core, hotCore), edge: blend(heat, edge, hotEdge), strength: `rgb(255 255 255 / ${strength})` };
 }
 
 /** Along the line from `from` to `to`, with each of the `colors` at its place in `xs`, and the same before the first and after the last. */
