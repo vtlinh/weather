@@ -1,8 +1,6 @@
 package vu.linh.weather
 
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
@@ -136,15 +134,7 @@ class Updater(
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
-            val result =
-                PendingIntent.getBroadcast(
-                    context,
-                    0,
-                    Intent(context, UpdateReceiver::class.java),
-                    // Mutable, because Android adds the result.
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                )
-            session.commit(result.intentSender)
+            session.commit(callTo<UpdateReceiver>(context).intentSender)
         }
     }
 

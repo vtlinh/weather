@@ -10,11 +10,22 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
+data class Spot(
+    val latitude: Double,
+    val longitude: Double,
+) {
+    fun metersTo(other: Spot): Float {
+        val meters = FloatArray(1)
+        Location.distanceBetween(latitude, longitude, other.latitude, other.longitude, meters)
+        return meters[0]
+    }
+}
+
 data class Place(
     val name: String,
     val latitude: Double,
     val longitude: Double,
-    /** Two letters. Null when it isn't known, as of a place that a version up to 1.51 saved. */
+    /** Two letters. Null when it isn't known. */
     val countryCode: String? = null,
 ) {
     /** The state in the United States and the country elsewhere, as [placeName] writes them. */
@@ -24,7 +35,10 @@ data class Place(
     val isInUnitedStates: Boolean
         get() = countryCode == "US" || area in STATE_CODES.values
 
-    fun metersTo(other: Place): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
+    val spot: Spot
+        get() = Spot(latitude, longitude)
+
+    fun metersTo(other: Place): Float = spot.metersTo(other.spot)
 
     fun toJson(): JSONObject =
         JSONObject()
@@ -42,17 +56,6 @@ data class Place(
                 json.text("country_code"),
             )
     }
-}
-
-fun metersBetween(
-    latitude: Double,
-    longitude: Double,
-    otherLatitude: Double,
-    otherLongitude: Double,
-): Float {
-    val meters = FloatArray(1)
-    Location.distanceBetween(latitude, longitude, otherLatitude, otherLongitude, meters)
-    return meters[0]
 }
 
 data class Day(
@@ -232,7 +235,7 @@ data class Weather(
             return daytimesFrom(today, current).take(count)
         }
         val morning = (if (current.hour < MORNING) today else today.plusDays(1)).atTime(MORNING, 0)
-        // An old forecast may lack the night's hours. Then today stays until midnight.
+        // At its end, a forecast may lack the night's hours. Then today stays until midnight.
         val night = sumUp(current, morning) ?: return daytimesFrom(today, current).take(count)
         val sunrise = forecast.find { it.date == morning.toLocalDate() }?.sunrise
         val days = daytimesFrom(morning.toLocalDate(), morning)

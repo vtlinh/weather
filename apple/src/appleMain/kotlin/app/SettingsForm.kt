@@ -37,17 +37,12 @@ class SettingsSection(
     val rows: List<SettingsRow>,
 )
 
-internal fun allSettings(
-    context: Context,
-    store: WeatherStore,
-): List<Setting> = Setting.allOf(context, store) + Setting.shownWhenAway(context, store)
-
 /** Reads the Android app's settings screen, so that the Mac shows the same settings with the same texts in the same order. */
 internal class SettingsForm(
     private val context: Context,
     private val store: WeatherStore,
 ) {
-    private val settings = allSettings(context, store).associateBy(Setting::id)
+    private val settings = Setting.allOf(context, store).associateBy(Setting::id)
     private val sections = mutableListOf<Pair<String, MutableList<SettingsRow>>>()
 
     /** The last text above or beside a control is what it is about. */

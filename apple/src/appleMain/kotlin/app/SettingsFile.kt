@@ -64,7 +64,7 @@ internal class SettingsFile(
         try {
             store.places
             store.idShownWhenAway
-            allSettings(context, store).all {
+            Setting.allOf(context, store).all {
                 it.choices.isEmpty() || it.chosen in it.choices.indices
             }
         } catch (_: RuntimeException) {

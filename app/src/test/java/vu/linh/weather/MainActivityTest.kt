@@ -72,6 +72,8 @@ private val NEWER =
 
 @RunWith(RobolectricTestRunner::class)
 class MainActivityTest {
+    private val application = RuntimeEnvironment.getApplication()
+    private val store = WeatherStore(application)
     private val opened = mutableListOf<ActivityController<MainActivity>>()
 
     /** Its answers would come from the internet, at any time, also during another test. */
@@ -110,9 +112,7 @@ class MainActivityTest {
     fun `the widget leaves room for the settings on a phone held sideways`() = checkWidgetStays("app-sideways")
 
     private fun checkWidgetStays(screenshot: String) {
-        val application = RuntimeEnvironment.getApplication()
-        val store = WeatherStore(application)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.hoursShown = 12
         val activity = offlineActivity().setup().get()
         val screen = activity.window.decorView
@@ -138,7 +138,7 @@ class MainActivityTest {
         assertTrue(soFar, "\n\nVersion 1.51\nA notification before rain, snow or a storm starts\n" in soFar)
         assertFalse("(new)" in soFar)
 
-        downloadUpdate(RuntimeEnvironment.getApplication())
+        downloadUpdate(application)
         val notes = openReleaseNotes("release-notes-dark")
         assertTrue(notes, notes.startsWith("Version 1.1002 (new)\n${NEWER.first().notes.first()}\n"))
         assertTrue(notes.endsWith(soFar))
@@ -147,7 +147,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-notnight-xhdpi")
     fun `the release notes look right in light`() {
-        downloadUpdate(RuntimeEnvironment.getApplication())
+        downloadUpdate(application)
         openReleaseNotes("release-notes-light")
     }
 
@@ -236,7 +236,6 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `says why an update was not installed, and offers it again`() {
-        val application = RuntimeEnvironment.getApplication()
         downloadUpdate(application)
 
         val activity = offlineActivity().setup().get()
@@ -271,7 +270,6 @@ class MainActivityTest {
         activity.findViewById<Spinner>(R.id.days_shown).setSelection(6)
         activity.findViewById<Spinner>(R.id.refresh_every).setSelection(0)
         shadowOf(Looper.getMainLooper()).idle()
-        val store = WeatherStore(activity)
         assertEquals(
             WeatherStore.REFRESH_CHOICES.size,
             activity.resources.getStringArray(R.array.refresh_choices).size,
@@ -283,10 +281,8 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h1700dp-night-xhdpi")
     fun `changes how the widget looks`() {
-        val application = RuntimeEnvironment.getApplication()
-        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         val activity = offlineActivity().setup().get()
-        val store = WeatherStore(activity)
         activity.findViewById<Spinner>(R.id.widget_theme).setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
         activity.findViewById<ViewGroup>(R.id.background_colors).getChildAt(BackgroundColor.BLUE.ordinal).performClick()
@@ -316,10 +312,8 @@ class MainActivityTest {
     }
 
     private fun checkIconPacks(name: String) {
-        val application = RuntimeEnvironment.getApplication()
-        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         val activity = offlineActivity().setup().get()
-        val store = WeatherStore(activity)
         val packs = activity.findViewById<Spinner>(R.id.icon_pack)
         assertEquals("Classic", packs.selectedItem)
         packs.setSelection(IconPack.WATERCOLOR.ordinal)
@@ -373,7 +367,6 @@ class MainActivityTest {
     @Test
     fun `offers the numbers that each setting can have, and remembers the chosen one`() {
         val activity = offlineActivity().setup().get()
-        val store = WeatherStore(activity)
 
         fun choose(
             id: Int,
@@ -398,7 +391,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `turns a circle on the refresh button until the weather is there`() {
-        WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
+        store.pickCity(NEW_YORK)
         val screen = offlineActivity().create()
         val activity = screen.get()
         val answers = LinkedBlockingQueue<Boolean>()
@@ -453,11 +446,9 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `says that it loads the first favorite's weather when it no longer follows the phone`() {
-        val application = RuntimeEnvironment.getApplication()
-        val store = WeatherStore(application)
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.askedPhoneAt = Instant.now()
         val screen = offlineActivity().create()
         val activity = screen.get()
@@ -468,7 +459,7 @@ class MainActivityTest {
         screen.start().resume().visible()
         activity.findViewById<View>(R.id.refresh_now).performClick()
         waitUntil { asked.get() == 1 }
-        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         activity.findViewById<Switch>(R.id.follows_phone).performClick()
         waitUntil { asked.get() == 2 }
 
@@ -494,7 +485,7 @@ class MainActivityTest {
 
     @Test
     fun `doesn't get the weather again while it still does`() {
-        WeatherStore(RuntimeEnvironment.getApplication()).pickCity(NEW_YORK)
+        store.pickCity(NEW_YORK)
         val screen = offlineActivity().create()
         val asked = AtomicInteger()
         val answers = LinkedBlockingQueue<Boolean>()
@@ -520,17 +511,15 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `looks for the phone after the weather is there, and only once at a time`() {
-        val application = RuntimeEnvironment.getApplication()
-        val store = WeatherStore(application)
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - Duration.ofHours(1)))
+        store.saveForecast(sampleForecast(sampleFromToday(), Instant.now() - Duration.ofHours(1)))
         val screen = offlineActivity().create()
         val activity = screen.get()
         val answers = LinkedBlockingQueue<Boolean>()
         val searches = AtomicInteger()
         activity.getWeather = {
-            store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+            store.saveForecast(forecastOfToday())
             true
         }
         activity.findPhone = {
@@ -553,10 +542,9 @@ class MainActivityTest {
 
     @Test
     fun `looks for the phone when opened even though the background got new weather, but only after the interval`() {
-        val store = WeatherStore(RuntimeEnvironment.getApplication())
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.askedPhoneAt = Instant.now() - Duration.ofHours(2)
         val screen = offlineActivity().create()
         val searches = AtomicInteger()
@@ -578,7 +566,6 @@ class MainActivityTest {
 
     @Test
     fun `drops an old problem once new weather came in the background`() {
-        val store = WeatherStore(RuntimeEnvironment.getApplication())
         store.pickCity(NEW_YORK)
         val screen = offlineActivity().create()
         screen.get().getWeather = { false }
@@ -586,19 +573,17 @@ class MainActivityTest {
         val status = screen.get().findViewById<TextView>(R.id.status)
         waitUntil { status.text == "Could not get the weather" }
         screen.pause()
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         screen.resume()
         assertEquals("", status.text)
     }
 
     @Test
     fun `refreshes when opened only after the chosen interval`() {
-        val application = RuntimeEnvironment.getApplication()
-        val store = WeatherStore(application)
         store.pickCity(NEW_YORK)
 
         fun isRefreshingAfter(age: Duration): Boolean {
-            store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - age))
+            store.saveForecast(sampleForecast(sampleFromToday(), Instant.now() - age))
             val screen = offlineActivity().create()
             val answers = LinkedBlockingQueue<Boolean>()
             screen.get().getWeather = answers::take
@@ -617,8 +602,8 @@ class MainActivityTest {
     @Config(qualifiers = "w360dp-h640dp-night-xhdpi")
     fun `the arrows turn the widget on the screen too`() {
         val activity = offlineActivity().setup().get()
-        WeatherStore(activity).daysShown = 7
-        WeatherStore(activity).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.daysShown = 7
+        store.saveForecast(forecastOfToday())
         activity.findViewById<Spinner>(R.id.hours_shown).setSelection(6)
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -646,14 +631,11 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h1100dp-xhdpi")
     fun `follows the phone only while that is on`() {
-        val application = RuntimeEnvironment.getApplication()
-        val store = WeatherStore(application)
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.askedPhoneAt = Instant.now()
-        val boston = Place("Boston, MA", 42.36, -71.06)
-        store.saveFavorite("Home", City(boston, boston.name))
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         store.saveFavorite("Vacation home", City(Place("Miami, FL", 25.76, -80.19), "Miami, FL"))
         val activity = offlineActivity().create()
         activity.get().getWeather = { true }
@@ -685,7 +667,7 @@ class MainActivityTest {
         assertTrue("and GPS with it", isStopped.await(10, TimeUnit.SECONDS))
         assertFalse(store.followsPhone)
         assertEquals(listOf("Home", "Vacation home"), store.places.map(WidgetPlace::name))
-        assertEquals("what notifications are about", boston, store.place)
+        assertEquals("what notifications are about", BOSTON, store.place)
         assertTrue(WeatherUpdater.followPhone(application, { "" }) { throw AssertionError("looked for the phone") })
 
         // Not allowed yet, and the person refuses.
@@ -760,7 +742,6 @@ class MainActivityTest {
         address.setText(address.adapter.getItem(1) as String)
         address.onItemClickListener.onItemClick(null, item, 1, 1)
         press(AlertDialog.BUTTON_POSITIVE)
-        val store = WeatherStore(activity)
         assertEquals(
             NEW_YORK,
             store.favorites
@@ -781,12 +762,11 @@ class MainActivityTest {
     fun `lists the favorites in the dark`() = checkFavorites("dark")
 
     private fun checkFavorites(name: String) {
-        val store = WeatherStore(RuntimeEnvironment.getApplication())
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         val places =
             mapOf(
-                "Home" to City(Place("Boston, MA", 42.36, -71.06), "1 Beacon St, Boston, MA 02108, USA"),
+                "Home" to City(BOSTON, "1 Beacon St, Boston, MA 02108, USA"),
                 "Vacation home" to City(Place("Miami, FL", 25.76, -80.19), "Miami, FL"),
             )
         for ((label, city) in places) {
@@ -860,7 +840,7 @@ class MainActivityTest {
         assertEquals("20 W 34th St, New York, NY 10001, USA", found.adapter.getItem(0))
         shadowOf(found).performItemClick(0)
         shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(Place("New York, NY", 40.7484, -73.9857), WeatherStore(activity).place)
+        assertEquals(Place("New York, NY", 40.7484, -73.9857), store.place)
     }
 
     @Test
@@ -878,9 +858,8 @@ class MainActivityTest {
 
     @Test
     fun `the widget has its buttons only when chosen, and refreshes here, too`() {
-        val store = WeatherStore(RuntimeEnvironment.getApplication())
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now()))
+        store.saveForecast(sampleForecast(sample("forecast.json"), Instant.now()))
         val activity = offlineActivity().setup().get()
         for ((id, button) in listOf(
             R.id.refresh_button to R.id.refresh,
@@ -909,10 +888,10 @@ class MainActivityTest {
             assertTrue(switch.isShown && switch.isChecked)
             switch.performClick()
         }
-        assertFalse(WeatherStore(activity).showsTemperatureLine)
-        assertFalse(WeatherStore(activity).showsSunTimes)
-        assertFalse(WeatherStore(activity).showsHourIcons)
-        assertFalse(WeatherStore(activity).colorsLineByWeather)
+        assertFalse(store.showsTemperatureLine)
+        assertFalse(store.showsSunTimes)
+        assertFalse(store.showsHourIcons)
+        assertFalse(store.colorsLineByWeather)
         assertFalse(activity.findViewById<View>(R.id.hour_icons).isShown)
         assertFalse(activity.findViewById<View>(R.id.line_colors).isShown)
         assertFalse(activity.findViewById<View>(R.id.edit_line_colors).isShown)
@@ -928,7 +907,6 @@ class MainActivityTest {
 
     private fun checkLineColors(name: String) {
         val activity = offlineActivity().setup().get()
-        val store = WeatherStore(activity)
         activity.findViewById<View>(R.id.edit_line_colors).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         val list = ShadowDialog.getLatestDialog() as AlertDialog
@@ -984,8 +962,8 @@ class MainActivityTest {
         units.setSelection(1)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("Imperial", units.selectedItem)
-        assertEquals(TemperatureUnit.FAHRENHEIT, WeatherStore(activity).temperatureUnit)
-        assertEquals("31 mph", WeatherStore(activity).temperatureUnit.speedText(activity, 50.0))
+        assertEquals(TemperatureUnit.FAHRENHEIT, store.temperatureUnit)
+        assertEquals("31 mph", store.temperatureUnit.speedText(activity, 50.0))
         assertEquals(
             TemperatureUnit.entries.size,
             activity.resources.getStringArray(R.array.unit_choices).size,
@@ -1004,7 +982,6 @@ class MainActivityTest {
     @Test
     fun `offers round numbers for how hot is hot, in the chosen unit`() {
         val activity = offlineActivity().setup().get()
-        val store = WeatherStore(activity)
         val hot = activity.findViewById<Spinner>(R.id.hot_from)
         assertEquals("30°", hot.selectedItem)
         activity.choose(R.id.units, 1)
@@ -1021,7 +998,6 @@ class MainActivityTest {
     @Config(qualifiers = "w360dp-h2200dp-xhdpi")
     fun `offers a clock, a favorite without its name, and settings by holding the widget`() {
         val activity = offlineActivity().setup().get()
-        val store = WeatherStore(activity)
         assertFalse(activity.findViewById<View>(R.id.clock_style).isShown)
         assertFalse("without a favorite", activity.findViewById<View>(R.id.hides_only_place).isShown)
         store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
@@ -1084,9 +1060,8 @@ class MainActivityTest {
         Rect(0, 0, width, height).also { (screen as ViewGroup).offsetDescendantRectToMyCoords(this, it) }
 
     private fun checkScreen(screenshot: String) {
-        val application = RuntimeEnvironment.getApplication()
         // A forecast without a chosen place: the screen shows it and doesn't go online for a new one.
-        WeatherStore(application).saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         shadowOf(AppWidgetManager.getInstance(application)).setRequestPinAppWidgetSupported(true)
         val activity = offlineActivity().setup().get()
         val screen = activity.window.decorView

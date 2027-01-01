@@ -31,18 +31,36 @@ class WeatherWidget : AppWidgetProvider() {
         context: Context,
         intent: Intent,
     ) {
-        if (intent.action == NEXT_HOUR) RefreshJob.startIfOverdue(context)
-        if (intent.action == NEXT_HOUR || intent.action == RainAlert.DUE) return redrawAll(context)
-        if (intent.action == REFRESH) return RefreshJob.startAsked(context)
-        if (intent.action == NEXT_PLACE) {
-            WeatherStore(context).showNextPlace()
-            RefreshJob.startIfOverdue(context)
-            return redrawAll(context)
+        when (intent.action) {
+            NEXT_HOUR -> {
+                RefreshJob.startIfOverdue(context)
+                redrawAll(context)
+            }
+
+            RainAlert.DUE -> {
+                redrawAll(context)
+            }
+
+            REFRESH -> {
+                RefreshJob.startAsked(context)
+            }
+
+            NEXT_PLACE -> {
+                WeatherStore(context).showNextPlace()
+                RefreshJob.startIfOverdue(context)
+                redrawAll(context)
+            }
+
+            TURN -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                val start = Start(intent.getIntExtra(FIRST_DAY, 0), intent.getIntExtra(FIRST_HOUR, 0))
+                redraw(context, AppWidgetManager.getInstance(context), id, start)
+            }
+
+            else -> {
+                super.onReceive(context, intent)
+            }
         }
-        if (intent.action != TURN) return super.onReceive(context, intent)
-        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val start = Start(intent.getIntExtra(FIRST_DAY, 0), intent.getIntExtra(FIRST_HOUR, 0))
-        redraw(context, AppWidgetManager.getInstance(context), id, start)
     }
 
     override fun onDisabled(context: Context) {
@@ -92,11 +110,13 @@ class WeatherWidget : AppWidgetProvider() {
 
         private fun nextHour(context: Context): PendingIntent = broadcast(context, NEXT_HOUR)
 
-        private fun broadcast(
+        /** Sends [action] to this widget, [with] what tells it more. */
+        fun broadcast(
             context: Context,
             action: String,
+            with: Intent.() -> Unit = {},
         ): PendingIntent {
-            val intent = Intent(context, WeatherWidget::class.java).setAction(action)
+            val intent = Intent(context, WeatherWidget::class.java).setAction(action).apply(with)
             return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         }
 
@@ -138,12 +158,9 @@ class WeatherWidget : AppWidgetProvider() {
         ): RemoteViews {
             fun drawn(showsHours: Boolean): RemoteViews {
                 val views =
-                    draw(
-                        context,
-                        start = start,
-                        isRefreshing = isRefreshing,
-                        showsHours = showsHours,
-                    ) { arrow, next -> setOnClickPendingIntent(arrow, turnTo(context, id, next)) }
+                    draw(context, start = start, isRefreshing = isRefreshing, showsHours = showsHours) { arrow, next ->
+                        setOnClickPendingIntent(arrow, turnTo(context, id, next))
+                    }
                 // Without an intent, a tap does nothing.
                 val holds = WeatherStore(context).holdsForSettings
                 views.setOnClickPendingIntent(android.R.id.background, if (holds) null else openApp(context))
@@ -169,17 +186,14 @@ class WeatherWidget : AppWidgetProvider() {
             context: Context,
             id: Int,
             start: Start,
-        ): PendingIntent {
-            val intent =
-                Intent(context, WeatherWidget::class.java)
-                    .setAction(TURN)
-                    // Extras don't tell two intents apart, and every arrow needs its own.
-                    .setData(Uri.parse("turn:$id/${start.day}/${start.hour}"))
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    .putExtra(FIRST_DAY, start.day)
-                    .putExtra(FIRST_HOUR, start.hour)
-            return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        }
+        ): PendingIntent =
+            broadcast(context, TURN) {
+                // Extras don't tell two intents apart, and every arrow needs its own.
+                data = Uri.parse("turn:$id/${start.day}/${start.hour}")
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                putExtra(FIRST_DAY, start.day)
+                putExtra(FIRST_HOUR, start.hour)
+            }
 
         /** On time by itself. */
         private fun clock(context: Context): RemoteViews {
@@ -192,10 +206,8 @@ class WeatherWidget : AppWidgetProvider() {
             return views
         }
 
-        private fun openClock(context: Context): PendingIntent {
-            val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        }
+        private fun openClock(context: Context): PendingIntent =
+            open(context, Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
         /** What [WidgetDrawing] draws, with a clock, where a tap on a day or the clock opens it. */
         fun draw(

@@ -8,7 +8,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.IOException
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class AddressSearchTest {

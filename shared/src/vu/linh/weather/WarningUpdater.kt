@@ -33,9 +33,7 @@ object WarningUpdater {
                         else -> feedsOf(country).warningsAt(place)
                     }
                 } ?: continue
-            // The person may have changed the place meanwhile.
-            val wantedIds = favoriteIds.filter { store.placesToFetch[it] == place }
-            wantedIds.forEach { store.saveWarnings(place, warnings, it) }
+            store.idsStillAt(place, favoriteIds).forEach { store.saveWarnings(place, warnings, it) }
             // Each at once, because the next can take long.
             WeatherWidget.redrawAll(context)
         }

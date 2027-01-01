@@ -38,11 +38,6 @@ data class FetchedForecast(
     val usHours: String? = null,
 )
 
-data class Spot(
-    val latitude: Double,
-    val longitude: Double,
-)
-
 /** Where GPS found the phone, and when. */
 data class SureSpot(
     val spot: Spot,
@@ -88,26 +83,14 @@ class WeatherStore(
     private fun favoriteId(key: String) =
         Saved<Int?>({ preferences.getInt(key, 0).takeIf { it != 0 } }, { putInt(key, it ?: 0) })
 
+    /** The [standard] one also for a name that there is none of, as in a settings file that the person wrote. */
     private inline fun <reified T : Enum<T>> choice(
         key: String,
         standard: T,
-    ) = Saved({ preferences.getString(key, null)?.let { enumValueOf<T>(it) } ?: standard }, { putString(key, it.name) })
-
-    init {
-        if (preferences.contains("home")) moveHomeToFavorites(context.getString(R.string.home))
-    }
-
-    /** Before there were favorites, home was the only other place, with a switch for showing it while the person is away. */
-    private fun moveHomeToFavorites(label: String) {
-        val place = readPlace("home") ?: return
-        val home = Favorite(1, label, City(place, preferences.getString("home_address", null) ?: place.name))
-        val editor = preferences.edit().putString("favorites", JSONArray(listOf(home.toJson())).toString())
-        if (preferences.getBoolean("shows_home", true)) editor.putInt("shown_when_away", home.id)
-        preferences.all.keys
-            .filter { it == "home" || it == "shows_home" || it.startsWith("home_") }
-            .forEach(editor::remove)
-        editor.apply()
-    }
+    ) = Saved(
+        { preferences.getString(key, null).let { name -> enumValues<T>().find { it.name == name } } ?: standard },
+        { putString(key, it.name) },
+    )
 
     val followsPhone: Boolean
         get() = preferences.getBoolean("follows_phone", false)
@@ -170,8 +153,8 @@ class WeatherStore(
     /** In the order the person added them. */
     val favorites: List<Favorite>
         get() {
-            val json = JSONArray(preferences.getString("favorites", null) ?: return emptyList())
-            return List(json.length()) { Favorite.fromJson(json.getJSONObject(it)) }
+            val json = preferences.getString("favorites", null) ?: return emptyList()
+            return JSONArray(json).objects().map(Favorite::fromJson)
         }
 
     private fun saveFavorites(favorites: List<Favorite>) =
@@ -279,6 +262,12 @@ class WeatherStore(
                 .toMap()
         }
 
+    /** Those of the [ids] that [place] still is at: the person may have changed it while an answer was on its way. */
+    fun idsStillAt(
+        place: Place,
+        ids: List<Int?>,
+    ): List<Int?> = placesToFetch.let { places -> ids.filter { places[it] == place } }
+
     /** The [placesToFetch], each once: [place] is often one of the favorites, too. With all its ids there. */
     val idsToFetch: Map<Place, List<Int?>>
         get() = placesToFetch.entries.groupBy({ it.value }, { it.key })
@@ -379,50 +368,39 @@ class WeatherStore(
     /** Whether the widget opens the settings only when the person holds it down, and no longer when they tap it. */
     var holdsForSettings: Boolean by flag("holds_for_settings")
 
-    var clockPlace: ClockPlace
-        get() =
-            when (val saved = preferences.getString("clock_place", null)) {
-                null -> ClockPlace.OFF
-
-                // From the first version with a clock, where it had a line of its own.
-                "OWN_LINE" -> ClockPlace.MIDDLE
-
-                else -> ClockPlace.valueOf(saved)
-            }
-        set(value) = preferences.edit().putString("clock_place", value.name).apply()
+    var clockPlace: ClockPlace by choice("clock_place", ClockPlace.OFF)
 
     var clockStyle: ClockStyle by choice("clock_style", ClockStyle.PLAIN)
 
-    var look: WidgetLook
-        get() =
-            WidgetLook(
-                theme = WidgetTheme.valueOf(preferences.getString("widget_theme", null) ?: "DARK"),
-                background = BackgroundColor.valueOf(preferences.getString("background_color", null) ?: "PLAIN"),
-                isFrosted = preferences.getBoolean("is_frosted", false),
-                sky = SkyBackground.valueOf(preferences.getString("sky_background", null) ?: "OFF"),
-                transparency = preferences.getInt("background_transparency", 0),
-                icons = IconPack.valueOf(preferences.getString("icon_pack", null) ?: "CLASSIC"),
-                movesIcons = preferences.getBoolean("moves_icons", false),
-            )
-        set(value) =
-            preferences
-                .edit()
-                .putString("widget_theme", value.theme.name)
-                .putString("background_color", value.background.name)
-                .putBoolean("is_frosted", value.isFrosted)
-                .putString("sky_background", value.sky.name)
-                .putInt("background_transparency", value.transparency)
-                .putString("icon_pack", value.icons.name)
-                .putBoolean("moves_icons", value.movesIcons)
-                .apply()
+    var theme: WidgetTheme by choice("widget_theme", WidgetTheme.DARK)
+    var background: BackgroundColor by choice("background_color", BackgroundColor.PLAIN)
+    var isFrosted: Boolean by flag("is_frosted")
+    var sky: SkyBackground by choice("sky_background", SkyBackground.OFF)
+    var transparency: Int by number("background_transparency", 0)
+    var icons: IconPack by choice("icon_pack", IconPack.CLASSIC)
+    var movesIcons: Boolean by flag("moves_icons")
 
-    /** One of [REFRESH_CHOICES]. Versions up to 1.15 also saved others, which become the next shorter one. */
-    var refreshEvery: Duration
-        get() {
-            val saved = Duration.ofMinutes(preferences.getLong("refresh_minutes", 60))
-            return REFRESH_CHOICES.last { it <= saved }
+    /** All of these together. */
+    var look: WidgetLook
+        get() = WidgetLook(theme, background, isFrosted, sky, transparency, icons, movesIcons)
+        set(value) {
+            theme = value.theme
+            background = value.background
+            isFrosted = value.isFrosted
+            sky = value.sky
+            transparency = value.transparency
+            icons = value.icons
+            movesIcons = value.movesIcons
         }
-        set(value) = preferences.edit().putLong("refresh_minutes", value.toMinutes()).apply()
+
+    /** One of [REFRESH_CHOICES]: the next shorter one where another is saved. */
+    var refreshEvery: Duration by Saved(
+        {
+            val saved = Duration.ofMinutes(preferences.getLong("refresh_minutes", 60))
+            REFRESH_CHOICES.last { it <= saved }
+        },
+        { putLong("refresh_minutes", it.toMinutes()) },
+    )
 
     fun savePhonePlace(place: Place) {
         preferences
@@ -434,16 +412,15 @@ class WeatherStore(
         if (places.none { it.favoriteId == favoriteShown }) favoriteShown = null
     }
 
-    /** When the phone was last found, which an earlier version didn't save. */
-    val phonePlaceAt: Instant
-        get() = Instant.ofEpochMilli(preferences.getLong("phone_place_time", 0))
+    /** When the phone was last found. */
+    val phonePlaceAt: Instant by time("phone_place_time")
 
-    /** Where GPS last said that the phone is. Earlier versions didn't save when, which counts as long ago. */
+    /** Where GPS last said that the phone is. */
     var sureSpot: SureSpot?
         get() {
             val json = JSONObject(preferences.getString("sure_spot", null) ?: return null)
             val spot = Spot(json.getDouble("latitude"), json.getDouble("longitude"))
-            return SureSpot(spot, Instant.ofEpochMilli(json.optLong("time")))
+            return SureSpot(spot, Instant.ofEpochMilli(json.getLong("time")))
         }
         set(value) {
             val json =

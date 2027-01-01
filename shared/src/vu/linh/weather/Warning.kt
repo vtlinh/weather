@@ -49,10 +49,8 @@ data class Warning(
 
         fun listToJson(warnings: List<Warning>): String = JSONArray(warnings.map(Warning::toJson)).toString()
 
-        fun listFromJson(json: String): List<Warning> {
-            val array = JSONArray(json)
-            return List(array.length()) {
-                val warning = array.getJSONObject(it)
+        fun listFromJson(json: String): List<Warning> =
+            JSONArray(json).objects().map { warning ->
                 Warning(
                     event = warning.getString("event"),
                     severity = Severity.valueOf(warning.getString("severity")),
@@ -61,14 +59,14 @@ data class Warning(
                     text = warning.getString("text"),
                 )
             }
-        }
 
         /** What happens and what to do, as paragraphs. Some services break their lines after a fixed width. */
         fun textOf(vararg parts: String?): String =
             parts
-                .filterNot { it.isNullOrBlank() }
+                .filterNotNull()
+                .filter(String::isNotBlank)
                 .joinToString("\n\n") { part ->
-                    part!!
+                    part
                         .trim()
                         .replace("\r\n", "\n")
                         .replace(BROKEN_LINE, " ")

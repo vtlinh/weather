@@ -41,10 +41,10 @@ object WeatherStations {
     ): Condition? {
         // With no station around, the answer is empty rather than an empty list.
         if (json.isBlank()) return null
-        val reports = JSONArray(json)
-        return List(reports.length(), reports::getJSONObject)
+        return JSONArray(json)
+            .objects()
             .filter { Duration.between(Instant.ofEpochSecond(it.getLong("obsTime")), now) < RECENT }
-            .map { it to metersBetween(place.latitude, place.longitude, it.getDouble("lat"), it.getDouble("lon")) }
+            .map { it to place.spot.metersTo(Spot(it.getDouble("lat"), it.getDouble("lon"))) }
             .filter { (_, meters) -> meters <= NEARBY_METERS }
             .sortedBy { (_, meters) -> meters }
             .firstNotNullOfOrNull { (report, _) -> conditionOf(report) }
@@ -61,8 +61,8 @@ object WeatherStations {
                 .filterNot { it.startsWith("VC") }
 
         fun sees(vararg codes: String) = weather.any { group -> codes.any { it in group } }
-        val clouds = report.optJSONArray("clouds") ?: JSONArray()
-        val covers = List(clouds.length()) { clouds.getJSONObject(it).text("cover") } + report.text("cover")
+        val clouds = report.optJSONArray("clouds")?.objects().orEmpty()
+        val covers = (clouds + report).map { it.text("cover") }
         return when {
             sees("TS") -> Condition.THUNDERSTORM
             sees("SN", "SG", "PL", "GS", "IC") -> Condition.SNOW

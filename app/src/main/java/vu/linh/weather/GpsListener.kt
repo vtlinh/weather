@@ -8,7 +8,6 @@ import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
 import android.location.LocationRequest
-import android.os.Build
 import java.time.Duration
 
 /**
@@ -20,19 +19,11 @@ class GpsListener : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val location = locationIn(intent) ?: return
+        val location = intent.parcelable<Location>(LocationManager.KEY_LOCATION_CHANGED) ?: return
         // One can still be on its way when the person turns following off.
         if (!WeatherStore(context).followsPhone) return
         if (PhoneLocation(context).believe(location)) RefreshJob.startNow(context)
     }
-
-    private fun locationIn(intent: Intent): Location? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED, Location::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED)
-        }
 
     companion object {
         private val AT_MOST_EVERY = Duration.ofMinutes(10)
@@ -63,13 +54,6 @@ class GpsListener : BroadcastReceiver() {
         fun stop(context: Context) =
             context.getSystemService(LocationManager::class.java).removeUpdates(listener(context))
 
-        private fun listener(context: Context): PendingIntent =
-            PendingIntent.getBroadcast(
-                context,
-                0,
-                Intent(context, GpsListener::class.java),
-                // Mutable, because Android adds the location.
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
+        private fun listener(context: Context): PendingIntent = callTo<GpsListener>(context)
     }
 }

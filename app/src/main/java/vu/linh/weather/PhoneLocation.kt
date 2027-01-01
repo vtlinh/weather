@@ -91,7 +91,7 @@ class PhoneLocation(
         return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
     }
 
-    private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(latitude, longitude)
+    private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(this)
 
     private fun guess(): Location? =
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -156,11 +156,7 @@ class PhoneLocation(
             null
         }
 
-    private val Place.spot get() = Spot(latitude, longitude)
-
     private fun Location.toSpot() = Spot(latitude, longitude)
-
-    private fun Spot.metersTo(other: Spot): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
 
     /** An older one may be from another city, which is worse than the place already saved. */
     private fun isRecent(location: Location): Boolean = age(location) < Duration.ofHours(1)

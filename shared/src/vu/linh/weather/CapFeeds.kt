@@ -98,9 +98,11 @@ class CapFeeds(
         return parseFeeds(json).also { list.replace(json) }
     }
 
-    private fun parseFeeds(json: String): List<String> {
-        val sources = JSONObject(json).getJSONArray("sources")
-        return List(sources.length()) { sources.getJSONObject(it).getJSONObject("source") }
+    private fun parseFeeds(json: String): List<String> =
+        JSONObject(json)
+            .getJSONArray("sources")
+            .objects()
+            .map { it.getJSONObject("source") }
             .filter { it.getString("authorityCountry").equals(country, ignoreCase = true) }
             .filter { it.getBoolean("sourceIsOfficial") && it.getString("capAlertFeed").startsWith("https://") }
             .groupBy { it.getString("authorityAbbrev") }
@@ -110,7 +112,6 @@ class CapFeeds(
                 val inLanguage = feeds.associateBy { it.getString("sourceId").substringAfterLast("-") }
                 (inLanguage[language] ?: inLanguage["en"] ?: feeds.first()).getString("capAlertFeed")
             }
-    }
 
     private companion object {
         /** The list of https://alert-hub.org, which gathers the warnings of all countries. */

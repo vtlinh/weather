@@ -26,17 +26,15 @@ fun colorCircle(
     color: Int,
     isChosen: Boolean = false,
 ): Drawable {
-    fun px(dp: Int) = (dp * context.resources.displayMetrics.density).toInt()
-
     fun oval(size: Int) =
         GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setSize(px(size), px(size))
+            setSize(context.px(size), context.px(size))
         }
     val ring = oval(32)
-    if (isChosen) ring.setStroke(px(2), context.getColor(R.color.accent))
+    if (isChosen) ring.setStroke(context.px(2), context.getColor(R.color.accent))
     val circle = oval(24)
     circle.setColor(color)
-    circle.setStroke(px(1), context.getColor(R.color.circle_edge))
+    circle.setStroke(context.px(1), context.getColor(R.color.circle_edge))
     return LayerDrawable(arrayOf(ring, circle)).apply { setLayerGravity(1, Gravity.CENTER) }
 }

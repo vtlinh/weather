@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import java.time.Duration
 
 /**
@@ -17,12 +16,12 @@ enum class Notice(
     private val icon: Int,
     private val isUrgent: Boolean = false,
 ) {
-    /** The first has always had the id 1 and the channel "updates". */
     UPDATES(R.string.updates, R.drawable.weather_partly_cloudy_day),
     RAIN(R.string.rain_notices, R.drawable.weather_rain, isUrgent = true),
     WARNINGS(R.string.warnings, R.drawable.warning, isUrgent = true),
     ;
 
+    // Android keeps what the person chose for each under its name here.
     private val id = ordinal + 1
     private val channel = name.lowercase()
 
@@ -59,6 +58,3 @@ enum class Notice(
 
     fun cancel(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(id)
 }
-
-fun openApp(context: Context): PendingIntent =
-    PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

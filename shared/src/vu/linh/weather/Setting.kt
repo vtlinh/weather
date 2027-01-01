@@ -8,9 +8,9 @@ class Setting(
     /** Of the control. */
     val id: Int,
     /** What there is to choose from. A switch has none. */
-    val choices: List<String> = emptyList(),
+    val choices: List<String>,
     /** False while another setting leaves this one without effect. */
-    val isNeeded: () -> Boolean = { true },
+    val isNeeded: () -> Boolean,
     private val read: () -> Int,
     private val write: (Int) -> Unit,
 ) {
@@ -32,26 +32,26 @@ class Setting(
         /** In percent. */
         private const val TRANSPARENCY_STEP = 5
 
+        /** As the favorites and the unit are now. */
         fun allOf(
             context: Context,
             store: WeatherStore,
         ): List<Setting> {
-            fun look(change: WidgetLook.() -> WidgetLook) {
-                store.look = store.look.change()
-            }
+            fun labels(ids: List<Int>) = ids.map(context::getString)
+
+            fun texts(array: Int) = context.resources.getStringArray(array).toList()
 
             fun colorsLine() = store.showsTemperatureLine && store.colorsLineByWeather
+            val hotChoices = store.temperatureUnit.hotChoices.toList()
+            val favorites = store.favorites
+            val transparencies = (0..100 step TRANSPARENCY_STEP).toList()
             return listOf(
                 number(R.id.days_shown, 1..MAX_DAYS, store::daysShown),
                 number(R.id.days_per_line, 1..MAX_DAYS_PER_LINE, store::daysPerLine),
                 number(R.id.hours_shown, 0..MAX_HOURS, store::hoursShown),
                 number(R.id.hours_per_line, 1..MAX_HOURS_PER_LINE, store::hoursPerLine),
                 number(R.id.hour_step, 1..MAX_HOUR_STEP, store::hourStep),
-                choice(
-                    R.id.units,
-                    context.textsOf(R.array.unit_choices),
-                    read = { store.temperatureUnit.ordinal },
-                ) { store.temperatureUnit = TemperatureUnit.entries[it] },
+                choice(R.id.units, TemperatureUnit.entries, texts(R.array.unit_choices), store::temperatureUnit),
                 switch(R.id.feels_like, store::showsFeelsLike),
                 switch(R.id.chance_of_rain, store::showsChanceOfRain),
                 switch(R.id.temperature_line, store::showsTemperatureLine),
@@ -59,116 +59,77 @@ class Setting(
                 switch(R.id.line_colors, store::colorsLineByWeather, store::showsTemperatureLine),
                 choice(
                     R.id.hot_from,
-                    store.temperatureUnit.hotChoices.map { context.getString(R.string.degrees, it) },
+                    hotChoices,
+                    hotChoices.map { context.getString(R.string.degrees, it) },
+                    store::hotFrom,
                     ::colorsLine,
-                    { store.temperatureUnit.hotChoices.indexOf(store.hotFrom) },
-                ) { store.hotFrom = store.temperatureUnit.hotChoices.elementAt(it) },
+                ),
                 switch(R.id.hour_icons, store::showsHourIcons, ::colorsLine),
                 switch(R.id.sun_times, store::showsSunTimes),
                 switch(R.id.refresh_button, store::showsRefreshButton),
                 switch(R.id.settings_button, store::showsSettingsButton),
                 switch(R.id.hold_for_settings, store::holdsForSettings),
-                choice(
-                    R.id.clock_place,
-                    context.textsOf(R.array.clock_choices),
-                    read = { store.clockPlace.ordinal },
-                ) { store.clockPlace = ClockPlace.entries[it] },
+                choice(R.id.clock_place, ClockPlace.entries, texts(R.array.clock_choices), store::clockPlace),
                 choice(
                     R.id.clock_style,
-                    ClockStyle.entries.map { context.getString(it.label) },
-                    { store.clockPlace != ClockPlace.OFF },
-                    { store.clockStyle.ordinal },
-                ) { store.clockStyle = ClockStyle.entries[it] },
-                switch(R.id.hides_only_place, store::hidesOnlyPlace) { store.favorites.isNotEmpty() },
+                    ClockStyle.entries,
+                    labels(ClockStyle.entries.map { it.label }),
+                    store::clockStyle,
+                ) { store.clockPlace != ClockPlace.OFF },
+                switch(R.id.hides_only_place, store::hidesOnlyPlace) { favorites.isNotEmpty() },
                 choice(
-                    R.id.widget_theme,
-                    context.textsOf(R.array.theme_choices),
-                    read = { store.look.theme.ordinal },
-                ) { look { copy(theme = WidgetTheme.entries[it]) } },
+                    R.id.shown_when_away,
+                    listOf(null) + favorites.map(Favorite::id),
+                    listOf(context.getString(R.string.none)) + favorites.map(Favorite::name),
+                    store::idShownWhenAway,
+                    // A clock can take its place.
+                ) { favorites.isNotEmpty() && store.clockPlace != ClockPlace.TOP_RIGHT },
+                choice(R.id.widget_theme, WidgetTheme.entries, texts(R.array.theme_choices), store::theme),
+                choice(R.id.icon_pack, IconPack.entries, labels(IconPack.entries.map { it.label }), store::icons),
+                switch(R.id.moving_icons, store::movesIcons),
+                choice(R.id.sky_background, SkyBackground.entries, texts(R.array.sky_choices), store::sky),
+                // The weather takes the place of the color.
                 choice(
-                    R.id.icon_pack,
-                    IconPack.entries.map { context.getString(it.label) },
-                    read = { store.look.icons.ordinal },
-                ) { look { copy(icons = IconPack.entries[it]) } },
-                Setting(
-                    R.id.moving_icons,
-                    read = { store.look.movesIcons.toInt() },
-                    write = { look { copy(movesIcons = it == 1) } },
-                ),
-                choice(
-                    R.id.sky_background,
-                    context.textsOf(R.array.sky_choices),
-                    read = { store.look.sky.ordinal },
-                ) { look { copy(sky = SkyBackground.entries[it]) } },
-                Setting(
                     R.id.background_colors,
-                    BackgroundColor.entries.map { context.getString(it.label) },
-                    // The weather takes the place of the color.
-                    isNeeded = { store.look.sky == SkyBackground.OFF },
-                    read = { store.look.background.ordinal },
-                    write = { look { copy(background = BackgroundColor.entries[it]) } },
-                ),
+                    BackgroundColor.entries,
+                    labels(BackgroundColor.entries.map { it.label }),
+                    store::background,
+                ) { store.sky == SkyBackground.OFF },
                 choice(
                     R.id.transparency,
-                    (0..100 step TRANSPARENCY_STEP).map { context.getString(R.string.transparency, it) },
-                    read = { store.look.transparency / TRANSPARENCY_STEP },
-                ) { look { copy(transparency = it * TRANSPARENCY_STEP) } },
-                Setting(
-                    R.id.is_frosted,
-                    read = { store.look.isFrosted.toInt() },
-                    write = { look { copy(isFrosted = it == 1) } },
+                    transparencies,
+                    transparencies.map { context.getString(R.string.transparency, it) },
+                    store::transparency,
                 ),
+                switch(R.id.is_frosted, store::isFrosted),
                 choice(
                     R.id.refresh_every,
-                    context.textsOf(R.array.refresh_choices),
-                    read = { WeatherStore.REFRESH_CHOICES.indexOf(store.refreshEvery) },
-                ) { store.refreshEvery = WeatherStore.REFRESH_CHOICES[it] },
+                    WeatherStore.REFRESH_CHOICES,
+                    texts(R.array.refresh_choices),
+                    store::refreshEvery,
+                ),
             )
         }
 
-        /** Which favorite the widget also shows while the phone is in another state or country. */
-        fun shownWhenAway(
-            context: Context,
-            store: WeatherStore,
-        ): Setting {
-            val ids = listOf(null) + store.favorites.map(Favorite::id)
-            val names = listOf(context.getString(R.string.none)) + store.favorites.map(Favorite::name)
-            return Setting(
-                R.id.shown_when_away,
-                names,
-                // A clock can take its place.
-                isNeeded = { ids.size > 1 && store.clockPlace != ClockPlace.TOP_RIGHT },
-                read = { ids.indexOf(store.idShownWhenAway) },
-                write = { store.idShownWhenAway = ids[it] },
-            )
-        }
-
-        private fun choice(
+        /** One of the [values], which the person sees as [texts]. */
+        private fun <T> choice(
             id: Int,
-            choices: List<String>,
+            values: List<T>,
+            texts: List<String>,
+            setting: KMutableProperty0<T>,
             isNeeded: () -> Boolean = { true },
-            read: () -> Int,
-            write: (Int) -> Unit,
-        ) = Setting(id, choices, isNeeded, read, write)
+        ) = Setting(id, texts, isNeeded, { values.indexOf(setting.get()) }, { setting.set(values[it]) })
 
         private fun number(
             id: Int,
             range: IntRange,
             setting: KMutableProperty0<Int>,
-        ) = choice(
-            id,
-            range.map(Int::toString),
-            read = { setting.get() - range.first },
-        ) { setting.set(range.first + it) }
+        ) = choice(id, range.toList(), range.map(Int::toString), setting)
 
         private fun switch(
             id: Int,
             setting: KMutableProperty0<Boolean>,
             isNeeded: () -> Boolean = { true },
-        ) = Setting(id, isNeeded = isNeeded, read = { setting.get().toInt() }, write = { setting.set(it == 1) })
-
-        private fun Boolean.toInt() = if (this) 1 else 0
-
-        private fun Context.textsOf(array: Int) = resources.getStringArray(array).toList()
+        ) = Setting(id, emptyList(), isNeeded, { if (setting.get()) 1 else 0 }, { setting.set(it == 1) })
     }
 }

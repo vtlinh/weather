@@ -5,7 +5,6 @@ import android.app.AlarmManager
 import android.app.job.JobScheduler
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -45,12 +44,9 @@ import org.robolectric.shadows.ShadowViewGroup
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import kotlin.math.abs
 
 /** Of a text's shadow to the text on a wallpaper of the same color, the worst there is. The smallest texts have the lowest. */
 private const val MIN_SHADOW_CONTRAST = 2.5f
-
-private val BOSTON = Place("Boston, MA", 42.36, -71.06)
 
 /** Lets Android's own code run, which chooses by a widget's size. Robolectric's stand-in for it doesn't. */
 @Implements(AppWidgetHostView::class)
@@ -65,7 +61,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the place, the current weather and three days`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         assertEquals(
             listOf("New York, NY", "25°") +
                 listOf("Wed", "32°25°", "Thu", "31°26°", "Fri", "27°24°"),
@@ -77,7 +73,7 @@ class WeatherWidgetTest {
     fun `shows Fahrenheit when chosen, from the exact temperature`() {
         store.temperatureUnit = TemperatureUnit.FAHRENHEIT
         store.hoursShown = 6
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val texts = draw(400f, 182f, "widget-fahrenheit").shownTexts()
         // 24.6 °C is 76 °F, while the 25 °C it rounds to is 77 °F. So are 26.4 °C and 26 °C, 80 and 79 °F.
         assertEquals("76°", texts[1])
@@ -106,7 +102,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows what is seen now beside what the days will be like, and at night the night first`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
+        store.saveForecast(sampleForecast(observed = Condition.CLEAR))
         assertEquals(listOf("Clear", "Cloudy", "Partly cloudy", "Rain"), draw(400f, 118f, "widget-observed").icons())
         val night = draw(400f, 118f, "widget-night", SAMPLE_TIME.plus(Duration.ofHours(16)))
         assertEquals(listOf("Night", "Thu", "Fri"), night.textsIn(R.id.time))
@@ -114,7 +110,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the current temperature large`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         for ((width, height, size) in listOf(
             Triple(250f, 100f, 33f),
             Triple(384f, 118f, 41f),
@@ -128,10 +124,10 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the current temperature right beside its icon, however wide the widget`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         for (temperature in listOf(-12, 5, 25, 104)) {
             json.getJSONObject("current").put("temperature_2m", temperature)
-            store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+            store.saveForecast(sampleForecast(json.toString()))
             for ((width, height) in listOf(250 to 100, 384 to 118, 600 to 118, 840 to 100, 400 to 200)) {
                 val name = "widget-beside-$temperature-${width}x$height"
                 val widget = draw(width.toFloat(), height.toFloat(), name)
@@ -174,7 +170,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `keeps the days on one line, with arrows when they don't all fit`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         // Days wanted, the widget's size, and the days shown at once.
         val cases =
             listOf(
@@ -196,7 +192,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `the arrows lead to the first and last day, are hidden there, and leave the hours where they are`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.daysShown = 10
         store.hoursShown = 24
 
@@ -223,7 +219,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `the arrows are easy to hit`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.daysShown = 10
         store.hoursShown = 24
         val turned = draw(384f, 182f, "widget-turned", start = Start(day = 3, hour = 6))
@@ -241,7 +237,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `an arrow on the home screen turns the widget`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.daysShown = 7
         val manager = shadowOf(AppWidgetManager.getInstance(context))
         val id = manager.createWidget(WeatherWidget::class.java, R.layout.widget)
@@ -258,14 +254,14 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows every day without knowing its size`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val texts = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, FrameLayout(context)).shownTexts()
         assertEquals(listOf("New York, NY", "25°", "Wed", "32°25°", "Thu", "31°26°", "Fri", "27°24°"), texts)
     }
 
     @Test
     fun `adds a line of hours, a chosen step apart`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         for ((hours, width, shown) in listOf(
             Triple(3, 384, 3),
             Triple(6, 384, 6),
@@ -287,7 +283,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `names the day of the first hour in view, and of each one that starts another day`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 24
         store.hourStep = 3
 
@@ -310,7 +306,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows sunset between the hours, and the temperatures on a curve`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 24
         store.showsChanceOfRain = true
         for (look in listOf(WidgetLook(), WidgetLook(WidgetTheme.LIGHT))) {
@@ -357,7 +353,7 @@ class WeatherWidgetTest {
     fun `colors the line by the weather of each hour`() {
         store.hoursShown = 12
         store.showsSunTimes = false
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         // The code and the chance of rain or snow, from the second hour on, the first one shown.
         val forecast =
@@ -384,7 +380,7 @@ class WeatherWidgetTest {
             hourly.getJSONArray("precipitation").put(2 + index, if (isWet) 1.0 else 0.0)
             hourly.getJSONArray("precipitation_probability").put(2 + index, chance)
         }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        store.saveForecast(sampleForecast(json.toString()))
         for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
             store.look = WidgetLook(theme)
             forecast.chunked(6).forEachIndexed { page, hours ->
@@ -435,7 +431,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `a line of any color is easy to see on every background`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 6
         for (color in LineColor.entries.map(LineColor::standard) + listOf(Color.BLACK, Color.RED, Color.GREEN)) {
             store.lineColors = LineColor.entries.associateWith { color }
@@ -446,7 +442,7 @@ class WeatherWidgetTest {
                 val picture = (line.drawable as BitmapDrawable).bitmap
                 val drawn = (0 until picture.height).map { picture.getPixel(picture.width / 2, it) }
                 for (background in BackgroundColor.entries) {
-                    val behind = if (theme == WidgetTheme.LIGHT) background.light else background.dark
+                    val behind = background.color.on(theme == WidgetTheme.LIGHT)
                     val contrast = drawn.filter { Color.alpha(it) > 200 }.maxOf { contrast(it, behind) }
                     assertTrue("$name on $background: $contrast", contrast >= 3)
                 }
@@ -485,14 +481,14 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows a hot day on the line`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         listOf(18, 21, 24, 27, 30, 34).forEachIndexed { index, degrees ->
             hourly.getJSONArray("temperature_2m").put(1 + index, degrees)
             hourly.getJSONArray("weather_code").put(1 + index, 0)
             hourly.getJSONArray("precipitation").put(2 + index, 0.0)
         }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        store.saveForecast(sampleForecast(json.toString()))
         store.hoursShown = 6
         store.showsSunTimes = false
         for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
@@ -515,7 +511,7 @@ class WeatherWidgetTest {
         store.holdsForSettings = true
         assertEquals("there is no place to show yet", settings, tap(R.id.message))
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.holdsForSettings = false
         assertEquals(settings, tap(android.R.id.background))
         // On the widget that is already there.
@@ -540,7 +536,7 @@ class WeatherWidgetTest {
     fun `shows a clock in every style in the middle or at the top right`() {
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         saveFavorite("Home", Place("Paris, France", 48.85, 2.35))
         store.idShownWhenAway = store.favorites.single().id
         assertNull(draw(384f, 118f, "widget-clock-off").clock())
@@ -584,7 +580,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `a tap on the only place doesn't open the clock beside it`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         for ((clockPlace, tap) in listOf(
             ClockPlace.MIDDLE to R.id.open_clock_middle,
             ClockPlace.TOP_RIGHT to R.id.open_clock_corner,
@@ -612,7 +608,7 @@ class WeatherWidgetTest {
             }
         }
         store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hidesOnlyPlace = true
         val nameless = draw(384f, 118f, "widget-clock-middle-nameless")
         assertFalse("Home" in nameless.shownTexts())
@@ -620,18 +616,20 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `a clock that had a line of its own goes to the middle`() {
+    fun `a saved choice that there is none of counts as the standard one`() {
         context
             .getSharedPreferences("weather", 0)
             .edit()
-            .putString("clock_place", "OWN_LINE")
+            .putString("clock_place", "NONE")
+            .putString("icon_pack", "NONE")
             .commit()
-        assertEquals(ClockPlace.MIDDLE, store.clockPlace)
+        assertEquals(ClockPlace.OFF, store.clockPlace)
+        assertEquals(WidgetLook(), store.look)
     }
 
     @Test
     fun `the clock has the phone's hours, the widget's look, and opens the alarms`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         SystemClock.setCurrentTimeMillis(SAMPLE_TIME.plus(Duration.ofHours(4)).toEpochMilli())
         store.clockPlace = ClockPlace.MIDDLE
         store.clockStyle = ClockStyle.PLAIN
@@ -667,7 +665,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `moves the clock on the widget that is already there`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
         for ((place, box) in listOf(
             ClockPlace.MIDDLE to R.id.clock_middle_box,
@@ -707,7 +705,7 @@ class WeatherWidgetTest {
         store.showsSettingsButton = false
 
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         assertEquals("New York, NY\u00A0›", topOf("away"))
         store.savePhonePlace(BOSTON)
         assertEquals("still the weather of the last place", "New York, NY", topOf("back"))
@@ -720,7 +718,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `leaves out the icons of the hours only when the line has the colors of the weather`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 24
         store.showsHourIcons = false
         for (showsChance in listOf(true, false)) {
@@ -757,13 +755,13 @@ class WeatherWidgetTest {
             val night = SAMPLE_TIME.plus(Duration.ofDays(days))
             val json = JSONObject(sampleFrom(LocalDate.of(2026, 12, 23).plusDays(days)))
             json.getJSONObject("current").put("is_day", 0).put("weather_code", 0)
-            json.getJSONObject("daily").apply { listOf("sunrise", "sunset").forEach(::remove) }
+            json.stopSun()
             val hourly = json.getJSONObject("hourly")
-            for (hour in 0 until hourly.getJSONArray("time").length()) {
+            for (hour in hourly.hours) {
                 hourly.getJSONArray("is_day").put(hour, 0)
                 hourly.getJSONArray("weather_code").put(hour, if (hour % 2 == 0) 0 else 2)
             }
-            store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), night))
+            store.saveForecast(sampleForecast(json.toString(), night))
             for (theme in listOf(WidgetTheme.LIGHT, WidgetTheme.DARK)) {
                 store.look = WidgetLook(theme)
                 draw(384f, 220f, "widget-moon-$days-${theme.name.lowercase()}", night)
@@ -780,9 +778,9 @@ class WeatherWidgetTest {
     fun `shows possible rain and snow in front of the sun or moon`() {
         store.hoursShown = 6
         store.showsChanceOfRain = true
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
-        for (hour in 0 until hourly.getJSONArray("time").length()) {
+        for (hour in hourly.hours) {
             // The time of what falls is that of the hour's end.
             hourly.getJSONArray("weather_code").put(hour, if (hour % 6 == 0) 61 else 0)
             hourly.getJSONArray("cloud_cover").put(hour, 0)
@@ -790,7 +788,7 @@ class WeatherWidgetTest {
             hourly.getJSONArray("precipitation_probability").put(hour, if (hour % 6 == 1) 20 else 60)
             hourly.getJSONArray("temperature_2m").put(hour, if (hour % 6 == 3) 0.0 else 9.0)
         }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        store.saveForecast(sampleForecast(json.toString()))
         val expected =
             listOf("Rain possible", "Rain possible", "Snow possible", "Rain possible", "Light rain", "Clear")
         for ((name, now) in mapOf("day" to SAMPLE_TIME, "night" to SAMPLE_TIME.plus(Duration.ofHours(12)))) {
@@ -808,15 +806,15 @@ class WeatherWidgetTest {
         store.hoursShown = 6
         store.hourStep = 2
         store.showsChanceOfRain = true
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
-        for (hour in 0 until hourly.getJSONArray("time").length()) {
+        for (hour in hourly.hours) {
             hourly.getJSONArray("weather_code").put(hour, 51)
             hourly.getJSONArray("precipitation").put(hour, 0.1)
             hourly.getJSONArray("precipitation_probability").put(hour, 4)
             hourly.getJSONArray("cloud_cover").put(hour, if (hour % 4 == 0) 10 else 27)
         }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        store.saveForecast(sampleForecast(json.toString()))
         val icons = draw(384f, 220f, "widget-unlikely-rain").icons()
         assertTrue("$icons", "Clear" in icons && "Partly cloudy" in icons)
         assertFalse("$icons", "Light rain" in icons)
@@ -832,7 +830,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the line and the sun only when chosen`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 24
         for (showsChance in listOf(true, false)) {
             store.showsChanceOfRain = showsChance
@@ -881,19 +879,18 @@ class WeatherWidgetTest {
         store.hourStep = 8
 
         fun hasSun() = draw(384f, 220f, "widget-sunless").textsIn(R.id.chance).any { "Sun" in it }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         assertFalse(hasSun())
         store.hourStep = 1
         assertTrue(hasSun())
-        val sunless = JSONObject(sample("forecast.json"))
-        sunless.getJSONObject("daily").apply { listOf("sunrise", "sunset").forEach(::remove) }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sunless.toString(), SAMPLE_TIME))
+        val sunless = sampleJson().apply { stopSun() }
+        store.saveForecast(sampleForecast(sunless.toString()))
         assertFalse(hasSun())
     }
 
     @Test
     fun `shows the chance of rain, and what the temperature feels like`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.daysShown = 7
         store.hoursShown = 24
         store.showsChanceOfRain = true
@@ -906,25 +903,16 @@ class WeatherWidgetTest {
         assertTrue(widget.textsIn(R.id.chance).last().startsWith("☂"))
         draw(384f, 200f, "widget-everything-turned", start = Start(day = 2, hour = 10)).assertNothingClipped("turned")
         draw(340f, 200f, "widget-everything-340", start = Start(day = 2, hour = 10)).assertNothingClipped("narrow")
-        // A forecast from before the update has neither.
-        val json =
-            sample(
-                "forecast.json",
-            ).replace("apparent_temperature", "a").replace("precipitation_probability", "p")
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME))
-        val old = draw(384f, 200f, "widget-everything-old")
-        assertEquals("25°", old.textsIn(R.id.temperature).single())
-        assertTrue(old.textsIn(R.id.chance).all(String::isEmpty))
     }
 
     @Test
     fun `says nothing of rain at a chance of 0%`() {
         store.hoursShown = 6
         store.showsChanceOfRain = true
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val chances = json.getJSONObject("hourly").getJSONArray("precipitation_probability")
         for (hour in 0 until chances.length()) chances.put(hour, if (hour < 24 && hour % 2 == 0) 40 else 0)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+        store.saveForecast(sampleForecast(json.toString()))
         val texts = draw(384f, 220f, "widget-no-rain").textsIn(R.id.chance)
         assertTrue("$texts", texts.any { it.endsWith("40%") })
         assertTrue("$texts", texts.any(String::isEmpty))
@@ -933,7 +921,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `says below the current weather what is unusual about it, but no more than two things`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
 
         fun highlightsWith(
@@ -944,7 +932,7 @@ class WeatherWidgetTest {
             hourly.getJSONArray("apparent_temperature").put(0, felt)
             hourly.getJSONArray("wind_gusts_10m").put(1, gusts)
             hourly.getJSONArray("uv_index").put(0, uv)
-            store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), SAMPLE_TIME))
+            store.saveForecast(sampleForecast(json.toString()))
             val name = "widget-highlights-${felt.toInt()}-${gusts.toInt()}-${uv.toInt()}"
             for (height in listOf(50f, 100f)) draw(250f, height, "$name-$height").assertNothingClipped(name)
             val widget = draw(384f, 118f, name)
@@ -979,7 +967,7 @@ class WeatherWidgetTest {
     @Test
     fun `shows the worst warning of the next 24 hours in place of what is unusual`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
 
         fun warning(
             event: String,
@@ -1030,7 +1018,7 @@ class WeatherWidgetTest {
     @Test
     fun `a tap on the warning is like one anywhere else on the widget`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.saveWarnings(
             NEW_YORK,
             listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, SAMPLE_TIME.plus(Duration.ofHours(6)), "")),
@@ -1042,7 +1030,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `a tap on a day opens that day`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val widget = draw(384f, 118f, "widget-tapped")
         widget.findViewById<ViewGroup>(R.id.days).columns()[1].performClick()
         val opened = shadowOf(context).nextStartedActivity
@@ -1052,7 +1040,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `a tap in the middle of a day opens it beside the arrows, too`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.daysShown = 14
         for ((width, perLine) in listOf(384 to 4, 384 to 5, 340 to 4, 384 to 3)) {
             store.daysPerLine = perLine
@@ -1087,7 +1075,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `puts as many days and hours on a line as the person chooses`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.daysShown = 14
         store.hoursShown = 48
         store.showsChanceOfRain = true
@@ -1103,7 +1091,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `lines up at both sides, with everything centered in its column`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         for ((days, hours) in listOf(3 to 6, 4 to 24, 2 to 4)) {
             store.daysShown = days
             store.hoursShown = hours
@@ -1146,12 +1134,12 @@ class WeatherWidgetTest {
         store.pickCity(NEW_YORK)
         saveFavorite("Home", BOSTON, Condition.CLEAR)
         store.idShownWhenAway = store.favorites.single().id
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         assertFalse("Home 25°" in draw(384f, 100f, "widget-picked").shownTexts())
 
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val away = draw(384f, 100f, "widget-away")
         assertTrue("Home 25°" in away.shownTexts())
         away.assertNothingClipped("away")
@@ -1179,7 +1167,7 @@ class WeatherWidgetTest {
     fun `a tap on the place leads to each favorite, then back to where the phone is`() {
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 12
         val alone = draw(384f, 220f, "widget-no-favorites")
         assertEquals("New York, NY", alone.shownTexts().first())
@@ -1201,7 +1189,7 @@ class WeatherWidgetTest {
     @Test
     fun `the place is easy to hit, and leaves the current weather and the days their taps`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         saveFavorite("Home", BOSTON)
         // Which makes the days higher.
         store.showsChanceOfRain = true
@@ -1223,7 +1211,7 @@ class WeatherWidgetTest {
         val manager = AppWidgetManager.getInstance(context)
         val id = shadowOf(manager).createWidget(WeatherWidget::class.java, R.layout.widget)
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         val home = store.favorites.single().id
         store.saveForecast(FetchedForecast(BOSTON.name, sampleFromToday(), Instant.now()), home)
@@ -1244,7 +1232,7 @@ class WeatherWidgetTest {
     @Test
     @Config(shadows = [RealWidgetHostView::class])
     fun `shows the hours only where the widget is high enough, also after it is resized`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.hoursShown = 12
         val launcher = AppWidgetHostView(context)
         launcher.updateAppWidget(WeatherWidget.drawForLauncher(context, 1).asSentToLauncher())
@@ -1289,7 +1277,7 @@ class WeatherWidgetTest {
     @Test
     fun `shows a favorite without weather yet, and still leads to the others`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         store.showNextPlace()
         val widget = draw(384f, 118f, "widget-favorite-waiting")
@@ -1314,7 +1302,7 @@ class WeatherWidgetTest {
         assertEquals("nothing is known, and Paris is over", null, store.shown)
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.stopFollowingPhone()
         assertEquals(listOf("Choose a place"), draw(384f, 118f, "widget-not-following").shownTexts())
 
@@ -1339,42 +1327,10 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `makes a favorite of the home that an older version saved`() {
-        val old = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
-        val home = BOSTON.toJson().toString()
-        old
-            .edit()
-            .putString("home", home)
-            .putString("home_address", "1 Beacon St")
-            .putString("home_forecast", "{}")
-            .commit()
-        val store = WeatherStore(context)
-        val favorite = store.favorites.single()
-        assertEquals(Favorite(1, "Home", City(BOSTON, "1 Beacon St")), favorite)
-        assertEquals("shown to who is away, as before", favorite.id, store.idShownWhenAway)
-        assertEquals(emptyList<String>(), old.all.keys.filter { it.startsWith("home") })
-
-        old
-            .edit()
-            .clear()
-            .putString("home", home)
-            .putBoolean("shows_home", false)
-            .commit()
-        assertEquals(
-            "Boston, MA",
-            WeatherStore(context)
-                .favorites
-                .single()
-                .city.fullName,
-        )
-        assertEquals(null, WeatherStore(context).idShownWhenAway)
-    }
-
-    @Test
     fun `shows the refresh and settings buttons only when chosen, off everything else and easy to hit`() {
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.saveFavorite("Home", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
         val home = store.favorites.single().id
         store.saveForecast(FetchedForecast("Paris, France", sample("forecast.json"), SAMPLE_TIME), home)
@@ -1417,7 +1373,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `the buttons keep to the widget's look`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.showsRefreshButton = true
         store.showsSettingsButton = true
         drawLook("widget-buttons-light", WidgetLook(WidgetTheme.LIGHT))
@@ -1428,7 +1384,7 @@ class WeatherWidgetTest {
     @Test
     fun `the refresh button gets new weather and turns meanwhile, and the settings button opens the app`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         store.showsRefreshButton = true
         store.showsSettingsButton = true
         val manager = shadowOf(AppWidgetManager.getInstance(context))
@@ -1453,7 +1409,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `keeps days and hours apart beside the arrows`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.daysShown = 9
         store.hoursShown = 12
         for (width in listOf(250f, 340f, 384f)) {
@@ -1475,7 +1431,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `follows the chosen theme, color and frosting`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 12
         store.daysShown = 7
         store.showsChanceOfRain = true
@@ -1499,7 +1455,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `lets the wallpaper through, and at the most shows nothing of its background`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 12
 
         // Between the top edge and the texts, where there is only background.
@@ -1522,7 +1478,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `keeps its texts and icons readable on any wallpaper`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.hoursShown = 12
         store.showsChanceOfRain = true
         for (theme in listOf(WidgetTheme.DARK, WidgetTheme.LIGHT)) {
@@ -1546,7 +1502,7 @@ class WeatherWidgetTest {
     @Test
     @Config(qualifiers = "notnight")
     fun `is light on a phone with a light theme, when it follows the phone`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val text =
             drawLook(
                 "widget-phone-light",
@@ -1558,14 +1514,14 @@ class WeatherWidgetTest {
     @Test
     @Config(qualifiers = "night")
     fun `is dark on a phone with a dark theme, when it follows the phone`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val text = drawLook("widget-phone-dark", WidgetLook(WidgetTheme.PHONE)).findViewById<TextView>(R.id.temperature)
         assertEquals(Color.WHITE, text.currentTextColor)
     }
 
     @Test
     fun `says when the current weather is from once it is old`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val place = draw(400f, 118f, "widget-old", SAMPLE_TIME.plus(Duration.ofHours(4))).shownTexts().first()
         assertTrue(place, place.startsWith("New York, NY · "))
     }
@@ -1575,7 +1531,7 @@ class WeatherWidgetTest {
         store.hoursShown = 3
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         saveFavorite("Home", BOSTON)
         store.idShownWhenAway = store.favorites.single().id
 
@@ -1605,7 +1561,7 @@ class WeatherWidgetTest {
 
         // Not the alarm for rain, which wakes the phone.
         fun hourly() = alarms.scheduledAlarms.filter { it.type == AlarmManager.RTC }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now()))
+        store.saveForecast(forecastOfToday())
         WeatherWidget.redrawAll(context)
         assertEquals("no widget", 0, alarms.scheduledAlarms.size)
         shadowOf(AppWidgetManager.getInstance(context)).createWidget(WeatherWidget::class.java, R.layout.widget)
@@ -1624,7 +1580,7 @@ class WeatherWidgetTest {
         fun jobs() = context.getSystemService(JobScheduler::class.java).allPendingJobs.size
         assertEquals("the weather is new", 0, jobs())
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleFromToday(), Instant.now() - Duration.ofHours(2)))
+        store.saveForecast(sampleForecast(sampleFromToday(), Instant.now() - Duration.ofHours(2)))
         hourly().single().operation!!.send()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("the weather is overdue", 1, jobs())
@@ -1635,7 +1591,7 @@ class WeatherWidgetTest {
     @Test
     fun `shows the forecast for this hour when new weather comes seldom`() {
         store.refreshEvery = Duration.ofHours(24)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME, Condition.CLEAR))
+        store.saveForecast(sampleForecast(observed = Condition.CLEAR))
         val widget = draw(400f, 118f, "widget-seldom", SAMPLE_TIME.plus(Duration.ofHours(5)))
         assertEquals("New York, NY", widget.textsIn(R.id.place).single())
         assertEquals("31°", widget.textsIn(R.id.temperature).single())
@@ -1655,17 +1611,17 @@ class WeatherWidgetTest {
     @Test
     fun `replaces the message with the weather in the widget already shown`() {
         val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         WeatherWidget.draw(context, now = SAMPLE_TIME).reapply(context, widget)
         assertEquals(listOf("New York, NY", "25°", "Wed"), widget.shownTexts().take(3))
     }
 
     @Test
     fun `turns to night when the sun sets, and not with the next weather`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         json.getJSONObject("current").put("weather_code", 0)
         val fetchedAt = SAMPLE_TIME.plus(Duration.ofHours(7))
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), fetchedAt))
+        store.saveForecast(sampleForecast(json.toString(), fetchedAt))
         // The sun sets at 4:33 PM.
         for ((minutes, isDay) in listOf(32L to true, 33L to false, 90L to false, 150L to false)) {
             val now = fetchedAt.plus(Duration.ofMinutes(minutes))
@@ -1698,16 +1654,6 @@ class WeatherWidgetTest {
         parent.layOut(width, height)
         parent.saveScreenshot(screenshot)
         return widget
-    }
-
-    /** In dp. */
-    private fun View.layOut(
-        width: Float,
-        height: Float,
-    ) {
-        val density = context.resources.displayMetrics.density
-        measure(exactly(width * density), exactly(height * density))
-        layout(0, 0, measuredWidth, measuredHeight)
     }
 
     private fun RemoteViews.asSentToLauncher(): RemoteViews {
@@ -1776,8 +1722,6 @@ class WeatherWidgetTest {
             assertTrue("$name and $next are ${start - end} apart", start - end >= gap)
         }
     }
-
-    private fun exactly(pixels: Float) = View.MeasureSpec.makeMeasureSpec(pixels.toInt(), View.MeasureSpec.EXACTLY)
 
     private fun View.shownTextViews() = descendants().filterIsInstance<TextView>().filter { it.isShownIn(this) }
 

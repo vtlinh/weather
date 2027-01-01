@@ -22,12 +22,9 @@ fun Weather.highlights(
 ): List<String> {
     val hour = hourAt(now) ?: return emptyList()
     return listOfNotNull(
-        hour.gusts?.takeIf { it >= STRONG_GUSTS }?.let {
-            context.getString(
-                R.string.gusts,
-                unit.speedText(context, it),
-            )
-        },
+        hour.gusts
+            ?.takeIf { it >= STRONG_GUSTS }
+            ?.let { context.getString(R.string.gusts, unit.speedText(context, it)) },
         hour.feltDifference.takeIf { !isFelt && abs(it) >= FEELS_DIFFERENT }?.let {
             context.getString(R.string.feels_like_now, unit.degrees(temperature + it))
         },

@@ -112,6 +112,20 @@
         <item name="android:visibility">gone</item>
     </style>
 
+    <!-- A text in the line of an hour, as wide as its layout_weight makes it. It shrinks where it is too long for that. -->
+    <style name="HourText" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:autoSizeMaxTextSize">14sp</item>
+        <item name="android:autoSizeMinTextSize">6sp</item>
+        <item name="android:autoSizeStepGranularity">0.5sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:gravity">end|center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+
     <!-- Below the title of the update. -->
     <style name="UpdateDetail">
         <item name="android:layout_height">wrap_content</item>
@@ -169,15 +183,22 @@
         <item name="android:importantForAccessibility">no</item>
     </style>
 
-    <!-- Fills its place. The launcher keeps it on time by itself. -->
-    <style name="WidgetClock" parent="">
+    <!-- A text of the widget, as large as its place. Its layout_weight says how high that is. -->
+    <style name="WidgetText" parent="">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_height">0dp</item>
         <item name="android:autoSizeMaxTextSize">200dp</item>
         <item name="android:autoSizeMinTextSize">5dp</item>
         <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:gravity">center</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+
+    <!-- Fills its place. The launcher keeps it on time by itself. -->
+    <style name="WidgetClock" parent="WidgetText">
+        <item name="android:layout_height">match_parent</item>
     </style>
 
     <style name="WidgetClock.Thin">

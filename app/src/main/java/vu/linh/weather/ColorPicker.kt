@@ -74,18 +74,16 @@ class ColorPicker(
 
     /** A bar as wide as it can be, and less high than what the finger can hit. */
     private fun bar(vararg colors: Int) =
-        InsetDrawable(rounded(*colors), 0, px(BAR_INSET).toInt(), 0, px(BAR_INSET).toInt())
+        InsetDrawable(rounded(*colors), 0, context.px(BAR_INSET), 0, context.px(BAR_INSET))
 
     /** From each of [colors] to the next. */
     private fun rounded(vararg colors: Int) =
         GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors)
-            .apply { cornerRadius = px(CORNER) }
-
-    private fun px(dp: Float) = dp * context.resources.displayMetrics.density
+            .apply { cornerRadius = context.px(CORNER).toFloat() }
 
     private companion object {
         /** In dp. */
-        const val CORNER = 8f
-        const val BAR_INSET = 16f
+        const val CORNER = 8
+        const val BAR_INSET = 16
     }
 }

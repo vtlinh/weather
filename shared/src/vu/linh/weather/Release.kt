@@ -25,13 +25,10 @@ data class Release(
             return upToNewest.map { it.copy(isNew = it.version !in known) }
         }
 
-        private fun read(json: String): List<Release> {
-            val releases = JSONArray(json)
-            return List(releases.length()) {
-                val release = releases.getJSONObject(it)
-                val notes = release.getJSONArray("notes")
-                Release(release.getString("version"), List(notes.length(), notes::getString))
+        private fun read(json: String): List<Release> =
+            JSONArray(json).objects().map {
+                val notes = it.getJSONArray("notes")
+                Release(it.getString("version"), List(notes.length(), notes::getString))
             }
-        }
     }
 }

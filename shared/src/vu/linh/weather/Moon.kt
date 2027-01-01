@@ -142,11 +142,10 @@ class MoonSpot(
     val radius: Float,
 )
 
-/** How an icon pack draws the moon as a line, [dark] on a dark widget and [light] on a light one. */
+/** How an icon pack draws the moon as a line. */
 class MoonLine(
     val width: Float,
-    val dark: Int,
-    val light: Int,
+    val color: ThemedColor,
     val glows: Boolean = false,
 )
 
@@ -178,7 +177,7 @@ fun Moon.picture(
     val full = pack.pictures(context, IconPart.MOON, isOnLight).firstOrNull()?.loadDrawable(context)
     val line = pack.moonLine
     if (full != null) draw(canvas, spot, full)
-    if (line != null) draw(canvas, spot, line, if (isOnLight) line.light else line.dark)
+    if (line != null) draw(canvas, spot, line, line.color.on(isOnLight))
     if (pack.cutsWhatIsBehind) {
         val cloud =
             when {

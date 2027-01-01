@@ -111,14 +111,14 @@ enum class IconPack(
         R.array.icons_lines,
         R.array.icons_lines_on_light,
         Rays.TURN_ALONE,
-        MoonLine(2.3f, 0xFFFFE08A.toInt(), 0xFFB98A1C.toInt()),
+        MoonLine(2.3f, ThemedColor(0xFFFFE08A, 0xFFB98A1C)),
     ),
     FINE(
         R.string.icons_fine,
         R.array.icons_fine,
         R.array.icons_fine,
         Rays.TURN_ALONE,
-        MoonLine(1.6f, 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()),
+        MoonLine(1.6f, ThemedColor(0xFFFFFFFF, 0xFFFFFFFF)),
         isOneColor = true,
     ),
     SOLID(R.string.icons_solid, R.array.icons_solid, R.array.icons_solid, Rays.TURN_ALONE, isOneColor = true),
@@ -130,7 +130,7 @@ enum class IconPack(
         R.array.icons_neon,
         R.array.icons_neon_on_light,
         Rays.TURN_ALONE,
-        MoonLine(1.9f, 0xFFFFE27A.toInt(), 0xFFC98A00.toInt(), glows = true),
+        MoonLine(1.9f, ThemedColor(0xFFFFE27A, 0xFFC98A00), glows = true),
     ),
     GLASS(R.string.icons_glass, R.array.icons_glass, R.array.icons_glass_on_light, Rays.BEAM),
     ROUND(R.string.icons_round, R.array.icons_round, R.array.icons_round_on_light, Rays.TURN),
@@ -169,7 +169,7 @@ enum class IconPack(
         isOnLight: Boolean,
     ): Icon {
         if (!isOneColor) return picture
-        return picture.setTint(context.getColor(if (isOnLight) R.color.widget_text_light else R.color.widget_text))
+        return picture.setTint(Ink.STRONG.color(context).on(isOnLight))
     }
 
     /** The layout that moves the picture [index] of the [count] of this [part] of an icon made of [parts], if one does. */

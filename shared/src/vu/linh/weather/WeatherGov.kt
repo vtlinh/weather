@@ -1,6 +1,7 @@
 package vu.linh.weather
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.time.DateTimeException
 import java.time.OffsetDateTime
@@ -12,8 +13,7 @@ import java.util.Locale
  */
 object WeatherGov {
     /** What answers with the square that [place] is in. The squares can change, so it is asked every time. */
-    fun squareUrl(place: Place): String =
-        "https://api.weather.gov/points/%.3f,%.3f".format(Locale.ROOT, place.latitude, place.longitude)
+    fun squareUrl(place: Place): String = "https://api.weather.gov/points/${pointOf(place)}"
 
     fun hoursUrl(square: String): String = JSONObject(square).getJSONObject("properties").getString("forecastHourly")
 
@@ -21,13 +21,13 @@ object WeatherGov {
     val WARNED_COUNTRIES = setOf("US", "PR", "VI", "GU", "AS", "MP")
 
     fun warningsUrl(place: Place): String =
-        "https://api.weather.gov/alerts/active?status=actual&point=%.3f,%.3f"
-            .format(Locale.ROOT, place.latitude, place.longitude)
+        "https://api.weather.gov/alerts/active?status=actual&point=${pointOf(place)}"
+
+    private fun pointOf(place: Place): String = "%.3f,%.3f".format(Locale.ROOT, place.latitude, place.longitude)
 
     fun parseWarnings(json: String): List<Warning> {
-        val features = JSONObject(json).getJSONArray("features")
-        val warnings = List(features.length()) { features.getJSONObject(it).getJSONObject("properties") }
-        return warnings.mapNotNull { warning ->
+        val features = JSONObject(json).getJSONArray("features").objects()
+        return features.map { it.getJSONObject("properties") }.mapNotNull { warning ->
             Warning(
                 event = warning.getString("event"),
                 severity = Severity.of(warning.text("severity")) ?: return@mapNotNull null,
@@ -48,7 +48,7 @@ object WeatherGov {
         return JSONObject().put("properties", JSONObject().put("periods", trimmed)).toString()
     }
 
-    /** Throws [org.json.JSONException] for anything but an hourly forecast. */
+    /** Throws [JSONException] for anything but an hourly forecast. */
     fun parseHours(json: String): List<BetterHour> =
         periodsIn(json).map {
             val temperature = it.getDouble("temperature")
@@ -59,25 +59,22 @@ object WeatherGov {
                 chanceOfRain =
                     it
                         .optJSONObject("probabilityOfPrecipitation")
-                        ?.takeUnless { chance ->
-                            chance.isNull("value")
-                        }?.getInt("value"),
+                        ?.takeUnless { chance -> chance.isNull("value") }
+                        ?.getInt("value"),
             )
         }
 
     private val KEYS =
         listOf("startTime", "temperature", "temperatureUnit", "shortForecast", "probabilityOfPrecipitation")
 
-    private fun periodsIn(json: String): List<JSONObject> {
-        val periods = JSONObject(json).getJSONObject("properties").getJSONArray("periods")
-        return List(periods.length(), periods::getJSONObject)
-    }
+    private fun periodsIn(json: String): List<JSONObject> =
+        JSONObject(json).getJSONObject("properties").getJSONArray("periods").objects()
 
     private fun timeOf(time: String): OffsetDateTime =
         try {
             OffsetDateTime.parse(time)
         } catch (e: DateTimeException) {
-            throw org.json.JSONException("Unknown time in the forecast", e)
+            throw JSONException("Unknown time in the forecast", e)
         }
 
     private val ICE = Regex("\\bice\\b")

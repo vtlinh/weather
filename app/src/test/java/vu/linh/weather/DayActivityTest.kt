@@ -72,7 +72,7 @@ class DayActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp-night-xhdpi")
     fun `shows the current hour of today and the next 10, and the sun`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val today = open(0)
         assertEquals("Wednesday, December 23", today.text(R.id.title))
         assertEquals("Cloudy, 32° / 25°", today.text(R.id.summary))
@@ -90,7 +90,7 @@ class DayActivityTest {
     fun `shows another day from 7 AM to 9 PM`() {
         store.temperatureUnit = TemperatureUnit.FAHRENHEIT
         store.look = WidgetLook(WidgetTheme.PHONE)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val tomorrow = open(1)
         assertEquals("Thursday, December 24", tomorrow.text(R.id.title))
         assertEquals(listOf("7 AM", "9 PM"), tomorrow.firstAndLastHour())
@@ -100,7 +100,7 @@ class DayActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi", fontScale = 1.5f)
     fun `fits with large texts`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val day = open(1)
         assertEquals(1.5f, day.resources.configuration.fontScale)
         day.checkAndSave("day-large")
@@ -109,7 +109,7 @@ class DayActivityTest {
     @Test
     @Config(qualifiers = "w360dp-h780dp-notnight-xhdpi")
     fun `looks like the widget, whatever the phone's theme`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
 
         /** Of the background, left of the texts, and of the title. */
         fun colorsOf(
@@ -126,25 +126,25 @@ class DayActivityTest {
         val onLight = 0xFF1B2430.toInt()
         assertEquals(Color.BLACK to onDark, colorsOf("day-plain", WidgetLook()))
         val blue = WidgetLook(background = BackgroundColor.BLUE)
-        assertEquals(BackgroundColor.BLUE.dark to onDark, colorsOf("day-blue", blue))
+        assertEquals(BackgroundColor.BLUE.color.dark to onDark, colorsOf("day-blue", blue))
         val glass = colorsOf("day-glass-blue", blue.copy(isFrosted = true)).first
-        assertTrue("a sheen over the blue", Color.luminance(glass) > Color.luminance(BackgroundColor.BLUE.dark))
+        assertTrue("a sheen over the blue", Color.luminance(glass) > Color.luminance(BackgroundColor.BLUE.color.dark))
         val sky = WidgetLook(sky = SkyBackground.MOVING)
         val thursday = checkNotNull(store.forecast).weather.daysFrom(SAMPLE_TIME, 2).last()
-        assertEquals("the sky of that day", thursday.sky().dark to onDark, colorsOf("day-sky", sky))
+        assertEquals("the sky of that day", thursday.sky().color.dark to onDark, colorsOf("day-sky", sky))
         colorsOf("day-sky-light", sky.copy(theme = WidgetTheme.LIGHT))
         colorsOf("day-glass", WidgetLook(isFrosted = true))
         colorsOf("day-glass-light", WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE, isFrosted = true))
         assertEquals("as the phone", Color.WHITE to onLight, colorsOf("day-phone", WidgetLook(WidgetTheme.PHONE)))
         RuntimeEnvironment.setQualifiers("+night")
         val orange = WidgetLook(WidgetTheme.LIGHT, BackgroundColor.ORANGE)
-        assertEquals(BackgroundColor.ORANGE.light to onLight, colorsOf("day-orange", orange))
+        assertEquals(BackgroundColor.ORANGE.color.light to onLight, colorsOf("day-orange", orange))
         assertEquals("as the phone", Color.BLACK to onDark, colorsOf("day-phone-dark", WidgetLook(WidgetTheme.PHONE)))
     }
 
     @Test
     fun `its icons move when the widget's do`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         assertEquals(
             0,
             open(0)
@@ -164,7 +164,7 @@ class DayActivityTest {
 
     @Test
     fun `goes on past midnight, and shows the night with its sunrise`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val evening = open(0, SAMPLE_TIME.plus(Duration.ofHours(11)))
         assertEquals(listOf("8 PM", "6 AM"), evening.firstAndLastHour())
         for ((hoursLater, hours) in listOf(13L to listOf("10 PM", "8 AM"), 17L to listOf("2 AM", "12 PM"))) {
@@ -192,14 +192,13 @@ class DayActivityTest {
     @Test
     fun `opens the place in view, and from a notification the one that is about`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
-        val boston = Place("Boston, MA", 42.36, -71.06)
-        store.saveFavorite("Home", City(boston, boston.name))
+        store.saveForecast(sampleForecast())
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         val home = store.favorites.single().id
-        store.saveForecast(FetchedForecast(boston.name, sample("forecast.json"), SAMPLE_TIME), home)
+        store.saveForecast(FetchedForecast(BOSTON.name, sample("forecast.json"), SAMPLE_TIME), home)
         val end = SAMPLE_TIME.plus(Duration.ofHours(6))
         store.saveWarnings(NEW_YORK, listOf(Warning("Flood Watch", Severity.SEVERE, SAMPLE_TIME, end, "")))
-        store.saveWarnings(boston, listOf(Warning("Wind Advisory", Severity.SEVERE, SAMPLE_TIME, end, "")), home)
+        store.saveWarnings(BOSTON, listOf(Warning("Wind Advisory", Severity.SEVERE, SAMPLE_TIME, end, "")), home)
         store.showNextPlace()
 
         fun DayActivity.placeAndWarning() = listOf(text(R.id.place), text(R.id.event))
@@ -217,7 +216,7 @@ class DayActivityTest {
     @Test
     fun `names a foreign warning in English`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val end = SAMPLE_TIME.plus(Duration.ofHours(6))
         store.saveWarnings(NEW_YORK, listOf(Warning("Onda de Calor", Severity.SEVERE, SAMPLE_TIME, end, "")))
         assertEquals("⚠ Heat wave until 3 PM", open(0).findViewById<TextView>(R.id.event).text)
@@ -226,7 +225,7 @@ class DayActivityTest {
     private fun checkWarnings(theme: String) {
         store.look = WidgetLook(WidgetTheme.PHONE)
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.saveWarnings(NEW_YORK, WeatherGov.parseWarnings(sample("us_warnings.json")))
 
         fun DayActivity.warnings() = findViewById<ViewGroup>(R.id.warnings)
@@ -254,22 +253,8 @@ class DayActivityTest {
     }
 
     @Test
-    fun `shows what an old forecast has`() {
-        val json =
-            sample("forecast.json")
-                .replace("sunrise", "a")
-                .replace("sunset", "b")
-                .replace("wind_gusts_10m", "c")
-                .replace("uv_index", "d")
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME))
-        val today = open(0)
-        assertEquals(View.GONE, today.findViewById<View>(R.id.sun).visibility)
-        assertEquals(listOf("9 AM", "25°", "15%", "", ""), today.rows()[1])
-    }
-
-    @Test
     fun `opens the app instead when there is no forecast left`() {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val day = open(0, SAMPLE_TIME.plus(Duration.ofDays(3)))
         assertEquals("a day without hours", emptyList<List<String>>(), day.rows())
         val controller = Robolectric.buildActivity(DayActivity::class.java)

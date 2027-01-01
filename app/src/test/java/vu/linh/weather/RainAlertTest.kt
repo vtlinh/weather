@@ -1,10 +1,8 @@
 package vu.linh.weather
 
 import android.app.AlarmManager
-import android.app.Notification
 import android.app.NotificationManager
 import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -15,8 +13,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 class RainAlertTest {
@@ -25,24 +21,13 @@ class RainAlertTest {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
 
-    /** On December 23, or on the 24th from hour 24 on. */
-    private fun at(
-        hour: Int,
-        minute: Int = 0,
-    ): Instant =
-        LocalDateTime
-            .of(2026, 12, 23, 0, minute)
-            .plusHours(hour.toLong())
-            .atZone(ZoneId.of("America/New_York"))
-            .toInstant()
-
     /** A dry forecast but for [codes], WMO codes by hour as in [at], and the [chance] of them. */
     private fun forecast(
         vararg codes: Pair<Int, Int>,
         chance: Int = 80,
         fetchedAt: Instant = SAMPLE_TIME,
     ) {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         val count = hourly.getJSONArray("time").length()
 
@@ -51,13 +36,10 @@ class RainAlertTest {
         hourly.put("weather_code", byHour { it ?: 0 })
         hourly.put("precipitation", byHour { if (it == null) 0.0 else 1.0 })
         hourly.put("precipitation_probability", byHour { if (it == null) 0 else chance })
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json.toString(), fetchedAt))
+        store.saveForecast(sampleForecast(json.toString(), fetchedAt))
     }
 
-    private fun shown(): List<String> =
-        shadowOf(notifications).allNotifications.map {
-            "${it.extras.getString(Notification.EXTRA_TITLE)}, ${it.extras.getString(Notification.EXTRA_TEXT)}"
-        }
+    private fun shown(): List<String> = shownNotifications(context)
 
     private fun alarmAt(): Instant? =
         alarms.scheduledAlarms.singleOrNull()?.let { Instant.ofEpochMilli(it.triggerAtMs) }
@@ -168,7 +150,7 @@ class RainAlertTest {
     fun `tells of rain in another city, whatever it told of the last`() {
         forecast(12 to 63, 13 to 63, 14 to 63)
         RainAlert.update(context, at(11))
-        store.pickCity(Place("Boston, MA", 42.36, -71.06))
+        store.pickCity(BOSTON)
         RainAlert.update(context, at(11, 1))
         assertEquals(emptyList<String>(), shown())
         forecast(13 to 63)

@@ -34,12 +34,11 @@ class LineColorDialogs(
 
     private fun showRows(list: ViewGroup) {
         list.removeAllViews()
-        val isOnLight = !context.resources.configuration.isNightModeActive
         for ((kind, color) in store.lineColors) {
             val row = inflater.inflate(R.layout.line_color, list, false)
             val moon = if (kind == LineColor.CLEAR_NIGHT) SAMPLE_MOON else null
             val layers = store.look.icons.layersOf(context, kind.condition, moon)
-            row.findViewById<ImageView>(R.id.icon).setImageDrawable(iconOf(context, layers, isOnLight))
+            row.findViewById<ImageView>(R.id.icon).setImageDrawable(iconOf(context, layers, context.hasLightTheme))
             row.findViewById<TextView>(R.id.name).setText(kind.label)
             row.findViewById<ImageView>(R.id.color).setImageDrawable(colorCircle(context, color))
             row.setOnClickListener { pick(list, kind, color) }

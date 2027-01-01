@@ -32,25 +32,26 @@ object Photon {
 
     /** Null when there is none. */
     fun parseClosestTown(json: String): PlaceName? {
-        val features = JSONObject(json).getJSONArray("features")
-        return (0 until features.length()).firstNotNullOfOrNull {
-            val town = features.getJSONObject(it).getJSONObject("properties")
-            val countryCode = town.text("countrycode")
-            placeName(town.text("name"), town.text("state"), town.text("country"), countryCode)
-                ?.let { name -> PlaceName(name, countryCode) }
-        }
+        val towns = featuresIn(json).map { it.getJSONObject("properties") }
+        return towns.firstNotNullOfOrNull { town -> town.placeNamed(town.text("name")) }
+    }
+
+    private fun featuresIn(json: String): List<JSONObject> = JSONObject(json).getJSONArray("features").objects()
+
+    /** With the name [city], and the rest as these properties say. */
+    private fun JSONObject.placeNamed(city: String?): PlaceName? {
+        val countryCode = text("countrycode")
+        return placeName(city, text("state"), text("country"), countryCode)?.let { PlaceName(it, countryCode) }
     }
 
     /** The places in [json], those in the country with the code [homeCountry] first. */
     fun parsePlaces(
         json: String,
         homeCountry: String,
-    ): List<City> {
-        val features = JSONObject(json).getJSONArray("features")
-        return List(features.length(), features::getJSONObject)
-            .sortedByDescending { it.getJSONObject("properties").optString("countrycode").equals(homeCountry, true) }
+    ): List<City> =
+        featuresIn(json)
+            .sortedByDescending { it.getJSONObject("properties").text("countrycode").equals(homeCountry, true) }
             .mapNotNull(::cityOf)
-    }
 
     private fun cityOf(feature: JSONObject): City? {
         val properties = feature.getJSONObject("properties")
@@ -58,23 +59,14 @@ object Photon {
         val city =
             properties.text("city")
                 ?: name.takeIf { properties.text("osm_key") == "place" }
-                ?: properties.text("locality")
-                ?: properties.text("district")
-                ?: properties.text("county")
-                ?: properties.text("state")
-        val countryCode = properties.text("countrycode")
-        val placeName =
-            placeName(city, properties.text("state"), properties.text("country"), countryCode)
-                ?: return null
+                ?: listOf("locality", "district", "county", "state").firstNotNullOfOrNull(properties::text)
+        val placeName = properties.placeNamed(city) ?: return null
         val street =
-            properties
-                .text(
-                    "street",
-                )?.let { listOfNotNull(properties.text("housenumber"), it).joinToString(" ") }
+            properties.text("street")?.let { listOfNotNull(properties.text("housenumber"), it).joinToString(" ") }
         val position = feature.getJSONObject("geometry").getJSONArray("coordinates")
         return City(
-            Place(placeName, latitude = position.getDouble(1), longitude = position.getDouble(0), countryCode),
-            fullName = joinName(name.takeIf { it != city }, street, placeName),
+            placeName.at(Spot(latitude = position.getDouble(1), longitude = position.getDouble(0))),
+            fullName = joinName(name.takeIf { it != city }, street, placeName.text),
         )
     }
 }

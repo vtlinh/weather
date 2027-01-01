@@ -12,44 +12,46 @@ enum class SkyBackground {
 }
 
 /**
- * What can be in the sky, from back to front, tinted [dark] or [light] as the widget's theme is. An app can't move
+ * What can be in the sky, from back to front, tinted in [color]. An app can't move
  * anything in a widget, but the launcher moves what is in the layout [moving]. [still] is a picture to show instead.
  */
 enum class SkyLayer(
-    val dark: Int,
-    val light: Int,
+    dark: Long,
+    light: Long,
     val still: Int?,
     val moving: Int?,
 ) {
-    SUN(0xFFFFD98A.toInt(), 0xFFFFF0C0.toInt(), R.drawable.sky_sun, null),
-    SUN_RAYS(0xFFFFD98A.toInt(), 0xFFFFF0C0.toInt(), null, R.layout.moving_sun),
-    STARS(0xFFDDE6FF.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_stars, null),
+    SUN(0xFFFFD98A, 0xFFFFF0C0, R.drawable.sky_sun, null),
+    SUN_RAYS(0xFFFFD98A, 0xFFFFF0C0, null, R.layout.moving_sun),
+    STARS(0xFFDDE6FF, 0xFFFFFFFF, R.drawable.sky_stars, null),
     TWINKLING_STARS(
-        0xFFDDE6FF.toInt(),
-        0xFFFFFFFF.toInt(),
+        0xFFDDE6FF,
+        0xFFFFFFFF,
         R.drawable.sky_stars_twinkling,
         R.layout.moving_stars,
     ),
     CLOUD_PATCHES(
-        0xFF7E9AB8.toInt(),
-        0xFFFFFFFF.toInt(),
+        0xFF7E9AB8,
+        0xFFFFFFFF,
         R.drawable.sky_clouds_patches,
         R.layout.moving_clouds_patches,
     ),
-    CLOUD_COVER(0xFF6F7F90.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_clouds_cover, R.layout.moving_clouds_cover),
-    FOG(0xFF7F8B96.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_fog, R.layout.moving_fog),
-    LIGHTNING(0xFFDDE0FF.toInt(), 0xFFFFFFFF.toInt(), null, R.layout.moving_lightning),
-    RAIN_FAR(0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.drawable.sky_rain_far, R.layout.moving_rain_far),
-    RAIN_NEAR(0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.drawable.sky_rain_near, R.layout.moving_rain_near),
-    SNOW_FAR(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_snow_far, R.layout.moving_snow_far),
-    SNOW_NEAR(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), R.drawable.sky_snow_near, R.layout.moving_snow_near),
-    WIND(0xFFDCEBFA.toInt(), 0xFF4A6C8F.toInt(), R.drawable.sky_wind, R.layout.moving_wind),
+    CLOUD_COVER(0xFF6F7F90, 0xFFFFFFFF, R.drawable.sky_clouds_cover, R.layout.moving_clouds_cover),
+    FOG(0xFF7F8B96, 0xFFFFFFFF, R.drawable.sky_fog, R.layout.moving_fog),
+    LIGHTNING(0xFFDDE0FF, 0xFFFFFFFF, null, R.layout.moving_lightning),
+    RAIN_FAR(0xFFDCEBFA, 0xFF4A6C8F, R.drawable.sky_rain_far, R.layout.moving_rain_far),
+    RAIN_NEAR(0xFFDCEBFA, 0xFF4A6C8F, R.drawable.sky_rain_near, R.layout.moving_rain_near),
+    SNOW_FAR(0xFFFFFFFF, 0xFFFFFFFF, R.drawable.sky_snow_far, R.layout.moving_snow_far),
+    SNOW_NEAR(0xFFFFFFFF, 0xFFFFFFFF, R.drawable.sky_snow_near, R.layout.moving_snow_near),
+    WIND(0xFFDCEBFA, 0xFF4A6C8F, R.drawable.sky_wind, R.layout.moving_wind),
+    ;
+
+    val color = ThemedColor(dark, light)
 }
 
-/** Its color on a dark and a light widget, and what is in it. */
+/** Its color, and what is in it. */
 data class Sky(
-    val dark: Int,
-    val light: Int,
+    val color: ThemedColor,
     val layers: List<SkyLayer>,
     val isWindy: Boolean,
 ) {
@@ -66,7 +68,7 @@ data class Sky(
                 when {
                     isMoving && layer.moving != null -> {
                         RemoteViews(context.packageName, layer.moving).also {
-                            look.tintMoving(it, R.id.sky_layer, layer.dark, layer.light)
+                            look.tintMoving(it, R.id.sky_layer, layer.color)
                             it.setFloat(R.id.sky_layer, "setRotation", tiltOf(layer))
                         }
                     }
@@ -74,7 +76,7 @@ data class Sky(
                     layer.still != null -> {
                         RemoteViews(context.packageName, R.layout.sky_still).also {
                             it.setImageViewResource(R.id.sky_layer, layer.still)
-                            look.tint(it, R.id.sky_layer, layer.dark, layer.light)
+                            look.tint(it, R.id.sky_layer, layer.color)
                         }
                     }
 
@@ -112,7 +114,7 @@ private fun skyOf(
         dark: Long,
         light: Long,
         vararg layers: SkyLayer,
-    ) = Sky(dark.toInt(), light.toInt(), if (isWindy) layers.toList() + SkyLayer.WIND else layers.toList(), isWindy)
+    ) = Sky(ThemedColor(dark, light), if (isWindy) layers.toList() + SkyLayer.WIND else layers.toList(), isWindy)
     return when (condition) {
         Condition.CLEAR -> {
             if (isDay) {

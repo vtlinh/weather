@@ -81,6 +81,8 @@ object Cap {
     /** Some services start their files with it. No parser wants it. */
     private const val BYTE_ORDER_MARK = '\uFEFF'
 
+    private val SPACES = Regex("\\s+")
+
     /** How long a warning counts that doesn't say when it ends. */
     private val USUAL_LENGTH = Duration.ofDays(1)
 
@@ -123,7 +125,7 @@ object Cap {
                 alert
                     .text("references")
                     .orEmpty()
-                    .split(Regex("\\s+"))
+                    .split(SPACES)
                     .mapNotNull { it.split(",").getOrNull(1) }
                     .toSet(),
             infos = if (isCanceled) emptyList() else alert.all("info").mapNotNull { infoOf(it, sent) },
@@ -162,13 +164,13 @@ object Cap {
     }
 
     private fun polygonOf(text: String): Area? {
-        val corners = text.trim().split(Regex("\\s+")).map { it.pair() ?: return null }
+        val corners = text.trim().split(SPACES).map { it.pair() ?: return null }
         return Area.Polygon(corners)
     }
 
     /** Such as "32.9,-115.9 25". */
     private fun circleOf(text: String): Area? {
-        val parts = text.trim().split(Regex("\\s+"))
+        val parts = text.trim().split(SPACES)
         val (latitude, longitude) = parts.first().pair() ?: return null
         val radius = parts.getOrNull(1)?.toDoubleOrNull() ?: return null
         return Area.Circle(latitude, longitude, radius)
@@ -202,16 +204,8 @@ object Cap {
         return try {
             factory
                 .newDocumentBuilder()
-                .parse(
-                    InputSource(
-                        StringReader(
-                            xml.trim {
-                                it.isWhitespace() ||
-                                    it == BYTE_ORDER_MARK
-                            },
-                        ),
-                    ),
-                ).documentElement
+                .parse(InputSource(StringReader(xml.trim { it.isWhitespace() || it == BYTE_ORDER_MARK })))
+                .documentElement
         } catch (e: SAXException) {
             throw IOException("Not XML", e)
         }

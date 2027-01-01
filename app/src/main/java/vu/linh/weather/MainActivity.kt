@@ -10,16 +10,10 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
-import android.content.SharedPreferences
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.SpannableStringBuilder
-import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-import android.text.style.BulletSpan
-import android.text.style.StyleSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -36,32 +30,24 @@ import android.widget.Spinner
 import android.widget.SpinnerAdapter
 import android.widget.Switch
 import android.widget.TextView
-import java.io.IOException
 import java.time.Instant
-import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /** Where the person chooses the place, and sees the widget as it will look. */
 class MainActivity : Activity() {
     // Apart, so that nothing waits for the phone to find itself. And the weather of a place just picked doesn't wait for
     // that of the one before.
-    private val refreshes = Executors.newCachedThreadPool()
-    private val finds = Executors.newSingleThreadExecutor()
+    private val background = Executors.newCachedThreadPool()
     private val searches = Executors.newSingleThreadExecutor()
-    private val updates = Executors.newSingleThreadExecutor()
-    private val warnings = Executors.newSingleThreadExecutor()
     private val updater by lazy { Updater(this, get) }
-    private val updateStatus by lazy { findViewById<TextView>(R.id.update_status) }
+    private val update by lazy { UpdatePanel(this, updater, background) }
     private val store by lazy { WeatherStore(this) }
     private val phoneLocation by lazy { PhoneLocation(this) }
     private val status by lazy { findViewById<TextView>(R.id.status) }
     private val followsPhone by lazy { findViewById<Switch>(R.id.follows_phone) }
     private val refreshStatus by lazy { findViewById<TextView>(R.id.refresh_status) }
 
-    /** Held here, because Android itself only holds it weakly. */
-    private var failedUpdates: SharedPreferences.OnSharedPreferenceChangeListener? = null
-
-    private val settings by lazy { Setting.allOf(this, store) }
+    private val settings get() = Setting.allOf(this, store)
 
     private var refreshesRunning = 0
 
@@ -129,26 +115,12 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.add_favorite).setOnClickListener { askForFavorite() }
         showFavorites()
 
-        findViewById<View>(R.id.update).setOnClickListener {
-            if (updater.readyVersion == null) showReleaseNotes() else installUpdate()
-        }
-        findViewById<View>(R.id.release_notes).setOnClickListener { showReleaseNotes() }
-        findViewById<View>(R.id.feature_request).setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(newIssueUrl())))
-        }
-        findViewById<View>(R.id.website).setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${getString(R.string.website)}")))
-        }
-        showFailedUpdate(updater.failure)
-        failedUpdates =
-            updater.onFailure {
-                showUpdate()
-                showFailedUpdate(it)
-            }
-
+        update.start()
+        findViewById<View>(R.id.feature_request).setOnClickListener { openWeb(newIssueUrl()) }
+        findViewById<View>(R.id.website).setOnClickListener { openWeb("https://${getString(R.string.website)}") }
         val widgets = AppWidgetManager.getInstance(this)
         val addWidget = findViewById<View>(R.id.add_widget)
-        addWidget.visibility = if (widgets.isRequestPinAppWidgetSupported) View.VISIBLE else View.GONE
+        addWidget.isVisible = widgets.isRequestPinAppWidgetSupported
         addWidget.setOnClickListener {
             widgets.requestPinAppWidget(ComponentName(this, WeatherWidget::class.java), null, null)
         }
@@ -192,7 +164,7 @@ class MainActivity : Activity() {
             in LINES -> start = Start()
 
             // What it offers is in the other unit now.
-            R.id.units -> bind(Setting.allOf(this, store).first { it.id == R.id.hot_from })
+            R.id.units -> bind(settings.first { it.id == R.id.hot_from })
         }
         showNeededSettings()
         WeatherWidget.redrawAll(this)
@@ -208,13 +180,12 @@ class MainActivity : Activity() {
                     R.id.background_colors -> R.id.background_color_group
                     R.id.hot_from -> R.id.hot_from_row
                     R.id.clock_style -> R.id.clock_style_row
+                    R.id.shown_when_away -> R.id.shown_when_away_row
                     else -> setting.id
                 }
-            findViewById<View>(group).visibility = if (setting.isNeeded()) View.VISIBLE else View.GONE
+            findViewById<View>(group).isVisible = setting.isNeeded()
         }
-        findViewById<View>(R.id.line_colors_row).visibility = findViewById<View>(R.id.hour_icons).visibility
-        findViewById<View>(R.id.shown_when_away_row).visibility =
-            if (Setting.shownWhenAway(this, store).isNeeded()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.line_colors_row).isVisible = findViewById<View>(R.id.hour_icons).isVisible
         val look = store.look
         val isLight = look.isLight(this)
         findViewById<TextView>(R.id.transparency_label).text = getString(R.string.transparency, look.transparency)
@@ -222,7 +193,7 @@ class MainActivity : Activity() {
         for ((index, color) in BackgroundColor.entries.withIndex()) {
             val circle = circles.getChildAt(index) as ImageView
             circle.isSelected = color == look.background
-            circle.setImageDrawable(colorCircle(this, if (isLight) color.light else color.dark, circle.isSelected))
+            circle.setImageDrawable(colorCircle(this, color.color.on(isLight), circle.isSelected))
         }
     }
 
@@ -266,22 +237,10 @@ class MainActivity : Activity() {
         super.onResume()
         showWeather()
         refreshIfDue()
-        showUpdate()
-        updates.runThenShow({ updater.check(notifies = false) }) { showUpdate() }
+        update.check()
     }
 
-    private fun showUpdate() {
-        val ready = updater.readyVersion
-        val title = findViewById<TextView>(R.id.update_title)
-        val action = findViewById<TextView>(R.id.update_action)
-        if (ready == null) {
-            title.text = getString(R.string.version, updater.installedVersion)
-        } else {
-            title.setText(R.string.update_available)
-            action.text = getString(R.string.install_update, ready)
-        }
-        action.visibility = if (ready == null) View.GONE else View.VISIBLE
-    }
+    private fun openWeb(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
     /** For a feature request or a bug. Everyone can read it, so it holds only what helps to understand it. */
     private fun newIssueUrl(): String {
@@ -290,43 +249,6 @@ class MainActivity : Activity() {
         val body = "\n\n$phone, version ${updater.installedVersion}"
         return "https://github.com/vtlinh/weather/issues/new?body=${Uri.encode(body)}"
     }
-
-    /** At once with what is known, and then with the newest version if it can be reached. */
-    private fun showReleaseNotes() {
-        val known = updater.releases
-        val dialog =
-            AlertDialog
-                .Builder(this)
-                // As plain text, without the link's underline.
-                .setTitle(getString(R.string.release_notes))
-                .setMessage(releaseNotes(known))
-                .setPositiveButton(R.string.close, null)
-                .show()
-        // Not after the updates, which can be busy with a download.
-        refreshes.runThenShow(updater::refreshReleases) {
-            val newest = updater.releases
-            // The person may have scrolled, which a new text undoes.
-            if (newest != known) dialog.setMessage(releaseNotes(newest))
-        }
-    }
-
-    private fun releaseNotes(releases: List<Release>): CharSequence {
-        val text = SpannableStringBuilder()
-        val gap = (8 * resources.displayMetrics.density).toInt()
-        for (release in releases) {
-            if (text.isNotEmpty()) text.append("\n\n")
-            val heading = if (release.isNew) R.string.new_version else R.string.version
-            text.append(getString(heading, release.version), StyleSpan(Typeface.BOLD), SPAN_EXCLUSIVE_EXCLUSIVE)
-            for (note in release.notes) {
-                text.append("\n")
-                text.append(note, BulletSpan(gap), SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-        return text
-    }
-
-    private fun showFailedUpdate(reason: String?) =
-        updateStatus.show(reason?.let { getString(R.string.update_failed_because, it) })
 
     /** Android asks the person only the first times. False on versions that never do. */
     private fun askForNotifications(): Boolean {
@@ -340,35 +262,10 @@ class MainActivity : Activity() {
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
         )
 
-    private fun installUpdate() {
-        if (!packageManager.canRequestPackageInstalls()) {
-            updateStatus.say(R.string.allow_install)
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            return
-        }
-        // First, because it also empties the status.
-        updater.forgetFailure()
-        updateStatus.say(R.string.installing_update)
-        val install = {
-            try {
-                updater.install()
-                true
-            } catch (_: IOException) {
-                false
-            } catch (_: SecurityException) {
-                // The person can take the permission back at any moment.
-                false
-            }
-        }
-        updates.runThenShow(install) { started -> if (!started) updateStatus.say(R.string.update_failed) }
-    }
-
     override fun onDestroy() {
-        refreshes.shutdown()
-        finds.shutdown()
+        background.shutdown()
         searches.shutdown()
-        updates.shutdown()
-        warnings.shutdown()
+        update.stop()
         super.onDestroy()
     }
 
@@ -429,7 +326,7 @@ class MainActivity : Activity() {
         // Whatever it said about the last one is over.
         status.say(if (isAsked) null else R.string.getting_weather)
         refreshesRunning++
-        refreshes.runThenShow(getWeather) { refreshed ->
+        runThenShow(background, getWeather) { refreshed ->
             refreshesRunning--
             val problem = if (refreshed) null else problem()
             when {
@@ -472,7 +369,7 @@ class MainActivity : Activity() {
         if (isFindingPhone) return
         isFindingPhone = true
         val last = store.place
-        finds.runThenShow(findPhone) {
+        runThenShow(background, findPhone) {
             isFindingPhone = false
             // Also when it knew nothing, or every look at the app would ask again.
             store.askedPhoneAt = Instant.now()
@@ -485,11 +382,11 @@ class MainActivity : Activity() {
 
     /** Apart, because in some countries they take long. */
     private fun refreshWarnings() =
-        warnings.runThenShow({ WarningUpdater.refresh(applicationContext, get = get) }) { showWeather() }
+        runThenShow(background, { WarningUpdater.refresh(applicationContext, get = get) }) { showWeather() }
 
     private fun showRefreshing() {
         val isRunning = refreshesRunning > 0
-        findViewById<View>(R.id.refreshing).visibility = if (isRunning) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.refreshing).isVisible = isRunning
         findViewById<View>(R.id.refresh_now).isEnabled = !isRunning && (store.followsPhone || store.place != null)
     }
 
@@ -499,8 +396,7 @@ class MainActivity : Activity() {
         preview.setBackgroundResource(if (store.look.transparency > 0) R.drawable.example_wallpaper else 0)
         // Lower where it would leave too little room for the settings below it, as on a phone held sideways.
         val height = minOf(WidgetDrawing.designHeight(this), resources.configuration.screenHeightDp * PREVIEW_SHARE)
-        preview.layoutParams =
-            preview.layoutParams.apply { this.height = (height * resources.displayMetrics.density).toInt() }
+        preview.layoutParams = preview.layoutParams.apply { this.height = px(height) }
         val arrows = mutableMapOf<Int, Start>()
         val widget =
             WeatherWidget.draw(this, start = start, isRefreshing = refreshesRunning > 0) { arrow, next ->
@@ -524,8 +420,8 @@ class MainActivity : Activity() {
         }
         showRefreshing()
         val canAskForMore = store.followsPhone && phoneLocation.isAllowed && !phoneLocation.isAllowedInBackground
-        findViewById<View>(R.id.allow_always).visibility = if (canAskForMore) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.allow_notifications).visibility = if (mayNotify()) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.allow_always).isVisible = canAskForMore
+        findViewById<View>(R.id.allow_notifications).isVisible = !mayNotify()
     }
 
     private fun mayNotify() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
@@ -541,7 +437,7 @@ class MainActivity : Activity() {
             row.setOnClickListener { askForFavorite(favorite) }
             list.addView(row)
         }
-        bind(Setting.shownWhenAway(this, store))
+        bind(settings.first { it.id == R.id.shown_when_away })
         showNeededSettings()
     }
 
@@ -586,11 +482,6 @@ class MainActivity : Activity() {
         if (store.isRefreshDue()) refresh() else showWeather()
     }
 
-    private fun searchCityOrAddress(
-        text: String,
-        onChosen: (City) -> Unit,
-    ) = search({ findCitiesOrAddresses(text, get, addressSearch) }, onChosen)
-
     private fun searchPlace(text: String) {
         hideKeyboard(search)
         if (text.isEmpty()) return
@@ -603,14 +494,14 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Runs [find] and lets the person choose from what it finds. */
-    private fun search(
-        find: () -> List<City>,
+    /** Lets the person choose from what [text] can mean. */
+    private fun searchCityOrAddress(
+        text: String,
         onChosen: (City) -> Unit,
     ) {
         status.say(R.string.searching)
-        val findOrFail = { orNull(find) }
-        searches.runThenShow(findOrFail) { found ->
+        val find = { orNull { findCitiesOrAddresses(text, get, addressSearch) } }
+        runThenShow(searches, find) { found ->
             status.say(null)
             if (found.isNullOrEmpty()) {
                 // Not in the status line, which the weather's own progress overwrites.
@@ -629,19 +520,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun TextView.say(message: Int?) = show(message?.let(::getText))
-
-    /** Runs [work] off the main thread, then [show] with its result unless the screen is gone. */
-    private fun <T> Executor.runThenShow(
-        work: () -> T,
-        show: (T) -> Unit,
-    ) = execute {
-        val result = work()
-        runOnUiThread { if (!isDestroyed) show(result) }
-    }
-
     private companion object {
         const val REQUEST_LOCATION = 1
+        const val REQUEST_BACKGROUND_LOCATION = 2
+        const val REQUEST_NOTIFICATIONS = 3
 
         /** What decides which days and hours stand on the widget's lines. */
         val LINES =
@@ -649,8 +531,5 @@ class MainActivity : Activity() {
 
         /** The most of the screen's height that the widget at the top takes. */
         const val PREVIEW_SHARE = 0.45f
-
-        const val REQUEST_BACKGROUND_LOCATION = 2
-        const val REQUEST_NOTIFICATIONS = 3
     }
 }

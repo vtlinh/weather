@@ -52,7 +52,7 @@ class SkyTest {
                     val count = match.value.count { it == ',' } + 1
                     match.groupValues[1] + List(count) { gusts }.joinToString() + "]"
                 }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME, condition))
+        store.saveForecast(sampleForecast(json, observed = condition))
     }
 
     private fun show(
@@ -63,16 +63,8 @@ class SkyTest {
         val parent = FrameLayout(context)
         val widget = WeatherWidget.draw(context, SAMPLE_TIME).apply(context, parent)
         parent.addView(widget)
-        parent.layOut()
+        parent.layOut(384f, 200f)
         return widget
-    }
-
-    private fun View.layOut(width: Int = 384) {
-        val density = resources.displayMetrics.density
-
-        fun exactly(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
-        measure(exactly(width), exactly(200))
-        layout(0, 0, measuredWidth, measuredHeight)
     }
 
     private fun View.draw(): Bitmap =
@@ -188,7 +180,7 @@ class SkyTest {
         for (condition in listOf(Condition.FOG, Condition.THUNDERSTORM, Condition.SNOW)) {
             save(condition, gusts = 70)
             val widget = show()
-            widget.layOut(width = 960)
+            widget.layOut(960f, 200f)
             for ((name, layer) in skyLayers().zip(widget.layers())) {
                 val turning = (layer as ProgressBar).indeterminateDrawable as? RotateDrawable ?: continue
                 // A color instead of the picture, which has gaps of its own.

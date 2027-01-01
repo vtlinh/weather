@@ -3,7 +3,6 @@ package vu.linh.weather
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -85,8 +84,5 @@ object RainAlert {
 
     private fun LocalDateTime.at(zone: ZoneId): Instant = atZone(zone).toInstant()
 
-    private fun alarm(context: Context): PendingIntent {
-        val intent = Intent(context, WeatherWidget::class.java).setAction(DUE)
-        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-    }
+    private fun alarm(context: Context): PendingIntent = WeatherWidget.broadcast(context, DUE)
 }

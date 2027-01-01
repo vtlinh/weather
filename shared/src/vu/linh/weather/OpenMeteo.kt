@@ -44,29 +44,34 @@ object OpenMeteo {
             throw JSONException("Unknown date or time zone in the forecast", e)
         }
 
-    /** A forecast that an older version of the app fetched can lack what it feels like. Then it reads what was measured. */
     private fun readForecast(
         root: JSONObject,
         feelsLike: Boolean,
     ): Weather {
         val temperature = if (feelsLike) FELT else MEASURED
         val current = root.getJSONObject("current")
+        // Both in any case: an answer is read for the first time without what it feels like, and has to be good for that too.
+        val measured = current.getDouble(MEASURED)
+        val felt = current.getDouble(FELT)
         val daily = root.getJSONObject("daily")
         val dates = daily.getJSONArray("time")
         val codes = daily.getJSONArray("weather_code")
-        val highs = daily.optJSONArray(temperature + "_max") ?: daily.getJSONArray(MEASURED + "_max")
-        val lows = daily.optJSONArray(temperature + "_min") ?: daily.getJSONArray(MEASURED + "_min")
-        val chances = daily.optJSONArray("precipitation_probability_max")
-        val sunrises = daily.optJSONArray("sunrise")
-        val sunsets = daily.optJSONArray("sunset")
+        val highs = daily.getJSONArray(temperature + "_max")
+        val lows = daily.getJSONArray(temperature + "_min")
+        val chances = daily.getJSONArray("precipitation_probability_max")
+        val sunrises = daily.getJSONArray("sunrise")
+        val sunsets = daily.getJSONArray("sunset")
+
+        // Near a pole it can stay up or down all day, which an answer tells as a day from midnight to midnight.
+        fun hasSun(index: Int) = listOf(sunrises, sunsets).any { !it.getString(index).endsWith("T00:00") }
         val clock = PlaceClock(root)
         return Weather(
-            temperature = current.optDouble(temperature, current.getDouble(MEASURED)),
+            temperature = if (feelsLike) felt else measured,
             condition =
                 conditionOf(
                     current.getInt("weather_code"),
-                    current.optDouble("precipitation"),
-                    current.optInt("cloud_cover"),
+                    current.getDouble("precipitation"),
+                    current.getInt("cloud_cover"),
                 ),
             isDay = current.getInt("is_day") == 1,
             zone = clock.zone,
@@ -78,34 +83,33 @@ object OpenMeteo {
                         condition = Condition.of(codes.getInt(it)),
                         high = highs.getDouble(it),
                         low = lows.getDouble(it),
-                        chanceOfRain = chances?.percentAt(it),
-                        sunrise = sunrises?.timeOn(date, it, clock),
-                        sunset = sunsets?.timeOn(date, it, clock),
+                        chanceOfRain = chances.percentAt(it),
+                        sunrise = if (hasSun(it)) sunrises.timeOn(date, it, clock) else null,
+                        sunset = if (hasSun(it)) sunsets.timeOn(date, it, clock) else null,
                     )
                 },
             hours = readHours(root, clock, feelsLike),
             isFelt = feelsLike,
-            isSouthern = root.optDouble("latitude") < 0,
+            isSouthern = root.getDouble("latitude") < 0,
         )
     }
 
-    /** Empty in a forecast that an older version of the app fetched. */
     private fun readHours(
         root: JSONObject,
         clock: PlaceClock,
         feelsLike: Boolean,
     ): List<Hour> {
-        val hourly = root.optJSONObject("hourly") ?: return emptyList()
+        val hourly = root.getJSONObject("hourly")
         val times = hourly.getJSONArray("time")
         val codes = hourly.getJSONArray("weather_code")
         val rains = hourly.getJSONArray("precipitation")
         val clouds = hourly.getJSONArray("cloud_cover")
         val days = hourly.getJSONArray("is_day")
         val measured = hourly.getJSONArray(MEASURED)
-        val felt = hourly.optJSONArray(FELT) ?: measured
-        val chances = hourly.optJSONArray("precipitation_probability")
-        val gusts = hourly.optJSONArray("wind_gusts_10m")
-        val uvIndexes = hourly.optJSONArray("uv_index")
+        val felt = hourly.getJSONArray(FELT)
+        val chances = hourly.getJSONArray("precipitation_probability")
+        val gusts = hourly.getJSONArray("wind_gusts_10m")
+        val uvIndexes = hourly.getJSONArray("uv_index")
         return times.indices().whereKnown(codes, days, felt, measured).map {
             // What falls, its chance and the gusts are those of the hour before a time, and the rest is at that time.
             val end = if (it + 1 < times.length() && !codes.isNull(it + 1)) it + 1 else it
@@ -116,10 +120,10 @@ object OpenMeteo {
                 dryCondition = Condition.ofClouds(clouds.optInt(it)),
                 isDay = days.getInt(it) == 1,
                 temperature = (if (feelsLike) felt else measured).getDouble(it),
-                chanceOfRain = chances?.percentAt(end),
+                chanceOfRain = chances.percentAt(end),
                 feltDifference = felt.getDouble(it) - measured.getDouble(it),
-                gusts = gusts?.numberAt(end),
-                uvIndex = uvIndexes?.numberAt(it),
+                gusts = gusts.numberAt(end),
+                uvIndex = uvIndexes.numberAt(it),
             )
         }
     }
@@ -133,17 +137,12 @@ object OpenMeteo {
 
     private fun JSONArray.numberAt(index: Int): Double? = if (isNull(index)) null else getDouble(index)
 
-    /** Null when it is on another date, which is how a sun that doesn't rise or set is told. */
+    /** Null when it is on another date, as a sunset after midnight. */
     private fun JSONArray.timeOn(
         date: LocalDate,
         index: Int,
         clock: PlaceClock,
-    ): LocalTime? =
-        if (isNull(index)) {
-            null
-        } else {
-            clock.read(getString(index)).takeIf { it.toLocalDate() == date }?.toLocalTime()
-        }
+    ): LocalTime? = clock.read(getString(index)).takeIf { it.toLocalDate() == date }?.toLocalTime()
 
     /** Every time in an answer is as far from UTC as the place is now, also those after its clocks change. */
     private class PlaceClock(
@@ -179,11 +178,10 @@ object OpenMeteo {
 
     fun parseCities(json: String): List<City> {
         val results = JSONObject(json).optJSONArray("results") ?: return emptyList()
-        return List(results.length()) {
-            val city = results.getJSONObject(it)
+        return results.objects().map { city ->
             val name = city.getString("name")
-            val region = city.optString("admin1")
-            val country = city.optString("country")
+            val region = city.text("admin1")
+            val country = city.text("country")
             val countryCode = city.text("country_code")
             val shortName = placeName(name, region, country, countryCode) ?: name
             City(
