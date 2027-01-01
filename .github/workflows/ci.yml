@@ -21,14 +21,15 @@ jobs:
       android: ${{ steps.changes.outputs.android }}
       mac: ${{ steps.changes.outputs.mac }}
     steps:
-      - uses: actions/checkout@v7
+      # What a version is, and what it brought, comes from all commits and tags.
+      - &checkout
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: changes
         run: |
           changed() {
-            last=$(git describe --tags --abbrev=0 --match "$1") && git diff --quiet "$last" -- "${@:2}" ":!*.md" &&
-              echo false || echo true
+            git diff --quiet "$(git describe --tags --abbrev=0 --match "$1")" -- "${@:2}" ":!*.md" && echo false || echo true
           }
           # Tests, and what only the Android app reads of the resources, are no part of what is published.
           android=$(changed "1.*" app shared gradle '*.gradle.kts' gradle.properties signing.p12 \
@@ -44,15 +45,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        with:
-          # The app lists what each version brought, from all commits and tags.
-          fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - *checkout
+      - &java
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
+      - &gradle
+        uses: gradle/actions/setup-gradle@v6
       - name: Format
         run: scripts/ktlint.sh
       - name: Lint, test and build
@@ -64,14 +64,15 @@ jobs:
           path: |
             app/build/reports/
             app/build/screenshots/
-      # The app compares version.json with itself to find updates, and what they change.
-      - run: |
-          cp app/build/outputs/apk/release/app-release.apk weather.apk
+      - name: Pack
+        run: |
+          mv app/build/outputs/apk/release/app-release.apk weather.apk
           unzip -p weather.apk assets/releases.json > releases.json
-          # Versions 1.159 to 1.174 read "changes" instead.
-          jq --slurpfile releases releases.json \
-            '.elements[0] | {versionCode, versionName, releases: $releases[0], changes: $releases[0][0].notes}' \
-            app/build/outputs/apk/release/output-metadata.json > version.json
+      - &describe
+        name: Write the version.json that the app compares with itself to find updates
+        run: |
+          jq '{versionCode: env.GITHUB_RUN_NUMBER | tonumber, versionName: .[0].version, releases: .}' \
+            releases.json > version.json
       - uses: actions/upload-artifact@v7
         with:
           name: apk
@@ -86,14 +87,9 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
+      - *checkout
+      - *java
+      - *gradle
       - uses: actions/cache@v5
         with:
           path: ~/.konan
@@ -104,12 +100,11 @@ jobs:
         run: |
           brew install --quiet xcodegen
           apple/build.sh "$GITHUB_RUN_NUMBER"
-      # The app compares version.json with itself to find updates.
       - name: Pack
         run: |
           ditto -c -k --keepParent apple/build/Weather.app Weather.zip
-          jq '{versionCode: env.GITHUB_RUN_NUMBER | tonumber, versionName: .[0].version, releases: .}' \
-            apple/build/releases.json > version.json
+          mv apple/build/releases.json .
+      - *describe
       - uses: actions/upload-artifact@v7
         with:
           name: mac
@@ -122,6 +117,36 @@ jobs:
           name: mac-pictures
           path: apple/build/pictures/
 
+  publish-android:
+    if: github.event_name == 'push' && needs.changes.outputs.android == 'true'
+    needs: [changes, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      APP: weather.apk
+      RELEASE: android-latest
+      TAG_START: ""
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+      - &replace
+        name: Replace the app on its release
+        run: |
+          gh release upload "$RELEASE" "$APP" --clobber
+          # Last, so that no installed app hears of a build before it is there.
+          gh release upload "$RELEASE" version.json --clobber
+      # The next build lists only newer release notes as its own.
+      - &tag
+        name: Tag the version
+        run: |
+          tag="$TAG_START$(jq -r .versionName version.json)"
+          gh api "repos/$GH_REPO/git/ref/tags/$tag" ||
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+
   # Apart, so that a problem with the Mac app never holds up the Android app.
   publish-mac:
     if: github.event_name == 'push'
@@ -132,63 +157,35 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      APP: Weather.zip
+      RELEASE: mac-latest
+      TAG_START: mac-
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: mac
-      - name: Replace the app on the mac-latest release
-        run: |
-          gh release view mac-latest >/dev/null 2>&1 ||
-            gh release create mac-latest --title "Latest Mac build" --notes "Built from main."
-          gh release upload mac-latest Weather.zip --clobber
-          # Last, so that no Mac hears of a build before it is there.
-          gh release upload mac-latest version.json --clobber
-      # The next build lists only newer release notes as its own.
-      - name: Tag the version
-        run: |
-          tag="mac-$(jq -r .versionName version.json)"
-          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" ||
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+      - *replace
+      - *tag
 
-  publish:
-    if: github.event_name == 'push'
-    needs: [changes, build]
+  publish-site:
+    # Also when there is no new Android app, whose job is skipped then.
+    if: github.event_name == 'push' && !failure() && !cancelled()
+    needs: [build, publish-android]
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        if: needs.changes.outputs.android == 'true'
-        with:
-          name: apk
-      - name: Replace the APK on the android-latest release
-        if: needs.changes.outputs.android == 'true'
-        run: |
-          gh release view android-latest >/dev/null 2>&1 ||
-            gh release create android-latest --title "Latest Android build" --notes "Built from main."
-          gh release upload android-latest weather.apk --clobber
-          # Last, so that no phone hears of a build before it is there.
-          gh release upload android-latest version.json --clobber
-      # The next build lists only newer release notes as its own.
-      - name: Tag the version
-        if: needs.changes.outputs.android == 'true'
-        run: |
-          tag="$(jq -r .versionName version.json)"
-          git ls-remote --exit-code origin "refs/tags/$tag" ||
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
       # The repository's Pages settings hold the domain, weather.linh.vu.
-      - name: Put the APK and the widget's picture beside the page
-        run: |
-          gh release download android-latest --pattern weather.apk --dir site
-          cp app/src/main/res/drawable-nodpi/widget_preview.png site/widget.png
+      - name: Put the APK beside the page
+        run: gh release download android-latest --pattern weather.apk --dir site
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

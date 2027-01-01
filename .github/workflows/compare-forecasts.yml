@@ -33,12 +33,8 @@ jobs:
               -out "$RUNNER_TEMP/answers" comparison/public-key.pem
       - name: Save on the forecast-data branch
         run: |
-          # The first run creates the branch. When only the fetch failed, the push is refused and nothing is lost.
-          if git fetch --depth 1 origin forecast-data; then
-            git switch -c forecast-data FETCH_HEAD
-          else
-            git switch --orphan forecast-data
-          fi
+          git fetch --depth 1 origin forecast-data
+          git switch -c forecast-data FETCH_HEAD
           file="$(date -u +%Y-%m-%dT%H%M).json.gz.cms"
           mv "$RUNNER_TEMP/answers" "$file"
           git add "$file"
