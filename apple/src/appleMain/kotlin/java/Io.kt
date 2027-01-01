@@ -2,18 +2,31 @@
 
 package java.io
 
+import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.readBytes
+import kotlinx.cinterop.reinterpret
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
 import platform.posix.rename
+
+/** In UTF-8. As in Java, what isn't becomes a "�", and the rest stays. */
+internal fun NSData.toText(): String =
+    bytes
+        ?.reinterpret<ByteVar>()
+        ?.readBytes(length.toInt())
+        ?.decodeToString()
+        .orEmpty()
+
+@Suppress("CAST_NEVER_SUCCEEDS")
+internal fun String.toData(): NSData = checkNotNull((this as NSString).dataUsingEncoding(NSUTF8StringEncoding))
 
 open class IOException(
     message: String?,
@@ -52,12 +65,10 @@ data class File(
 
     fun readData(): NSData = NSData.dataWithContentsOfFile(path) ?: throw IOException("Could not read $name")
 
-    fun readText(): String = NSString.create(readData(), NSUTF8StringEncoding)?.toString().orEmpty()
+    fun readText(): String = readData().toText()
 
-    @Suppress("CAST_NEVER_SUCCEEDS")
     fun writeText(text: String) {
-        val data = (text as NSString).dataUsingEncoding(NSUTF8StringEncoding)
         // In one go, so that the widget never reads half of what the app writes.
-        if (data?.writeToFile(path, atomically = true) != true) throw IOException("Could not write $name")
+        if (!text.toData().writeToFile(path, atomically = true)) throw IOException("Could not write $name")
     }
 }

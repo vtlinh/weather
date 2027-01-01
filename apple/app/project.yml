@@ -1,7 +1,6 @@
 # Makes the Xcode project: see ../README.md.
 name: Weather
 options:
-  bundleIdPrefix: vu.linh.weather
   deploymentTarget:
     macOS: "14.0"
 settings:
@@ -28,7 +27,6 @@ targets:
         buildPhase: resources
       - path: ../build/AppIcon.icns
         buildPhase: resources
-        optional: true
       - path: ../build/releases.json
         buildPhase: resources
     dependencies:

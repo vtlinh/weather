@@ -77,18 +77,7 @@ internal class SettingsFile(
         const val SHOWN_WHEN_AWAY = "shown_when_away"
 
         /** What the names of everything begin with that the app found out by itself. */
-        val FOUND_OUT =
-            listOf(
-                "forecast",
-                "us_hours",
-                "observed",
-                "warnings",
-                "favorite_",
-                "told_of_",
-                "phone_place",
-                "sure_spot",
-                "asked_",
-            )
+        val FOUND_OUT = listOf("forecast", "us_hours", "observed", "warnings", "favorite_", "phone_place")
 
         val FORMAT = Json { prettyPrint = true }
 

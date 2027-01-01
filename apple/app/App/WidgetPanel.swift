@@ -6,8 +6,7 @@ final class WidgetPanel: NSPanel {
 
     init(showSettings: @escaping () -> Void) {
         super.init(
-            contentRect: NSRect(origin: .zero, size: WidgetSurface.designSize),
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true
         )
         contentView = WidgetSurface(showSettings: showSettings)
         level = .popUpMenu

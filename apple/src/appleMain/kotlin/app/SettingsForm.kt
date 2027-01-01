@@ -54,18 +54,17 @@ internal class SettingsForm(
     }
 
     private fun read(element: Element) {
-        val text = element.getAttribute("android:text").ifEmpty { null }?.let(context.resources::numberOf)
-        if (text != null) label = context.getString(text)
+        element.numberIn("text")?.let { label = context.getString(it) }
         if (element.getAttribute("style") == "@style/Heading") sections += label to mutableListOf()
-        val id = element.getAttribute("android:id").ifEmpty { null }?.let(context.resources::numberOf)
-        sections.lastOrNull()?.second?.addAll(rowsOf(id))
+        element.numberIn("id")?.let { sections.lastOrNull()?.second?.addAll(rowsOf(it)) }
         element.children.forEach(::read)
     }
 
-    private fun rowsOf(id: Int?): List<SettingsRow> =
-        when (id) {
-            null -> emptyList()
+    private fun Element.numberIn(attribute: String): Int? =
+        android(attribute).ifEmpty { null }?.let(context.resources::numberOf)
 
+    private fun rowsOf(id: Int): List<SettingsRow> =
+        when (id) {
             // Only an Android widget has a clock, and a menu that opens when it is held down.
             R.id.clock_place, R.id.clock_style, R.id.hold_for_settings -> emptyList()
 

@@ -152,8 +152,6 @@ internal class Animation(
     }
 }
 
-private fun Element.android(name: String): String = getAttribute("android:$name")
-
 private fun Element.number(name: String): Double = android(name).toDoubleOrNull() ?: 0.0
 
 /** From "8%" of this [size], or a plain number. */

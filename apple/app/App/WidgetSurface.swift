@@ -8,18 +8,20 @@ final class WidgetSurface: NSView {
 
     /// What a click opens that isn't on anything else. Without it, such a click does nothing.
     private let showSettings: (() -> Void)?
-    private var start = Start()
+    private var start = Start.now
     private var drawing: Drawing?
     private var changes: [AnyCancellable] = []
     private var isWaiting = false
 
     init(showSettings: (() -> Void)? = nil) {
         self.showSettings = showSettings
-        super.init(frame: NSRect(origin: .zero, size: Self.designSize))
+        super.init(frame: .zero)
         let root = CALayer()
         root.isGeometryFlipped = true
         layer = root
         wantsLayer = true
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
         let covering = NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)
         changes = [
             Model.shared.objectWillChange.sink { [weak self] in self?.drawSoon() },
@@ -57,7 +59,7 @@ final class WidgetSurface: NSView {
         // Nothing should move, or be drawn, where nobody can see it.
         guard let window, window.occlusionState.contains(.visible), bounds.width > 0 else {
             layer?.sublayers = nil
-            start = Start()
+            start = Start.now
             return
         }
         let drawing = weather.drawLayers(
@@ -65,9 +67,8 @@ final class WidgetSurface: NSView {
             width: bounds.width,
             height: bounds.height,
             scale: window.backingScaleFactor,
-            isNight: effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
-            firstDay: Int32(start.day),
-            firstHour: Int32(start.hour),
+            isNight: effectiveAppearance.isDark,
+            start: start,
             mayMove: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
             isRefreshing: Model.shared.isRefreshing
         )
@@ -76,8 +77,6 @@ final class WidgetSurface: NSView {
         CATransaction.setDisableActions(true)
         layer?.sublayers = drawing.layers.map { CALayer.showing($0) }
         CATransaction.commit()
-        setAccessibilityElement(true)
-        setAccessibilityRole(.group)
         setAccessibilityLabel(drawing.description_)
         setAccessibilityChildren(drawing.clicks.map { ClickElement(area: $0, surface: self) })
     }
@@ -94,20 +93,20 @@ final class WidgetSurface: NSView {
         guard bounds.contains(point) else { return }
         // Of those that lie over each other, the last one is in front.
         let area = drawing?.clicks.last { $0.frame(in: bounds.size).contains(point) }
-        click(area?.action ?? "settings")
+        click(area?.action ?? WeatherApp.companion.SETTINGS)
     }
 
     fileprivate func click(_ action: String) {
-        if let next = Start(action: action) {
+        if let next = weather.startAfter(action: action) {
             start = next
             return drawSoon()
         }
         switch action {
-        case "next_place":
+        case WeatherApp.companion.NEXT_PLACE:
             weather.showNextPlace()
-            start = Start()
+            start = Start.now
             Model.shared.changed()
-        case "refresh": Model.shared.refresh()
+        case WeatherApp.companion.REFRESH: Model.shared.refresh()
         default: showSettings?()
         }
     }
@@ -136,6 +135,10 @@ private final class ClickElement: NSAccessibilityElement {
         MainActor.assumeIsolated { surface?.click(action) }
         return true
     }
+}
+
+extension NSAppearance {
+    var isDark: Bool { bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 }
 
 extension ClickArea {

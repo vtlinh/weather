@@ -7,7 +7,7 @@ import WidgetKit
 struct WeatherWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "weather", provider: Provider()) { EntryView(entry: $0) }
-            .configurationDisplayName(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String)
+            .configurationDisplayName(appName)
             .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
             .contentMarginsDisabled()
     }
@@ -15,7 +15,7 @@ struct WeatherWidget: Widget {
 
 struct Entry: TimelineEntry {
     let date: Date
-    var start = Start()
+    var start = Start.now
 }
 
 struct Provider: TimelineProvider {
@@ -47,7 +47,7 @@ private func refresh() {
     weather.refreshWarnings()
 }
 
-/// What the arrows last led to. It is over soon, so that the widget begins with today again.
+/// What the last click led to. It is over soon, so that the widget begins with today again.
 private enum Turned {
     private static let lasting: TimeInterval = 60
 
@@ -55,12 +55,12 @@ private enum Turned {
         let saved = UserDefaults.standard.dictionary(forKey: "turned")
         guard let action = saved?["action"] as? String, let since = saved?["time"] as? Date,
             time.timeIntervalSince(since) < lasting
-        else { return Start() }
-        return Start(action: action) ?? Start()
+        else { return .now }
+        return weather.startAfter(action: action) ?? .now
     }
 
-    static func save(_ action: String?) {
-        UserDefaults.standard.set(action.map { ["action": $0, "time": Date()] as [String: Any] }, forKey: "turned")
+    static func save(_ action: String) {
+        UserDefaults.standard.set(["action": action, "time": Date()] as [String: Any], forKey: "turned")
     }
 }
 
@@ -77,13 +77,13 @@ struct Click: AppIntent {
 
     func perform() async throws -> some IntentResult {
         switch action {
-        case "next_place": weather.showNextPlace()
-        case "refresh": refresh()
+        case WeatherApp.companion.NEXT_PLACE: weather.showNextPlace()
+        case WeatherApp.companion.REFRESH: refresh()
         default: break
         }
-        Turned.save(Start(action: action) == nil ? nil : action)
+        Turned.save(action)
         // To the app, for the menu bar.
-        notify_post("vu.linh.weather.changed")
+        notify_post(clickedInWidget)
         return .result()
     }
 }
@@ -96,7 +96,7 @@ struct EntryView: View {
     var body: some View {
         GeometryReader { space in
             PictureView(picture: picture(.content, space.size)) { area in
-                if area.action == "settings" {
+                if area.action == WeatherApp.companion.SETTINGS {
                     Link(destination: settings) { ClickableArea() }
                 } else {
                     Button(intent: Click(action: area.action)) { ClickableArea() }.buttonStyle(.plain)
@@ -114,8 +114,14 @@ struct EntryView: View {
     private var settings: URL { URL(string: "vu.linh.weather:settings")! }
 
     private func picture(_ part: Part, _ size: CGSize) -> Picture {
-        weather.picture(
-            at: entry.date, size: size, scale: scale, isNight: colorScheme == .dark, start: entry.start, part: part
+        weather.draw(
+            time: entry.date.timeIntervalSince1970,
+            width: size.width,
+            height: size.height,
+            scale: scale,
+            isNight: colorScheme == .dark,
+            start: entry.start,
+            part: part
         )
     }
 }

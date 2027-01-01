@@ -16,7 +16,7 @@ object WeatherWidget {
     ) = Unit
 }
 
-/** [WeatherApp] is only ever asked for one thing at a time. */
+/** The app around [WeatherApp] sees to that. */
 @Suppress("UNUSED_PARAMETER")
 class OneAtATime(
     limit: Duration,

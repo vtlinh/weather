@@ -6,10 +6,12 @@ package android.graphics
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.UIntVar
 import kotlinx.cinterop.cValue
+import kotlinx.cinterop.cValuesOf
 import kotlinx.cinterop.get
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.set
 import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGAffineTransform
 import platform.CoreGraphics.CGAffineTransformConcat
 import platform.CoreGraphics.CGAffineTransformInvert
 import platform.CoreGraphics.CGAffineTransformMakeTranslation
@@ -54,6 +56,7 @@ import platform.CoreGraphics.CGContextSetShadowWithColor
 import platform.CoreGraphics.CGContextStrokePath
 import platform.CoreGraphics.CGContextTranslateCTM
 import platform.CoreGraphics.CGGradientCreateWithColorComponents
+import platform.CoreGraphics.CGGradientRef
 import platform.CoreGraphics.CGGradientRelease
 import platform.CoreGraphics.CGImageAlphaInfo
 import platform.CoreGraphics.CGImageGetHeight
@@ -89,14 +92,19 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tan
+import kotlin.native.ref.Cleaner
 import kotlin.native.ref.createCleaner
 
-private val colors by lazy { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) }
+private val colorSpace by lazy { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) }
 
 private fun part(
     color: Int,
     shift: Int,
 ): Double = (color ushr shift and 0xFF) / 255.0
+
+/** Red, green, blue and alpha, as Apple wants them. */
+private fun partsOf(color: Int): DoubleArray =
+    doubleArrayOf(part(color, 16), part(color, 8), part(color, 0), part(color, 24))
 
 object Color {
     const val TRANSPARENT = 0
@@ -150,22 +158,20 @@ object Shader {
 
 /** A change of color, which goes on with its first and last one at both ends. */
 abstract class Gradient internal constructor(
-    private val colorsInOrder: IntArray,
+    private val colors: IntArray,
     private val positions: FloatArray,
 ) {
     internal abstract fun draw(
         context: CGContextRef,
-        gradient: platform.CoreGraphics.CGGradientRef,
+        gradient: CGGradientRef,
     )
 
     internal fun fill(context: CGContextRef) {
-        val parts =
-            colorsInOrder.flatMap { color -> listOf(16, 8, 0, 24).map { part(color, it) } }.toDoubleArray()
         val gradient =
             CGGradientCreateWithColorComponents(
-                colors,
-                kotlinx.cinterop.cValuesOf(*parts),
-                kotlinx.cinterop.cValuesOf(*positions.map(Float::toDouble).toDoubleArray()),
+                colorSpace,
+                cValuesOf(*colors.flatMap { partsOf(it).asList() }.toDoubleArray()),
+                cValuesOf(*positions.map(Float::toDouble).toDoubleArray()),
                 positions.size.toULong(),
             ) ?: return
         draw(context, gradient)
@@ -189,7 +195,7 @@ class LinearGradient(
 ) : Gradient(colors, positions) {
     override fun draw(
         context: CGContextRef,
-        gradient: platform.CoreGraphics.CGGradientRef,
+        gradient: CGGradientRef,
     ) = CGContextDrawLinearGradient(
         context,
         gradient,
@@ -208,7 +214,7 @@ internal class RadialGradient(
 ) : Gradient(colors, positions) {
     override fun draw(
         context: CGContextRef,
-        gradient: platform.CoreGraphics.CGGradientRef,
+        gradient: CGGradientRef,
     ) {
         val center = CGPointMake(x.toDouble(), y.toDouble())
         CGContextDrawRadialGradient(context, gradient, center, 0.0, center, radius.toDouble(), ON_BOTH_SIDES)
@@ -256,11 +262,14 @@ class Path {
     }
 
     var fillType = FillType.WINDING
-    internal var value = checkNotNull(CGPathCreateMutable())
+
+    /** Of all the values there ever were, because Apple reads the last one while it makes the next. */
+    private val cleaners = mutableListOf<Cleaner>()
+    internal var value = newValue()
         private set
 
-    @Suppress("unused")
-    private var cleaner = createCleaner(value) { CGPathRelease(it) }
+    private fun newValue() =
+        checkNotNull(CGPathCreateMutable()).also { new -> cleaners += createCleaner(new) { CGPathRelease(it) } }
 
     fun moveTo(
         x: Float,
@@ -364,19 +373,15 @@ class Path {
 
     fun transform(matrix: Matrix) {
         val old = value
-        val oldCleaner = cleaner
-        value = checkNotNull(CGPathCreateMutable())
-        cleaner = createCleaner(value) { CGPathRelease(it) }
+        value = newValue()
         val change =
-            cValue<platform.CoreGraphics.CGAffineTransform> {
+            cValue<CGAffineTransform> {
                 a = matrix.scaleX.toDouble()
                 d = matrix.scaleY.toDouble()
                 tx = matrix.moveX.toDouble()
                 ty = matrix.moveY.toDouble()
             }
         CGPathAddPath(value, change, old)
-        // Not before here.
-        oldCleaner.hashCode()
     }
 }
 
@@ -447,7 +452,7 @@ class Bitmap private constructor(
                 height.toULong(),
                 8u,
                 0u,
-                colors,
+                colorSpace,
                 CGImageAlphaInfo.kCGImageAlphaPremultipliedFirst.value or kCGBitmapByteOrder32Little,
             ),
         ).also {
@@ -487,11 +492,7 @@ class Bitmap private constructor(
     ) {
         val alpha = Color.alpha(color)
         val pixel =
-            listOf(
-                16,
-                8,
-                0,
-            ).fold(alpha) { all, shift -> all shl 8 or (color ushr shift and 0xFF) * alpha / 255 }
+            listOf(16, 8, 0).fold(alpha) { all, shift -> all shl 8 or (color ushr shift and 0xFF) * alpha / 255 }
         pixels[y * perRow + x] = pixel.toUInt()
     }
 
@@ -532,9 +533,7 @@ class Bitmap private constructor(
             isSmooth: Boolean,
         ): Bitmap {
             val scaled = Bitmap(width, height)
-            if (!isSmooth) {
-                CGContextSetInterpolationQuality(scaled.context, kCGInterpolationNone)
-            }
+            if (!isSmooth) CGContextSetInterpolationQuality(scaled.context, kCGInterpolationNone)
             source.withImage { Canvas(scaled).drawImage(it, RectF(0f, 0f, width.toFloat(), height.toFloat())) }
             return scaled
         }
@@ -634,7 +633,8 @@ class Canvas(
             }
 
             isStroke -> {
-                CGContextSetRGBStrokeColor(context, part(color, 16), part(color, 8), part(color, 0), part(color, 24))
+                val (red, green, blue, alpha) = partsOf(color)
+                CGContextSetRGBStrokeColor(context, red, green, blue, alpha)
                 CGContextStrokePath(context)
             }
 
@@ -696,8 +696,10 @@ class Canvas(
         CGContextDrawImage(context, CGRectMake(0.0, 0.0, place.width.toDouble(), place.height.toDouble()), image)
     }
 
-    private fun setFill(color: Int) =
-        CGContextSetRGBFillColor(context, part(color, 16), part(color, 8), part(color, 0), part(color, 24))
+    internal fun setFill(color: Int) {
+        val (red, green, blue, alpha) = partsOf(color)
+        CGContextSetRGBFillColor(context, red, green, blue, alpha)
+    }
 
     /** What [draw] draws, all in [color]. As it is without one. */
     internal fun tinted(
@@ -720,11 +722,7 @@ class Canvas(
         moveX: Double = 0.0,
         draw: () -> Unit,
     ) = saved {
-        val shadow =
-            CGColorCreate(
-                colors,
-                kotlinx.cinterop.cValuesOf(part(color, 16), part(color, 8), part(color, 0), part(color, 24)),
-            )
+        val shadow = CGColorCreate(colorSpace, cValuesOf(*partsOf(color)))
         // Apple counts it in pixels whatever the scale is, and twice as large.
         val scale = CGContextGetCTM(context).useContents { abs(a) + abs(b) }
         CGContextSetShadowWithColor(context, CGSizeMake(moveX, 0.0), 2 * blur.spread * scale, shadow)
