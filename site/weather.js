@@ -68,12 +68,12 @@ function conditionOfClouds(percent) {
 /** What is forecast, but not rain that a chance this low makes unlikely. */
 function likelyCondition(hour, chance) {
   const isRain = hour.condition === "light-rain" || hour.condition === "rain";
-  return isRain && chance !== null && chance < 30 ? conditionOfClouds(hour.clouds) : hour.condition;
+  return isRain && chance < 30 ? conditionOfClouds(hour.clouds) : hour.condition;
 }
 
 /** Dry weather with a high chance of rain or snow shows it. */
 function withChance(condition, chance, temperature) {
-  if (chance === null || chance < 50) return condition;
+  if (chance < 50) return condition;
   const isSnow = temperature <= 1;
   if (condition === "clear" || condition === "partly-cloudy") return isSnow ? "possible-snow" : "possible-rain";
   if (condition === "cloudy") return isSnow ? "snow" : "light-rain";
@@ -121,29 +121,27 @@ const inNewYork = new Intl.DateTimeFormat("sv", { timeZone: "America/New_York", 
 const instantOf = (time, { utc_offset_seconds: offset }) => Date.parse(`${time}Z`) - offset * 1000;
 const localTime = (time, forecast) => inNewYork.format(instantOf(time, forecast)).replace(" ", "T");
 
-/** The forecast's hours that it knows. Their times are those in New York, such as 2026-12-23T09:00. */
+/** The forecast's hours. Their times are those in New York, such as 2026-12-23T09:00. */
 const hoursOf = ({ hourly, ...forecast }) =>
-  hourly.time
-    .map((time, i) => {
-      // What falls, its chance and the gusts are those of the hour before a time, and the rest is at that time.
-      const end = hourly.weather_code[i + 1] == null ? i : i + 1;
-      const modelled = (index, precipitation) =>
-        modelledCondition({ weather_code: hourly.weather_code[index], precipitation, cloud_cover: hourly.cloud_cover[i] });
-      const falling = modelled(end, hourly.precipitation[end]);
-      return {
-        time: localTime(time, forecast),
-        instant: instantOf(time, forecast),
-        condition: WET.includes(falling) ? falling : modelled(i, 0),
-        clouds: hourly.cloud_cover[i],
-        isDay: hourly.is_day[i] === 1,
-        temperature: hourly.temperature_2m[i],
-        felt: hourly.apparent_temperature[i],
-        chance: hourly.precipitation_probability[end],
-        gusts: hourly.wind_gusts_10m[end],
-        uv: hourly.uv_index[i],
-      };
-    })
-    .filter((hour) => hour.temperature !== null);
+  hourly.time.map((time, i) => {
+    // What falls, its chance and the gusts are those of the hour before a time, and the rest is at that time.
+    const end = Math.min(i + 1, hourly.time.length - 1);
+    const modelled = (index, precipitation) =>
+      modelledCondition({ weather_code: hourly.weather_code[index], precipitation, cloud_cover: hourly.cloud_cover[i] });
+    const falling = modelled(end, hourly.precipitation[end]);
+    return {
+      time: localTime(time, forecast),
+      instant: instantOf(time, forecast),
+      condition: WET.includes(falling) ? falling : modelled(i, 0),
+      clouds: hourly.cloud_cover[i],
+      isDay: hourly.is_day[i] === 1,
+      temperature: hourly.temperature_2m[i],
+      felt: hourly.apparent_temperature[i],
+      chance: hourly.precipitation_probability[end],
+      gusts: hourly.wind_gusts_10m[end],
+      uv: hourly.uv_index[i],
+    };
+  });
 
 // The page shows imperial units, while the forecast and the app's limits are metric.
 const fahrenheit = (celsius) => Math.round((celsius * 9) / 5 + 32);
@@ -154,8 +152,7 @@ const average = (numbers) => numbers.reduce((sum, number) => sum + number, 0) / 
 /** What most of the hours from `start` until `end` are like, as in Weather.kt. */
 function sumUp(hours, start, end) {
   const within = hours.filter(({ time }) => time >= start && time < end);
-  const chances = within.map((hour) => hour.chance).filter((chance) => chance !== null);
-  const chance = chances.length ? Math.round(average(chances)) : null;
+  const chance = Math.round(average(within.map((hour) => hour.chance)));
   const counts = {};
   for (const hour of within) {
     const condition = likelyCondition(hour, chance);
@@ -184,9 +181,7 @@ function daysOf({ current, daily }, hours) {
   const morning = (index) => `${daily.time[index]}T07:00`;
   const isNight = hour < 7 || hour >= 21;
   const next = hour >= 21 ? today + 1 : today;
-  // Without a last day that lacks hours.
-  const dates = daily.time.slice(next).filter((date) => hours.some(({ time }) => time === `${date}T20:00`));
-  const days = dates.map((date, offset) => ({
+  const days = daily.time.slice(next).map((date, offset) => ({
     weekday: weekdayOf(date),
     moonAngle: null,
     ...sumUp(hours, [now, morning(next + offset)].sort()[1], `${date}T21:00`),

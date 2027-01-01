@@ -103,7 +103,7 @@ function colorsAt({ condition, moonAngle, temperature }) {
 function lineAt(hour) {
   const { condition, chance } = hour;
   const [core, edge] = colorsAt(hour);
-  const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * (chance ?? 100)) / 100 : 1;
+  const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * chance) / 100 : 1;
   return { core, edge, strength: `rgb(255 255 255 / ${strength})` };
 }
 
@@ -122,6 +122,9 @@ function lineGradient(id, { from, to, xs, colors }) {
 }
 
 const FONT = "Roboto, system-ui, sans-serif";
+/** How large a font is that fills its line, and how far below the line's middle its letters stand. */
+const FILLING = 0.85;
+const BELOW_MIDDLE = 0.34;
 const measure = document.createElement("canvas").getContext("2d");
 
 function widthOf(content, size, weight = 400) {
@@ -131,9 +134,9 @@ function widthOf(content, size, weight = 400) {
 
 /** A text as large as fits into a line from `top`, `height` high and at most `room` wide. */
 function text(content, x, top, height, { room = Infinity, weight = 400, anchor = "middle", name = "" } = {}) {
-  const full = height * 0.85;
+  const full = height * FILLING;
   const size = full * Math.min(1, room / widthOf(content, full, weight));
-  const y = top + height / 2 + size * 0.34;
+  const y = top + height / 2 + size * BELOW_MIDDLE;
   return `<text class="${name}" x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${content}</text>`;
 }
 
@@ -207,17 +210,16 @@ function lineOf(name, all, first) {
   return { shown, xs, earlier, later, from, to, room: 4 * unit - 3 };
 }
 
-/** Nothing for 0%, or when it isn't known. */
+/** Nothing for 0%. */
 const percent = (chance) => (chance ? `${chance}%` : "");
 
 function current({ now, highlights }) {
   const degrees = `${now.temperature}°`;
-  const size = 48 * 0.85;
-  const width = widthOf(degrees, size, 300);
+  const width = widthOf(degrees, 48 * FILLING, 300);
   const middle = SIDE + (36 + 6 + width) / 2;
   const small = highlights.join(" · ");
   // A line longer than what it belongs to begins with it.
-  const isShort = widthOf(small, 14 * 0.85) <= 42 + width;
+  const isShort = widthOf(small, 14 * FILLING) <= 42 + width;
   return icon(now, SIDE + 18, 55, 36) + text(degrees, SIDE + 42, 49, 48, { weight: 300, anchor: "start" }) +
     text(small, isShort ? middle : SIDE, 98, 14, { room: DAYS_START - SIDE, anchor: isShort ? "middle" : "start", name: "small" });
 }
@@ -230,11 +232,11 @@ const days = ({ shown, xs, room }) =>
     const x = xs[index];
     const high = `${day.high}°`;
     const low = `${day.low}°`;
-    const full = 18.6 * 0.85;
+    const full = 18.6 * FILLING;
     const size = full * Math.min(1, room / (widthOf(high, full) + widthOf(low, full * 0.8, 300)));
     return text(day.weekday, x, 37.7, 16.6, { room }) + icon(day, x, 54.4, 21.5) +
       text(percent(day.chance), x, 75.9, 13.7, { room, name: "chance" }) +
-      `<text x="${x}" y="${98.9 + size * 0.34}" font-size="${size}" text-anchor="middle">${high}<tspan font-size="${size * 0.8}" font-weight="300">${low}</tspan></text>`;
+      `<text x="${x}" y="${98.9 + size * BELOW_MIDDLE}" font-size="${size}" text-anchor="middle">${high}<tspan font-size="${size * 0.8}" font-weight="300">${low}</tspan></text>`;
   }).join("");
 
 /** The hours with the sunrises and sunsets between them, on a line through their temperatures, colored by their weather as in TemperatureCurve.kt. */
@@ -300,11 +302,7 @@ function paintSky(sky, { condition, moonAngle }, isWindy) {
   const behind = !isOpen ? [] : isDay ? ["sun", "rays"] : ["stars", "stars-twinkling"];
   sky.style.backgroundColor = isDay ? dayColor : nightColor;
   sky.classList.toggle("windy", isWindy);
-  sky.replaceChildren(...[...behind, ...layers, ...(isWindy ? ["wind"] : [])].map((name) => {
-    const layer = document.createElement("div");
-    layer.className = name;
-    return layer;
-  }));
+  sky.innerHTML = [...behind, ...layers, ...(isWindy ? ["wind"] : [])].map((name) => `<div class="${name}"></div>`).join("");
 }
 
 /** Draws `weather`, as weather.js has it, into `widget`, whose arrows then lead to its other days and hours. */
@@ -332,6 +330,7 @@ export function showWidget(widget, weather, label) {
   }
 
   paintSky(widget.querySelector(".sky"), weather.now, weather.isWindy);
+  view.style.fontFamily = FONT;
   view.setAttribute("viewBox", `0 0 ${WIDTH} ${HEIGHT}`);
   view.setAttribute("aria-label", label);
   draw();
