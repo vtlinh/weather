@@ -67,7 +67,9 @@ class MainActivity : Activity() {
     internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext, get) }
 
     /** Looks where the phone is, and gets the weather there. Tests replace it. */
-    internal var findPhone: () -> Unit = { WeatherUpdater.followPhone(applicationContext, get) }
+    internal var findPhone: (isAsked: Boolean) -> Unit = { isAsked ->
+        WeatherUpdater.followPhone(applicationContext, get) { PhoneLocation(applicationContext, get).find(isAsked) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -350,7 +352,7 @@ class MainActivity : Activity() {
             refreshWarnings()
             // Afterwards, because it can take long, and the weather of the place last known is good until then. Not when
             // that failed: most likely there is no connection.
-            if (store.place == null || !store.isForecastDue()) followIfWanted()
+            if (store.place == null || !store.isForecastDue()) followIfWanted(isAsked)
         }
         showWeather()
     }
@@ -363,13 +365,13 @@ class MainActivity : Activity() {
         }
 
     /** Shows the weather where the phone is now, if that is somewhere else. */
-    private fun followIfWanted() {
+    private fun followIfWanted(isAsked: Boolean = false) {
         if (!store.followsPhone) return
         status.say(R.string.finding_phone)
         if (isFindingPhone) return
         isFindingPhone = true
         val last = store.place
-        runThenShow(background, findPhone) {
+        runThenShow(background, { findPhone(isAsked) }) {
             isFindingPhone = false
             // Also when it knew nothing, or every look at the app would ask again.
             store.askedPhoneAt = Instant.now()

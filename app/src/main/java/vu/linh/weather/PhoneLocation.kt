@@ -44,14 +44,20 @@ class PhoneLocation(
      * or a bus, that can be another country. So it counts only near where GPS last found the phone, and after a few hours
      * GPS has to say so again: the networks of a ship can agree with a port it left. GPS often sees nothing indoors: then
      * the phone is still near where GPS last said, and a guess far from there counts only if GPS never said anything.
+     *
+     * GPS also has to say so when the guess is only a rough one, as from a cell tower, or when the person [isAsking]:
+     * then the place in view is probably wrong.
      */
-    fun find(): Place? {
+    fun find(isAsking: Boolean = false): Place? {
         if (!isAllowed) return null
         // Also another app's, however old: it is still the last that is known.
         lastKnown(LocationManager.GPS_PROVIDER)?.let(::believe)
-        val guess = guess()?.toSpot()
+        val guessed = guess()
+        val guess = guessed?.toSpot()
+        val margin = guessed?.let(::marginOf) ?: 0f
         if (guess != null) store.askedPhoneAt = Instant.now()
-        if (guess != null && isNearSure(guess) && !isGpsDue()) return guess.named()
+        val isPrecise = margin <= PRECISE
+        if (guess != null && isNearSure(guess) && isPrecise && !isAsking && !isGpsDue()) return guess.named()
         // Without a guess, the app may not be allowed to ask just now, as in the background.
         if (guess != null) store.askedGpsAt = Instant.now()
         val sure = askGps(this)
@@ -61,11 +67,13 @@ class PhoneLocation(
             return sure.toSpot().named()
         }
         // Another app may have found the phone during that minute, so what GPS last said is read again.
-        if (guess != null && isNearSure(guess)) return guess.named()
         val lastSure = store.sureSpot ?: return guess?.named()
         // The last place can be a newer guess near where GPS was sure, and is kept then.
-        val isLastPlaceNewer = store.place?.let { isNearSure(it.spot) } == true && store.phonePlaceAt >= lastSure.at
-        return if (isLastPlaceNewer) null else lastSure.spot.named()
+        val newerPlace = store.place?.spot?.takeIf { isNearSure(it) && store.phonePlaceAt >= lastSure.at }
+        val last = newerPlace ?: lastSure.spot
+        // A rough guess around the last place says nothing new, and its middle can be off a coast.
+        if (guess != null && isNearSure(guess) && (isPrecise || guess.metersTo(last) > margin)) return guess.named()
+        return if (newerPlace != null) null else last.named()
     }
 
     /** Just after GPS found the phone, it can't be far from there. */
@@ -163,6 +171,9 @@ class PhoneLocation(
             null
         }
 
+    /** In meters, how far from there the phone can be: by what the phone says, and by the way since then. */
+    private fun marginOf(guess: Location): Float = guess.accuracy + age(guess).seconds * METERS_PER_SECOND
+
     private fun Location.toSpot() = Spot(latitude, longitude)
 
     /** An older one may be from another city, which is worse than the place already saved. */
@@ -178,6 +189,12 @@ class PhoneLocation(
 
         /** In meters. Farther than to the other end of most cities, and than most cars get in [JUST_FOUND_FOR]. */
         const val ELSEWHERE = 20_000f
+
+        /** In meters. Wi-Fi networks are this good, and most cell towers. */
+        const val PRECISE = 5_000f
+
+        /** Of a car on a highway. */
+        const val METERS_PER_SECOND = 30f
 
         val JUST_FOUND_FOR: Duration = Duration.ofMinutes(10)
 

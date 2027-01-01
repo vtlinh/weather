@@ -108,10 +108,10 @@ class PlaceNameTest {
         fun nameWith(photon: () -> String) =
             placeNameAt(context, spot, get = { url ->
                 asked += url
-                if ("photon" in url) photon() else atSea
+                if ("layer=city" in url) photon() else atSea
             })
         assertEquals(PlaceName("Marinha Grande, Portugal", "PT"), nameWith { town })
-        val url = "https://photon.komoot.io/reverse?lat=40.00&lon=-9.47&radius=80&layer=city&limit=10&lang=en"
+        val url = "https://photon.komoot.io/reverse?lat=40.00&lon=-9.47&limit=10&lang=en&radius=80&layer=city"
         assertEquals(url, asked.last())
         assertEquals("none", "At sea", nameWith { """{"features":[]}""" }?.text)
         assertEquals("offline", "At sea", nameWith { throw IOException("offline") }?.text)
@@ -140,6 +140,31 @@ class PlaceNameTest {
         var asked = 0
         val answers = { if (asked++ == 0) null else listOf(inLeiria) }
         assertEquals("the second try works", "Leiria, Portugal", nameWith("busy", answers))
+    }
+
+    @Test
+    fun `names the city of most addresses around the phone, before the municipality`() {
+        val spot = Spot(40.0, -9.0)
+
+        fun inCity(name: String) =
+            """{"properties":{"name":"Station","city":"$name","country":"Portugal","countrycode":"PT"}}"""
+        val addresses = listOf("Leiria", "Batalha", "Batalha").joinToString(",", transform = ::inCity)
+        val asked = mutableListOf<String>()
+        val get = { url: String ->
+            asked += url
+            if ("radius=5" in url) """{"features":[{"properties":{"name":"Hill"}},$addresses]}""" else ""
+        }
+        val municipality = address(null, "Leiria").apply { subAdminArea = "Leiria" }
+        assertEquals(PlaceName("Batalha, Portugal", "PT"), placeNameAt(context, spot, get) { listOf(municipality) })
+        assertEquals(
+            listOf("https://photon.komoot.io/reverse?lat=40.00&lon=-9.00&limit=10&lang=en&radius=5"),
+            asked,
+        )
+        assertEquals("offline", "Leiria, Leiria", placeNameAt(context, spot, { "" }) { listOf(municipality) }?.text)
+        asked.clear()
+        val city = address("New York", "New York")
+        assertEquals("New York, NY", placeNameAt(context, spot, get) { listOf(municipality, city) }?.text)
+        assertEquals("the phone knows it", emptyList<String>(), asked)
     }
 
     private fun forecastOnly(url: String): String =

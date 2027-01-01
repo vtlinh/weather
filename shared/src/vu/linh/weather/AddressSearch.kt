@@ -67,8 +67,7 @@ fun findCitiesOrAddresses(
  * What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the
  * phone is. Blocking.
  *
- * Without an answer about [spot] itself, the web is asked for its city before the phone for towns around it: those would
- * take the place of the city that the phone is in.
+ * Towns around it come late, because they would take the place of the city that the phone is in.
  */
 fun placeNameAt(
     context: Context,
@@ -78,6 +77,9 @@ fun placeNameAt(
 ): PlaceName? {
     // Twice, because weak internet can lose an answer.
     val here = addressesAt(spot) ?: addressesAt(spot)
+    cityName(here.orEmpty())?.let { return it }
+    val language = Locale.getDefault().language
+    orNull { Photon.parseCityOfMost(get(Photon.nearbyUrl(spot, language))) }?.let { return it }
     placeName(here.orEmpty())?.let { return it }
     val fromWeb by lazy { nameFromWeb(context, spot, get) }
     if (here == null) fromWeb?.takeIf(PlaceName::isCity)?.let { return it }

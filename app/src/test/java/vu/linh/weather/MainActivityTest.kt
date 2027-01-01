@@ -518,11 +518,13 @@ class MainActivityTest {
         val activity = screen.get()
         val answers = LinkedBlockingQueue<Boolean>()
         val searches = AtomicInteger()
+        val wasAsked = LinkedBlockingQueue<Boolean>()
         activity.getWeather = {
             store.saveForecast(forecastOfToday())
             true
         }
-        activity.findPhone = {
+        activity.findPhone = { isAsked ->
+            wasAsked.add(isAsked)
             searches.incrementAndGet()
             answers.take()
         }
@@ -538,6 +540,10 @@ class MainActivityTest {
         answers.add(true)
         waitUntil { status.text.isEmpty() }
         assertEquals(1, searches.get())
+        answers.add(true)
+        activity.findViewById<View>(R.id.refresh_now).performClick()
+        waitUntil { searches.get() == 2 && status.text.isEmpty() }
+        assertEquals("a tap asks for it", listOf(false, true), wasAsked.toList())
     }
 
     @Test

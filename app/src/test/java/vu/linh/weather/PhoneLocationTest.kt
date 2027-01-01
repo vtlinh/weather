@@ -55,16 +55,24 @@ class PhoneLocationTest {
     private fun find(
         guess: Spot?,
         gps: Spot?,
+        margin: Float = 0f,
+        age: Duration = Duration.ZERO,
+        isAsking: Boolean = false,
     ): Spot? {
         gpsAsked = 0
         manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, guess != null)
-        if (guess != null) manager.simulateLocation(locationAt(guess, LocationManager.NETWORK_PROVIDER))
+        if (guess != null) {
+            val location = locationAt(guess, LocationManager.NETWORK_PROVIDER)
+            location.accuracy = margin
+            location.elapsedRealtimeNanos -= age.toNanos()
+            manager.simulateLocation(location)
+        }
         val get = { _: String -> """{"city":"Somewhere","countryName":"Nowhere","countryCode":"XX"}""" }
         val askGps = { _: PhoneLocation ->
             gpsAsked++
             gps?.let { locationAt(it, LocationManager.GPS_PROVIDER) }
         }
-        return PhoneLocation(context, get, askGps).find()?.spot
+        return PhoneLocation(context, get, askGps).find(isAsking)?.spot
     }
 
     /** As if GPS had found the phone just long enough ago for it to be some towns away now. */
@@ -111,6 +119,31 @@ class PhoneLocationTest {
         assertEquals("the same city", newark, find(guess = newark, gps = null))
         letTimePass()
         assertEquals("time enough to get there", trenton, find(guess = trenton, gps = null))
+    }
+
+    @Test
+    fun `asks GPS when the guess is rough or old, or when the person asks`() {
+        find(guess = newYork, gps = newYork)
+        assertEquals(newark, find(guess = newark, gps = null, margin = 2_000f))
+        assertEquals("good enough", 0, gpsAsked)
+        assertEquals("rough", newark, find(guess = newYork, gps = newark, margin = 20_000f))
+        assertEquals("old", newYork, find(guess = newark, gps = newYork, age = Duration.ofMinutes(30)))
+        assertEquals("asked", newark, find(guess = newYork, gps = newark, isAsking = true))
+        assertEquals("GPS sees nothing", newYork, find(guess = newYork, gps = null, isAsking = true))
+        assertEquals(1, gpsAsked)
+    }
+
+    @Test
+    fun `stays at the last place when a rough guess says nothing new`() {
+        val trenton = Spot(40.22, -74.76)
+        val store = WeatherStore(context)
+        store.followPhone()
+        find(guess = newYork, gps = newYork)
+        assertEquals("where GPS was sure", newYork, find(guess = newark, gps = null, margin = 20_000f))
+        store.savePhonePlace(Place("New York, NY", newYork.latitude, newYork.longitude))
+        assertNull("the last place", find(guess = newark, gps = null, margin = 20_000f))
+        letTimePass()
+        assertEquals("surely elsewhere", trenton, find(guess = trenton, gps = null, margin = 20_000f))
     }
 
     @Test
