@@ -21,7 +21,7 @@ import java.util.concurrent.TimeoutException
 class PhoneLocation(
     private val context: Context,
     private val get: (String) -> String = ::httpGet,
-    private val askGps: (PhoneLocation) -> Location? = PhoneLocation::locationFromGps,
+    private val askGps: (PhoneLocation) -> Location? = { it.locationFromGps() },
 ) {
     private val store = WeatherStore(context)
     private val manager = context.getSystemService(LocationManager::class.java)
@@ -111,23 +111,23 @@ class PhoneLocation(
     private fun guess(): Location? =
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .firstOrNull(manager::isProviderEnabled)
-            ?.let { provider -> locationFrom(provider) { awaitGuess(provider) } }
+            ?.let { provider -> unlessRefused { awaitGuess(provider) } ?: lastKnown(provider)?.takeIf(::isRecent) }
 
-    /** Its first position can take a minute, and needs a view of the sky. */
-    private fun locationFromGps(): Location? {
+    /**
+     * Its first position can take a minute, and needs a view of the sky. Null without a new one: the last one is no better
+     * than a guess of now, and [find] has taken it in already.
+     */
+    internal fun locationFromGps(wait: Duration = Duration.ofMinutes(1)): Location? {
         if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return null
-        return locationFrom(LocationManager.GPS_PROVIDER) { awaitGps() }
+        return unlessRefused { awaitGps(wait) }
     }
 
-    private fun locationFrom(
-        provider: String,
-        await: () -> Location?,
-    ): Location? =
+    private fun unlessRefused(ask: () -> Location?): Location? =
         try {
-            await()
+            ask()
         } catch (_: SecurityException) {
             null
-        } ?: lastKnown(provider)?.takeIf(::isRecent)
+        }
 
     @SuppressLint("MissingPermission") // The refusal is handled.
     private fun lastKnown(provider: String): Location? =
@@ -151,14 +151,14 @@ class PhoneLocation(
 
     /** Not getCurrentLocation, which gives up after half a minute. */
     @SuppressLint("MissingPermission") // The caller handles the refusal.
-    private fun awaitGps(): Location? {
+    private fun awaitGps(wait: Duration): Location? {
         val found = CompletableFuture<Location?>()
         val listener = LocationListener(found::complete)
         val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
         manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, request, Runnable::run, listener)
         // Also when the search is given up meanwhile: GPS would stay on.
         return try {
-            found.within(Duration.ofMinutes(1))
+            found.within(wait)
         } finally {
             manager.removeUpdates(listener)
         }

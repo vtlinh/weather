@@ -134,6 +134,19 @@ class PhoneLocationTest {
     }
 
     @Test
+    fun `believes a good guess of now rather than where GPS was long ago`() {
+        shadowOf(context).grantPermissions(ACCESS_FINE_LOCATION)
+        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        val gps = locationAt(Spot(40.71, -73.6), LocationManager.GPS_PROVIDER)
+        gps.elapsedRealtimeNanos -= Duration.ofMinutes(40).toNanos()
+        manager.setLastKnownLocation(LocationManager.GPS_PROVIDER, gps)
+        manager.simulateLocation(locationAt(newYork, LocationManager.NETWORK_PROVIDER))
+        val get = { _: String -> """{"city":"Somewhere","countryName":"Nowhere","countryCode":"XX"}""" }
+        val indoors = PhoneLocation(context, get) { it.locationFromGps(wait = Duration.ofMillis(50)) }
+        assertEquals(newYork, indoors.find(isAsking = true)?.spot)
+    }
+
+    @Test
     fun `stays at the last place when a rough guess says nothing new`() {
         val trenton = Spot(40.22, -74.76)
         val store = WeatherStore(context)
