@@ -12,9 +12,15 @@ export const HIGH_CLOUD = { base: 29, circles: [[11.5, 22, 7], [20.5, 16.6, 9.6]
 /** Behind CLOUD. */
 export const BACK_CLOUD = { base: 30, circles: [[25, 24, 6], [32.5, 17, 7.8], [40.5, 24, 6]] };
 
+/** Between a cloud and what ends at it, in the packs whose clouds don't cover what is behind them. */
+export const GAP = 2.4;
+
 const n = (value) => String(Math.round(value * 100) / 100);
 
 export const circle = (x, y, r) => `M${n(x - r)},${n(y)}a${n(r)},${n(r)} 0 1,0 ${n(2 * r)},0a${n(r)},${n(r)} 0 1,0 ${n(-2 * r)},0Z`;
+
+/** A circle around a point such as [SUN]. */
+export const disc = ({ x, y }, r) => circle(x, y, r);
 
 export const line = (x1, y1, x2, y2) => `M${n(x1)},${n(y1)}L${n(x2)},${n(y2)}`;
 
@@ -47,29 +53,29 @@ function crossing([ax, ay, ar], [bx, by, br]) {
 
 const grown = ({ base, circles }, by) => ({ base: base + by, circles: circles.map(([x, y, r]) => [x, y, r + by]) });
 
-/** The arcs of a cloud's outline, each with where it starts and ends. */
+const angleOf = ([x, y], [px, py]) => Math.atan2(py - y, px - x);
+
+/** The arcs of a cloud's outline, clockwise: the circle [c] of each, its [start] and [sweep] as angles, and the point it ends at. */
 function arcsOf({ base, circles }) {
   const points = [[circles[0][0], base]];
   for (let i = 1; i < circles.length; i++) points.push(crossing(circles[i - 1], circles[i]));
   points.push([circles.at(-1)[0], base]);
-  return circles.map((c, i) => ({ c, from: points[i], to: points[i + 1] }));
+  return circles.map((c, i) => {
+    const [start, end] = [angleOf(c, points[i]), angleOf(c, points[i + 1])];
+    return { c, start, sweep: (end - start + 4 * Math.PI) % (2 * Math.PI), to: points[i + 1] };
+  });
 }
-
-const angleOf = ([x, y], [px, py]) => Math.atan2(py - y, px - x);
 
 /** The outline of a cloud, clockwise, larger by [by]. */
 export function cloudPath(cloud, by = 0) {
-  const arcs = arcsOf(grown(cloud, by));
-  const start = arcs[0].from;
-  return `M${n(start[0])},${n(start[1])}${arcs
-    .map(({ c, from, to }) => {
-      const sweep = (angleOf(c, to) - angleOf(c, from) + 4 * Math.PI) % (2 * Math.PI);
-      return `A${n(c[2])},${n(c[2])} 0 ${sweep > Math.PI ? 1 : 0},1 ${n(to[0])},${n(to[1])}`;
-    })
-    .join("")}Z`;
+  const outline = grown(cloud, by);
+  const arcs = arcsOf(outline).map(
+    ({ c: [, , r], sweep, to }) => `A${n(r)},${n(r)} 0 ${sweep > Math.PI ? 1 : 0},1 ${n(to[0])},${n(to[1])}`,
+  );
+  return `M${n(outline.circles[0][0])},${n(outline.base)}${arcs.join("")}Z`;
 }
 
-const isInside = ({ base, circles }, x, y) => {
+export const isInCloud = ({ base, circles }, x, y) => {
   if (circles.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r)) return true;
   const [left, right] = [circles[0], circles.at(-1)];
   return x > left[0] && x < right[0] && y < base && y > Math.max(left[1], right[1]);
@@ -94,7 +100,7 @@ export function arcOutside([x, y, r], cloud, by, [from, to] = [0, 2 * Math.PI]) 
   const front = grown(cloud, by);
   const steps = 720;
   const at = (i) => from + ((to - from) * i) / steps;
-  const isOut = (i) => !isInside(front, x + r * Math.cos(at(i)), y + r * Math.sin(at(i)));
+  const isOut = (i) => !isInCloud(front, x + r * Math.cos(at(i)), y + r * Math.sin(at(i)));
   const point = (i) => `${n(x + r * Math.cos(at(i)))},${n(y + r * Math.sin(at(i)))}`;
   const isWhole = Math.abs(to - from - 2 * Math.PI) < 1e-9;
   let first = 0;
@@ -116,15 +122,11 @@ export function arcOutside([x, y, r], cloud, by, [from, to] = [0, 2 * Math.PI]) 
 
 /** The lines of a cloud that lie outside of another in front of it. */
 export function cloudOutside(cloud, front, by) {
-  const arcs = arcsOf(cloud).map(({ c, from, to }) => {
-    const start = angleOf(c, from);
-    const sweep = (angleOf(c, to) - start + 4 * Math.PI) % (2 * Math.PI);
-    return arcOutside(c, front, by, [start, start + sweep]);
-  });
+  const arcs = arcsOf(cloud).map(({ c, start, sweep }) => arcOutside(c, front, by, [start, start + sweep]));
   const grownFront = grown(front, by);
   const [left, right] = [cloud.circles[0][0], cloud.circles.at(-1)[0]];
   let x = right;
-  while (x > left && !isInside(grownFront, x, cloud.base)) x -= 0.05;
+  while (x > left && !isInCloud(grownFront, x, cloud.base)) x -= 0.05;
   return joined(arcs.join("") + (x < right ? line(right, cloud.base, x, cloud.base) : ""));
 }
 
@@ -141,14 +143,13 @@ const joined = (path) => {
   return result;
 };
 
-export const raysOutside = (center, from, to, cloud, by) =>
-  rays(center, from, to)
+export function raysOutside(center, from, to, cloud, by) {
+  const front = grown(cloud, by);
+  return rays(center, from, to)
     .split(/(?=M)/)
     .filter((ray) => {
-      const front = grown(cloud, by);
       const [x1, y1, x2, y2] = ray.match(/-?[\d.]+/g).map(Number);
-      return !isInside(front, x1, y1) && !isInside(front, x2, y2);
+      return !isInCloud(front, x1, y1) && !isInCloud(front, x2, y2);
     })
     .join("");
-
-export const isInCloud = isInside;
+}

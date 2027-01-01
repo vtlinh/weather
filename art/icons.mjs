@@ -1,28 +1,25 @@
 // Draws the icon packs of the widget into app/src/main/res. See README.md.
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PACKS, PARTS, partsOf } from "./packs.mjs";
 import { writeMovements } from "./movements.mjs";
-import { cloudPath, CLOUD, HIGH_CLOUD } from "./shapes.mjs";
-import { svgOf, vectorOf } from "./write.mjs";
+import { cloudPath, CLOUD, GAP, HIGH_CLOUD } from "./shapes.mjs";
+import { PICTURE_SIZE, svgOf, vectorOf } from "./write.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const res = join(here, "../app/src/main/res");
-/** In pixels, which are 64dp in the folder for the sharpest screens. */
-const PICTURE_SIZE = 256;
 
 const drawables = join(res, "drawable");
 const pictures = join(res, "drawable-xxxhdpi");
-mkdirSync(pictures, { recursive: true });
 for (const folder of [drawables, pictures]) {
   for (const file of readdirSync(folder)) if (file.startsWith("icon_")) rmSync(join(folder, file));
 }
 
 const vector = (name, shapes) => writeFileSync(join(drawables, `${name}.xml`), vectorOf(shapes));
-vector("icon_cut_cloud", [{ d: cloudPath(CLOUD, 2.4), fill: "#FFFFFF" }]);
-vector("icon_cut_high_cloud", [{ d: cloudPath(HIGH_CLOUD, 2.4), fill: "#FFFFFF" }]);
+vector("icon_cut_cloud", [{ d: cloudPath(CLOUD, GAP), fill: "#FFFFFF" }]);
+vector("icon_cut_high_cloud", [{ d: cloudPath(HIGH_CLOUD, GAP), fill: "#FFFFFF" }]);
 
 writeMovements(res);
 

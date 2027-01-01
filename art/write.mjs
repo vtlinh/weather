@@ -46,5 +46,8 @@ ${paths.join("\n")}
 `;
 }
 
+/** In pixels, which are 64dp in the folder for the sharpest screens. */
+export const PICTURE_SIZE = 256;
+
 export const svgOf = (inside) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="256" height="256">${inside}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}">${inside}</svg>`;
