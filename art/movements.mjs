@@ -15,7 +15,6 @@ const STRIKE = { round: 2000, steps: 4, step: 110, blend: 20, flicker: 80, flick
 
 const element = (name, attributes) => {
   const lines = Object.entries(attributes)
-    .filter(([, value]) => value !== undefined)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => `        android:${key}="${value}"`);
   return `    <${name}\n${lines.join("\n")} />\n`;

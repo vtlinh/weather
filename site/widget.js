@@ -189,16 +189,15 @@ const sunIcon = (isSunrise, x, top, size) =>
 /** What of `all` a line shows from `first` on, where its columns are, and where its arrows lead: null for none. */
 function lineOf(name, all, first) {
   const { count, gaps, left } = LINES[name];
-  const last = Math.max(0, all.length - count);
-  const start = Math.min(first, last);
-  const earlier = start === 0 ? null : Math.max(0, start - count);
-  const later = start === last ? null : Math.min(last, start + count);
+  const last = all.length - count;
+  const earlier = first === 0 ? null : Math.max(0, first - count);
+  const later = first === last ? null : Math.min(last, first + count);
   const from = left + (earlier === null ? 0 : ARROW_ROOM);
   const to = WIDTH - SIDE - (later === null ? 0 : ARROW_ROOM);
-  const shown = all.slice(start, start + count);
+  const shown = all.slice(first, first + count);
   // The days also have gaps before the first, which stands beside the current weather.
   const leading = name === "days" ? gaps : 0;
-  const unit = (to - from) / (leading + shown.length * (4 + gaps) - gaps);
+  const unit = (to - from) / (leading + count * (4 + gaps) - gaps);
   const xs = shown.map((_, index) => from + unit * (leading + index * (4 + gaps) + 2));
   return { shown, xs, earlier, later, from, to, room: 4 * unit - 3 };
 }
