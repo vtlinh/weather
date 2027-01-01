@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -39,7 +40,7 @@ class OneAtATimeTest {
     }
 
     @Test
-    fun `doesn't wait for one about something else`() {
+    fun `waits for the end of one about something else, whatever comes of it`() {
         val runs = OneAtATime(Duration.ofSeconds(20))
         val started = CountDownLatch(1)
         val finish = CountDownLatch(1)
@@ -49,14 +50,16 @@ class OneAtATimeTest {
                 runs.run("New York") {
                     started.countDown()
                     finish.await()
-                    true
+                    error("broken")
                 }
             }
         started.await()
-        assertTrue(runs.run("London") { true })
-        assertFalse(slow.isDone)
+        val next = callers.submit<Boolean> { runs.run("London") { true } }
+        Thread.sleep(200)
+        assertFalse(next.isDone)
         finish.countDown()
-        assertTrue(slow.get())
+        assertTrue(next.get())
+        assertThrows(ExecutionException::class.java, slow::get)
         callers.shutdown()
     }
 

@@ -35,6 +35,20 @@ fun shownNotifications(context: Context): List<String> =
 
 fun sample(name: String): String = checkNotNull(Place::class.java.getResource("/$name")).readText()
 
+/** What Open-Meteo answers to this [url] when [json] is the weather of each place in it. */
+fun forecastsFor(
+    url: String,
+    json: String = sample("forecast.json"),
+): String {
+    val places =
+        url
+            .substringAfter("latitude=")
+            .substringBefore("&")
+            .split(",")
+            .size
+    return if (places == 1) json else List(places) { json }.joinToString(",", "[", "]")
+}
+
 /** forecast.json, to change something in it. */
 fun sampleJson() = JSONObject(sample("forecast.json"))
 

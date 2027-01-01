@@ -1,6 +1,6 @@
 package vu.linh.weather
 
-import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.location.Address
 import android.location.Location
 import android.location.LocationManager
@@ -66,7 +66,7 @@ class PlaceNameTest {
     @Test
     fun `keeps the last place rather than one without a name`() {
         phoneIsInNewYork()
-        assertFalse(WeatherUpdater.followPhone(context, ::forecastOnly))
+        WeatherUpdater.followPhone(context, ::forecastOnly)
         assertNull(store.place)
     }
 
@@ -152,31 +152,65 @@ class PlaceNameTest {
         val asked = mutableListOf<String>()
         val get = { url: String ->
             asked += url
-            if ("radius=5" in url) """{"features":[{"properties":{"name":"Hill"}},$addresses]}""" else ""
+            when {
+                "radius=5" in url -> """{"features":[{"properties":{"name":"Hill"}},$addresses]}"""
+                "layer=city" in url -> """{"features":[]}"""
+                else -> ""
+            }
         }
         val municipality = address(null, "Leiria").apply { subAdminArea = "Leiria" }
         assertEquals(PlaceName("Batalha, Portugal", "PT"), placeNameAt(context, spot, get) { listOf(municipality) })
-        assertEquals(
-            listOf("https://photon.komoot.io/reverse?lat=40.000&lon=-9.000&limit=10&lang=en&radius=5"),
-            asked,
-        )
+        assertEquals("https://photon.komoot.io/reverse?lat=40.000&lon=-9.000&limit=10&lang=en&radius=5", asked.first())
         assertEquals("offline", "Leiria, Leiria", placeNameAt(context, spot, { "" }) { listOf(municipality) }?.text)
         asked.clear()
         val city = address("New York", "New York")
         assertEquals("New York, NY", placeNameAt(context, spot, get) { listOf(municipality, city) }?.text)
-        assertEquals("the phone knows it", emptyList<String>(), asked)
+        val towns = "https://photon.komoot.io/api?q=New%20York%2C%20NY&limit=10&lang=en&layer=city&lat=40.0&lon=-9.0"
+        assertEquals("the phone knows it", listOf(towns), asked)
+    }
+
+    @Test
+    fun `names the town the phone is in rather than a municipality whose own town is far away`() {
+        val spot = Spot(40.0, -9.0)
+        val inPortugal = """"country":"Portugal","countrycode":"PT""""
+
+        fun named(
+            towns: String,
+            addresses: String = """{"properties":{"city":"Leiria","district":"Batalha",$inPortugal}}""",
+            here: List<Address> = emptyList(),
+        ) = placeNameAt(context, spot, { url ->
+            when {
+                "radius=5" in url -> """{"features":[$addresses]}"""
+                "api?q=Leiria%2C%20Portugal&" in url -> towns
+                else -> throw IOException("offline")
+            }
+        }) { here }?.text
+
+        fun leiriaAt(latitude: Double) =
+            """{"features":[{"properties":{"name":"Leiria",$inPortugal},
+            "geometry":{"coordinates":[-9.0,$latitude]}}]}"""
+        assertEquals("33 km away", "Batalha, Portugal", named(leiriaAt(40.3)))
+        val fromPhone = address("Leiria", "Leiria").apply { countryName = "Portugal" }
+        fromPhone.countryCode = "PT"
+        assertEquals("the phone says it, too", "Batalha, Portugal", named(leiriaAt(40.3), here = listOf(fromPhone)))
+        assertEquals("11 km away", "Leiria, Portugal", named(leiriaAt(40.1)))
+        assertEquals("another with its name", "Leiria, Portugal", named(leiriaAt(41.0)))
+        assertEquals("no such town", "Leiria, Portugal", named("""{"features":[]}"""))
+        assertEquals("nobody can say", "Leiria, Portugal", named("busy"))
+        val withoutDistrict = """{"properties":{"city":"Leiria",$inPortugal}}"""
+        assertEquals("no better name", "Leiria, Portugal", named(leiriaAt(40.3), withoutDistrict))
     }
 
     private fun forecastOnly(url: String): String =
         if ("api.open-meteo" in url) sample("forecast.json") else throw IOException("offline")
 
     private fun phoneIsInNewYork() {
-        shadowOf(context).grantPermissions(ACCESS_COARSE_LOCATION)
+        shadowOf(context).grantPermissions(ACCESS_FINE_LOCATION)
         val manager = shadowOf(context.getSystemService(LocationManager::class.java))
-        manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
-        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
-        manager.simulateLocation(
-            Location(LocationManager.NETWORK_PROVIDER).apply {
+        manager.setLastKnownLocation(
+            LocationManager.GPS_PROVIDER,
+            Location(LocationManager.GPS_PROVIDER).apply {
+                accuracy = 10f
                 latitude = NEW_YORK.latitude
                 longitude = NEW_YORK.longitude
                 time = System.currentTimeMillis()

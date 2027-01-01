@@ -14,7 +14,7 @@ object WeatherUpdater {
      * waits for the phone to find itself, which [followPhone] does. False when one of them could not be fetched: trying
      * again may help. Without a place there is nothing to do.
      *
-     * One at a time: a second one for the same places gets the first one's answer.
+     * One at a time: a second one for the same places gets the first one's answer, and one for others waits for its end.
      */
     fun refresh(
         context: Context,
@@ -39,9 +39,12 @@ object WeatherUpdater {
         store: WeatherStore,
         get: (String) -> String,
     ): Boolean {
+        val places = store.idsToFetch
+        if (places.isEmpty()) return true
+        val forecasts = forecastsFor(places.keys, get)
         val refreshed =
-            store.idsToFetch.map { (place, favoriteIds) ->
-                val fetched = fetch(place, get)
+            places.map { (place, favoriteIds) ->
+                val fetched = forecasts[place]?.let { complete(place, it, get) }
                 val wantedIds = store.idsStillAt(place, favoriteIds)
                 if (fetched != null && wantedIds.isNotEmpty()) {
                     wantedIds.forEach { store.saveForecast(fetched, it) }
@@ -55,8 +58,8 @@ object WeatherUpdater {
 
     /**
      * Looks where the phone is, when the person wants its weather, and fetches that if it is somewhere else. Blocking,
-     * for more than a minute when GPS has to be asked and sees nothing. False when no place is known yet, or the new one
-     * has no forecast, which keeps the last one: trying again may help. One at a time, too.
+     * for more than a minute when GPS sees nothing. False when the new place has no forecast, which keeps the last one: trying
+     * again may help. One at a time, too, and it doesn't keep [refresh] from running until it fetches itself.
      */
     fun followPhone(
         context: Context,
@@ -83,7 +86,7 @@ object WeatherUpdater {
         // The person may have picked a city meanwhile.
         if (!store.followsPhone) return true
         val last = store.place
-        if (found == null) return last != null
+        if (found == null) return true
         val isElsewhere = last == null || last.name != found.name || last.metersTo(found) > WeatherStore.SAME_WEATHER
         val fetched = if (isElsewhere) fetch(found, get) else null
         // The last place with its weather is worth more than a new one without, as at sea.
@@ -99,20 +102,43 @@ object WeatherUpdater {
     private fun fetch(
         place: Place,
         get: (String) -> String,
-    ): FetchedForecast? =
-        orNull {
-            val json = get(OpenMeteo.forecastUrl(place))
-            OpenMeteo.parseForecast(json)
-            val now = Instant.now()
-            FetchedForecast(
-                placeName = place.name,
-                json = json,
-                fetchedAt = now,
-                // Null without a weather station nearby, and also when it can't be asked: the forecast is enough.
-                observed = orNull { WeatherStations.parse(get(WeatherStations.url(place)), place, now) },
-                usHours = if (place.isInUnitedStates) orNull { usHours(place, get) } else null,
-            )
-        }
+    ): FetchedForecast? {
+        var fetched: FetchedForecast? = null
+        val isDone =
+            refreshes.run(place) {
+                fetched = forecastsFor(setOf(place), get)[place]?.let { complete(place, it, get) }
+                true
+            }
+        return if (isDone) fetched else null
+    }
+
+    /** Open-Meteo's answers, all in one request. Those that can't be read are left out. */
+    private fun forecastsFor(
+        places: Set<Place>,
+        get: (String) -> String,
+    ): Map<Place, String> {
+        val answers = orNull { OpenMeteo.splitForecasts(get(OpenMeteo.forecastUrl(places))) }.orEmpty()
+        // Otherwise nobody knows whose they are.
+        if (answers.size != places.size) return emptyMap()
+        return places.zip(answers).toMap().filterValues { orNull { OpenMeteo.parseForecast(it) } != null }
+    }
+
+    /** Adds to the [forecast] what has to be asked for each place by itself. */
+    private fun complete(
+        place: Place,
+        forecast: String,
+        get: (String) -> String,
+    ): FetchedForecast {
+        val now = Instant.now()
+        return FetchedForecast(
+            placeName = place.name,
+            json = forecast,
+            fetchedAt = now,
+            // Null without a weather station nearby, and also when it can't be asked: the forecast is enough.
+            observed = orNull { WeatherStations.parse(get(WeatherStations.url(place)), place, now) },
+            usHours = if (place.isInUnitedStates) orNull { usHours(place, get) } else null,
+        )
+    }
 
     private fun usHours(
         place: Place,

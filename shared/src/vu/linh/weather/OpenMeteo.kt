@@ -20,11 +20,12 @@ object OpenMeteo {
     private const val FELT = "apparent_temperature"
 
     /** The most days there are, so the widget still has enough after days without a connection. */
-    fun forecastUrl(place: Place): String =
+    fun forecastUrl(places: Collection<Place>): String =
         "https://api.open-meteo.com/v1/forecast" +
             // About a hundred meters: far finer than the squares of any weather model, and it finds the
             // height of the ground, which Open-Meteo corrects the temperature for.
-            "?latitude=%.3f&longitude=%.3f".format(Locale.ROOT, place.latitude, place.longitude) +
+            "?latitude=${places.joinToString(",") { "%.3f".format(Locale.ROOT, it.latitude) }}" +
+            "&longitude=${places.joinToString(",") { "%.3f".format(Locale.ROOT, it.longitude) }}" +
             "&current=temperature_2m,apparent_temperature,weather_code,is_day,precipitation,cloud_cover" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
             ",apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,sunrise,sunset" +
@@ -32,6 +33,10 @@ object OpenMeteo {
             "&hourly=temperature_2m,apparent_temperature,weather_code,is_day" +
             ",precipitation,precipitation_probability,cloud_cover,wind_gusts_10m,uv_index" +
             "&timezone=auto&forecast_days=16"
+
+    /** The answer for each place of [forecastUrl], in their order. It is a list only when there are several. */
+    fun splitForecasts(json: String): List<String> =
+        if (json.startsWith("[")) JSONArray(json).objects().map { it.toString() } else listOf(json)
 
     /** With [feelsLike], its temperatures are what they feel like. */
     fun parseForecast(

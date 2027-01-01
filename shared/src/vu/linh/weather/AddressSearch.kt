@@ -67,7 +67,8 @@ fun findCitiesOrAddresses(
  * What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the
  * phone is. Blocking.
  *
- * Towns around it come late, because they would take the place of the city that the phone is in.
+ * Towns around it come late, because they would take the place of the city that the phone is in. The city can also be only
+ * the municipality, whose own town is far away. Then it is the town that Photon knows there as a part of it.
  */
 fun placeNameAt(
     context: Context,
@@ -77,14 +78,20 @@ fun placeNameAt(
 ): PlaceName? {
     // Twice, because weak internet can lose an answer.
     val here = addressesAt(spot) ?: addressesAt(spot)
-    cityName(here.orEmpty())?.let { return it }
     val language = Locale.getDefault().language
-    orNull { Photon.parseCityOfMost(get(Photon.nearbyUrl(spot, language))) }?.let { return it }
+    val around by lazy { askTwice { Photon.parseAround(get(Photon.nearbyUrl(spot, language))) } }
+    val city = cityName(here.orEmpty()) ?: around?.city
+    if (city != null) {
+        val isElsewhere = askTwice { Photon.isTownElsewhere(get(Photon.townsUrl(city, spot, language)), city, spot) }
+        return if (isElsewhere == true) around?.district ?: city else city
+    }
     placeName(here.orEmpty())?.let { return it }
     val fromWeb by lazy { nameFromWeb(context, spot, get) }
     if (here == null) fromWeb?.takeIf(PlaceName::isCity)?.let { return it }
     return closestTown(spot, addressesAt) ?: fromWeb
 }
+
+private fun <T> askTwice(ask: () -> T?): T? = orNull(ask) ?: orNull(ask)
 
 private fun nameFromWeb(
     context: Context,
