@@ -76,7 +76,7 @@ const LINE_COLORS = {
   "snow": ["#ffffff"],
   "thunderstorm": ["#9b5cff", "#b490ff"],
 };
-/** A sunny hour begins to look hot this many degrees below the ones that are. */
+/** In °F: from here on a sunny hour is hot, and it begins to look so this many degrees before. As in Weather.kt. */
 const HOT = 90;
 const WARMING = 20;
 /** Of these, the higher the chance, the stronger the color. */
