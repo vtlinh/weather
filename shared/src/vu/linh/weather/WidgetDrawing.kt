@@ -37,73 +37,65 @@ private data class Line<T>(
     val later: Int?,
 )
 
+/** In dp, the height widget.xml is drawn for, and what the hours add. */
+private const val DESIGN_HEIGHT = 118f
+private const val HOURS_LINE_HEIGHT = 102f
+
+/** The weights that widget.xml shares out to a line of days, for 58 of them: more of its height with a chance of rain. */
+private const val DAYS_WEIGHTS = 90f
+private const val DAYS_WEIGHTS_WITH_CHANCE = 74f
+
+/** In dp, on a usual phone. */
+private const val PHONE_WIDTH = 384f
+
+/** In dp, at both sides of the lines together, and what widget.xml gives the days of the rest. */
+private const val SIDES = 36f
+private const val DAYS_SHARE = 0.58f
+
+/** In dp, just wide enough for the texts of a column. */
+private const val COLUMN_WIDTH = 48f
+
+/** In dp, where a device lets the widget be as wide as it needs. A high beside a low is wider than the rest. */
+private const val ROOMY_DAY_WIDTH = 62f
+private const val ROOMY_HOUR_WIDTH = 58f
+
+/** More get too small to read. */
+private const val MAX_HIGHLIGHTS = 2
+
+/** What widget.xml shares out to the current weather, and to the picture that gives the temperature its width. */
+private const val ICON_WEIGHT = 36f
+private const val HIGHLIGHTS_WEIGHT = 14f
+private const val TEMPERATURE_WEIGHT = 48f
+private const val TEMPERATURE_WIDTH_WEIGHT = 21f
+
+/** In the same weights. The line shrinks to fit, so a longer one would be too small to read. */
+private const val MAX_WARNING_WIDTH = 200f
+
+/** Text sizes are rounded, which must not make the text too wide for its place. */
+private const val WIDTH_MARGIN = 1.03f
+
+/** The weight of a column in widget_column.xml and widget_hour.xml, where that of a gap in widget_gap.xml is 1. */
+private const val COLUMN_WEIGHT = 4
+
+/** Those of widget_hour.xml that lower a temperature on the curve, with how far each does. */
+private val LOWERING =
+    mapOf(R.id.lower_by_8 to 8, R.id.lower_by_4 to 4, R.id.lower_by_2 to 2, R.id.lower_by_1 to 1)
+
+/** In dp, of the line through the temperatures. Without icons only its color tells the weather. */
+private const val LINE_THICKNESS = 2f
+private const val LINE_THICKNESS_WITHOUT_ICONS = 3.5f
+
+/** Without the line, what widget_hour.xml shares out to a temperature, for 16 of them, and what lies above it. */
+private const val TEMPERATURE_WEIGHTS_WITHOUT_LINE = 24f
+private const val DEPTH_WITHOUT_LINE = 3
+
+/** How late a refresh can be before the widget says when the weather is from. */
+private val REFRESH_MARGIN = Duration.ofHours(2)
+
 /** What the widget shows, the same on every device. */
 object WidgetDrawing {
     /** In dp. In a lower widget, a line of hours would leave everything too small to read. */
     const val MIN_HEIGHT_WITH_HOURS = 150f
-
-    /** In dp, the height widget.xml is drawn for, and what the hours add. */
-    private const val DESIGN_HEIGHT = 118f
-    private const val HOURS_LINE_HEIGHT = 102f
-
-    /** The weights that widget.xml shares out to a line of days, for 58 of them: more of its height with a chance of rain. */
-    private const val DAYS_WEIGHTS = 90f
-    private const val DAYS_WEIGHTS_WITH_CHANCE = 74f
-
-    /** In dp, on a usual phone. */
-    private const val PHONE_WIDTH = 384f
-
-    /** In dp, at both sides of the lines together, and what widget.xml gives the days of the rest. */
-    private const val SIDES = 36f
-    private const val DAYS_SHARE = 0.58f
-
-    /** In dp, just wide enough for the texts of a column. */
-    private const val COLUMN_WIDTH = 48f
-
-    /** In dp, where a device lets the widget be as wide as it needs. A high beside a low is wider than the rest. */
-    private const val ROOMY_DAY_WIDTH = 62f
-    private const val ROOMY_HOUR_WIDTH = 58f
-
-    /** More get too small to read. */
-    private const val MAX_HIGHLIGHTS = 2
-
-    /** What widget.xml shares out to the current weather, and to the picture that gives the temperature its width. */
-    private const val ICON_WEIGHT = 36f
-    private const val HIGHLIGHTS_WEIGHT = 14f
-    private const val TEMPERATURE_WEIGHT = 48f
-    private const val TEMPERATURE_WIDTH_WEIGHT = 21f
-
-    /** In the same weights. The line shrinks to fit, so a longer one would be too small to read. */
-    private const val MAX_WARNING_WIDTH = 200f
-
-    /** Text sizes are rounded, which must not make the text too wide for its place. */
-    private const val WIDTH_MARGIN = 1.03f
-
-    /** The weight of a column in widget_column.xml and widget_hour.xml, where that of a gap in widget_gap.xml is 1. */
-    private const val COLUMN_WEIGHT = 4
-
-    private val ARROWS =
-        mapOf(
-            R.id.earlier_days to R.drawable.earlier,
-            R.id.later_days to R.drawable.later,
-            R.id.earlier_hours to R.drawable.earlier,
-            R.id.later_hours to R.drawable.later,
-        )
-
-    /** Those of widget_hour.xml that lower a temperature on the curve, with how far each does. */
-    private val LOWERING =
-        mapOf(R.id.lower_by_8 to 8, R.id.lower_by_4 to 4, R.id.lower_by_2 to 2, R.id.lower_by_1 to 1)
-
-    /** In dp, of the line through the temperatures. Without icons only its color tells the weather. */
-    private const val LINE_THICKNESS = 2f
-    private const val LINE_THICKNESS_WITHOUT_ICONS = 3.5f
-
-    /** Without the line, what widget_hour.xml shares out to a temperature, for 16 of them, and what lies above it. */
-    private const val TEMPERATURE_WEIGHTS_WITHOUT_LINE = 24f
-    private const val DEPTH_WITHOUT_LINE = 3
-
-    /** How late a refresh can be before the widget says when the weather is from. */
-    private val REFRESH_MARGIN = Duration.ofHours(2)
 
     /**
      * The widget, showing what [WeatherStore] holds. It fits itself to the space it gets.
@@ -125,32 +117,45 @@ object WidgetDrawing {
         clock: RemoteViews? = null,
         onDay: RemoteViews.(column: Int, day: Day) -> Unit = { _, _ -> },
         onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit = { _, _ -> },
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget)
+    ): RemoteViews =
+        WidgetPainter(context, now, look, width - SIDES).draw(start, isRefreshing, showsHours, clock, onDay, onArrow)
+
+    /** In dp, how high the widget is meant to be. */
+    fun designHeight(context: Context): Float =
+        DESIGN_HEIGHT + if (WeatherStore(context).hoursShown > 0) HOURS_LINE_HEIGHT else 0f
+
+    /** In dp, how wide the widget has to be for all that the person wants on its lines. */
+    fun roomyWidth(context: Context): Float {
         val store = WeatherStore(context)
-        look.paintTexts(
-            context,
-            views,
-            R.color.widget_text,
-            R.color.widget_text_light,
-            R.id.place,
-            R.id.beside_temperature,
-            R.id.message,
-            R.id.temperature,
-        )
-        for ((arrow, picture) in ARROWS) {
-            look.paintImage(
-                context,
-                views,
-                arrow,
-                { Icon.createWithResource(context, picture) },
-                R.color.widget_day,
-                R.color.widget_day_light,
-            )
-        }
-        showButtons(context, store, look, views, isRefreshing)
+        val days = minOf(store.daysPerLine, store.daysShown) * ROOMY_DAY_WIDTH / DAYS_SHARE
+        val hours = minOf(store.hoursPerLine, store.hoursShown) * ROOMY_HOUR_WIDTH
+        return SIDES + maxOf(days, hours)
+    }
+}
+
+/** Draws the widget as of [now]. Its lines are [width] wide, in dp. */
+private class WidgetPainter(
+    private val context: Context,
+    private val now: Instant,
+    private val look: WidgetLook,
+    private val width: Float,
+) {
+    private val store = WeatherStore(context)
+    private val unit = store.temperatureUnit
+    private val views = newViews(R.layout.widget)
+
+    fun draw(
+        start: Start,
+        isRefreshing: Boolean,
+        showsHours: Boolean,
+        clock: RemoteViews?,
+        onDay: RemoteViews.(column: Int, day: Day) -> Unit,
+        onArrow: RemoteViews.(arrow: Int, next: Start) -> Unit,
+    ): RemoteViews {
+        views.paint(Ink.STRONG, R.id.place, R.id.beside_temperature, R.id.message, R.id.temperature)
+        showButtons(isRefreshing)
         val clockPlace = if (clock == null) ClockPlace.OFF else store.clockPlace
-        showClock(context, look, views, clock, clockPlace)
+        showClock(clock, clockPlace)
         val forecast = store.shownForecast
         val days = forecast?.weather?.daysFrom(now, store.daysShown).orEmpty()
         val weather = if (days.isEmpty()) null else forecast?.weatherAt(now)
@@ -158,27 +163,26 @@ object WidgetDrawing {
         // All of them every time: the launcher redraws the widget it already shows, which keeps what isn't set.
         val shown = store.shown
         val hasOtherPlaces = store.places.size > 1
-        views.setVisible(R.id.next_place, hasOtherPlaces)
-        views.setVisible(R.id.weather, weather != null)
-        views.setVisible(R.id.message, weather == null)
+        views.setVisible(hasOtherPlaces, R.id.next_place)
+        views.setVisible(weather != null, R.id.weather)
+        views.setVisible(weather == null, R.id.message)
         val timeline =
             if (weather == null || !showsHours) {
                 emptyList()
             } else {
                 weather.timelineFrom(now, store.hoursShown, store.hourStep, store.showsSunTimes)
             }
-        views.setVisible(R.id.hours_line, timeline.isNotEmpty())
-        views.setVisible(R.id.top_buttons_hours, timeline.isNotEmpty())
+        views.setVisible(timeline.isNotEmpty(), R.id.hours_line, R.id.top_buttons_hours)
 
         fun showPlace(name: String) {
             val text = if (hasOtherPlaces) context.getString(R.string.place_of_several, name) else name
-            look.setText(context, views, R.id.place, text)
+            views.setText(R.id.place, text)
         }
         if (forecast == null || weather == null) {
             showPlace(shown?.name.orEmpty())
-            views.setVisible(R.id.top, hasOtherPlaces || clockPlace != ClockPlace.OFF)
-            views.setVisible(R.id.beside, false)
-            look.setText(context, views, R.id.message, messageFor(context, store, shown, isRefreshing))
+            views.setVisible(hasOtherPlaces || clockPlace != ClockPlace.OFF, R.id.top)
+            views.setVisible(false, R.id.beside)
+            views.setText(R.id.message, messageFor(shown, isRefreshing))
             return views
         }
 
@@ -186,55 +190,60 @@ object WidgetDrawing {
         // Until its own weather is there, the name says whose this is.
         val isOfFavorite = store.isOnlyAtFavorite && forecast.placeName == shown?.name
         val hidesPlace = store.hidesOnlyPlace && isOfFavorite && isCurrent
-        showPlace(if (hidesPlace) "" else placeLine(context, forecast, isCurrent, now))
-        showCurrent(
-            context,
-            look,
-            views,
-            weather,
-            store.warningsFrom(now, shown?.favoriteId),
-            store.temperatureUnit,
-            now,
-        )
-        val showsBeside = clockPlace != ClockPlace.TOP_RIGHT && showBeside(context, look, views, store, now)
-        views.setVisible(R.id.beside, showsBeside)
-        if (showsBeside) views.setVisible(R.id.clock_corner_box, false)
+        showPlace(if (hidesPlace) "" else placeLine(forecast, isCurrent))
+        showCurrent(weather, store.warningsFrom(now, shown?.favoriteId))
+        val showsBeside = clockPlace != ClockPlace.TOP_RIGHT && showBeside()
+        views.setVisible(showsBeside, R.id.beside)
+        if (showsBeside) views.setVisible(false, R.id.clock_corner_box)
         // Its room goes to the others once it is empty.
         val hasMoreAtTop =
             showsBeside || clockPlace != ClockPlace.OFF || store.showsRefreshButton || store.showsSettingsButton
-        views.setVisible(R.id.top, !hidesPlace || hasMoreAtTop)
+        views.setVisible(!hidesPlace || hasMoreAtTop, R.id.top)
 
         val dayLine = days.lineFrom(start.day, store.daysPerLine)
         val hourLine = timeline.lineFrom(start.hour, store.hoursPerLine)
         val shownStart = Start(dayLine.first, hourLine.first)
 
-        /** An arrow that leads nowhere is hidden. */
         fun showArrow(
             arrow: Int,
             room: Int,
+            picture: Int,
             next: Start?,
         ) {
-            views.setVisible(arrow, next != null)
-            views.setVisible(room, next != null)
-            if (next != null) views.onArrow(arrow, next)
+            // One that leads nowhere is hidden.
+            views.setVisible(next != null, arrow, room)
+            if (next == null) return
+            views.paintImage(arrow, picture, Ink.SOFT)
+            views.onArrow(arrow, next)
         }
-        showArrow(R.id.earlier_days, R.id.earlier_days_room, dayLine.earlier?.let { shownStart.copy(day = it) })
-        showArrow(R.id.later_days, R.id.later_days_room, dayLine.later?.let { shownStart.copy(day = it) })
-        showArrow(R.id.earlier_hours, R.id.earlier_hours_room, hourLine.earlier?.let { shownStart.copy(hour = it) })
-        showArrow(R.id.later_hours, R.id.later_hours_room, hourLine.later?.let { shownStart.copy(hour = it) })
 
-        val hoursWidth = width - SIDES
-        showDays(context, look, views, weather.moonAt(now), dayLine.shown, store, hoursWidth * DAYS_SHARE, onDay)
+        fun showArrows(
+            line: Line<*>,
+            earlier: Int,
+            earlierRoom: Int,
+            later: Int,
+            laterRoom: Int,
+            startAt: (Int) -> Start,
+        ) {
+            showArrow(earlier, earlierRoom, R.drawable.earlier, line.earlier?.let(startAt))
+            showArrow(later, laterRoom, R.drawable.later, line.later?.let(startAt))
+        }
+        showArrows(dayLine, R.id.earlier_days, R.id.earlier_days_room, R.id.later_days, R.id.later_days_room) {
+            shownStart.copy(day = it)
+        }
+        showArrows(hourLine, R.id.earlier_hours, R.id.earlier_hours_room, R.id.later_hours, R.id.later_hours_room) {
+            shownStart.copy(hour = it)
+        }
+
+        showDays(dayLine.shown, weather.moonAt(now), onDay)
         // Where the chance of rain goes, a sunset has its name. Level on every part of the timeline.
         val hasChanceRow = store.showsChanceOfRain || timeline.any { it is SunEvent }
-        showTimeline(context, look, views, weather, hourLine.shown, store, hasChanceRow, hoursWidth)
+        showTimeline(weather, hourLine.shown, hasChanceRow)
         return views
     }
 
     /** What stands in the place of the weather while there is none. */
     private fun messageFor(
-        context: Context,
-        store: WeatherStore,
         shown: WidgetPlace?,
         isRefreshing: Boolean,
     ): String =
@@ -246,61 +255,45 @@ object WidgetDrawing {
 
     /** Shows the weather there is now, and below it the [warnings] or else what is unusual about it. */
     private fun showCurrent(
-        context: Context,
-        look: WidgetLook,
-        views: RemoteViews,
         weather: Weather,
         warnings: List<Warning>,
-        unit: TemperatureUnit,
-        now: Instant,
     ) {
-        look.setIcon(context, views, R.id.icon, weather.condition, weather.currentMoon(now))
-        val temperature = context.getString(R.string.degrees, unit.degrees(weather.temperature))
-        look.setText(context, views, R.id.temperature, temperature)
+        views.setIcon(R.id.icon, weather.condition, weather.currentMoon(now))
+        val temperature = degreesText(weather.temperature)
+        views.setText(R.id.temperature, temperature)
         val temperatureWidth = widthOf(temperature, TEMPERATURE_WEIGHT, "sans-serif-light") * WIDTH_MARGIN
         views.setImageViewBitmap(R.id.temperature_width, emptyPicture(temperatureWidth, TEMPERATURE_WIDTH_WEIGHT))
         val highlights =
             if (warnings.isEmpty()) {
-                look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.highlights)
+                views.paint(Ink.SOFT, R.id.highlights)
                 weather.highlights(context, now, unit).take(MAX_HIGHLIGHTS).joinToString(" · ")
             } else {
-                look.paintTexts(context, views, R.color.widget_warning, R.color.widget_warning_light, R.id.highlights)
-                warningLine(context, warnings, now, weather.zone)
+                views.paint(Ink.WARNING, R.id.highlights)
+                warningLine(warnings, weather.zone)
             }
-        look.setText(context, views, R.id.highlights, highlights)
-        views.setVisible(R.id.highlights_line, highlights.isNotEmpty())
+        views.setText(R.id.highlights, highlights)
+        views.setVisible(highlights.isNotEmpty(), R.id.highlights_line)
         val isShort = widthOf(highlights, HIGHLIGHTS_WEIGHT) <= ICON_WEIGHT + temperatureWidth
-        views.setVisible(R.id.highlights_end, isShort)
+        views.setVisible(isShort, R.id.highlights_end)
         val side = if (isShort) Gravity.CENTER_HORIZONTAL else Gravity.START
         views.setInt(R.id.highlights, "setGravity", side or Gravity.CENTER_VERTICAL)
     }
 
     /** Fills the top right with the weather at a favorite. False when the person wants none there now, or it isn't known. */
-    private fun showBeside(
-        context: Context,
-        look: WidgetLook,
-        views: RemoteViews,
-        store: WeatherStore,
-        now: Instant,
-    ): Boolean {
+    private fun showBeside(): Boolean {
         val favorite = store.shownBeside ?: return false
         val weather = store.forecastOf(favorite.id)?.takeIf { it.covers(now) }?.weatherAt(now) ?: return false
-        val degrees = store.temperatureUnit.degrees(weather.temperature)
+        val degrees = unit.degrees(weather.temperature)
         val text = context.getString(R.string.place_temperature, favorite.name, degrees)
-        look.setText(context, views, R.id.beside_temperature, text)
-        look.setIcon(context, views, R.id.beside_icon, weather.condition, weather.currentMoon(now))
+        views.setText(R.id.beside_temperature, text)
+        views.setIcon(R.id.beside_icon, weather.condition, weather.currentMoon(now))
         return true
     }
 
-    /** Fills the line of days, which is [width] wide, with [shown]. */
+    /** Fills the line of days with [shown]. */
     private fun showDays(
-        context: Context,
-        look: WidgetLook,
-        views: RemoteViews,
-        moon: Moon,
         shown: List<Day>,
-        store: WeatherStore,
-        width: Float,
+        moon: Moon,
         onDay: RemoteViews.(column: Int, day: Day) -> Unit,
     ) {
         val showsChance = store.showsChanceOfRain
@@ -308,125 +301,77 @@ object WidgetDrawing {
         views.removeAllViews(R.id.days)
         for (day in shown) {
             // Also before the first, which stands beside the current weather.
-            views.addGaps(context, R.id.days, gapsFor(width, shown.size, shown.size))
-            val column = drawDay(context, look, day, moon, store.temperatureUnit)
+            views.addGaps(R.id.days, gapsFor(width * DAYS_SHARE, shown.size, shown.size))
+            val column = newDay(day, moon)
             column.onDay(R.id.column, day)
-            if (showsChance) column.showChance(context, look, R.string.percent, day.chanceOfRain)
+            if (showsChance) column.showChance(R.string.percent, day.chanceOfRain)
             views.addView(R.id.days, column)
         }
     }
 
     private fun showClock(
-        context: Context,
-        look: WidgetLook,
-        views: RemoteViews,
         clock: RemoteViews?,
         place: ClockPlace,
     ) {
         val isInMiddle = place == ClockPlace.MIDDLE
         val isInCorner = place == ClockPlace.TOP_RIGHT
-        views.setVisible(R.id.clock_middle_box, isInMiddle)
-        views.setVisible(R.id.open_clock_middle, isInMiddle)
+        views.setVisible(isInMiddle, R.id.clock_middle_box, R.id.open_clock_middle)
         // Beside a clock in the middle, it is an empty room, until a favorite's weather takes that.
-        views.setVisible(R.id.clock_corner_box, isInMiddle || isInCorner)
-        views.setVisible(R.id.open_clock_corner, isInCorner)
+        views.setVisible(isInMiddle || isInCorner, R.id.clock_corner_box)
+        views.setVisible(isInCorner, R.id.open_clock_corner)
         views.removeAllViews(R.id.clock_middle_box)
         views.removeAllViews(R.id.clock_corner_box)
         if (clock == null || place == ClockPlace.OFF) return
-        look.paintTexts(context, clock, R.color.widget_text, R.color.widget_text_light, R.id.clock)
+        clock.paint(Ink.STRONG, R.id.clock)
         val side = if (isInMiddle) Gravity.CENTER_HORIZONTAL else Gravity.END
         clock.setInt(R.id.clock, "setGravity", side or Gravity.CENTER_VERTICAL)
         views.addView(if (isInMiddle) R.id.clock_middle_box else R.id.clock_corner_box, clock)
     }
 
-    private fun showButtons(
-        context: Context,
-        store: WeatherStore,
-        look: WidgetLook,
-        views: RemoteViews,
-        isRefreshing: Boolean,
-    ) {
-        fun paint(
-            button: RemoteViews,
-            sign: Int,
-            picture: Int,
-        ) = look.paintImage(
-            context,
-            button,
-            sign,
-            { Icon.createWithResource(context, picture) },
-            R.color.widget_day,
-            R.color.widget_day_light,
-        )
-        views.setVisible(R.id.refresh, store.showsRefreshButton)
-        views.setVisible(R.id.refresh_room, store.showsRefreshButton)
+    private fun showButtons(isRefreshing: Boolean) {
+        views.setVisible(store.showsRefreshButton, R.id.refresh, R.id.refresh_room)
         views.removeAllViews(R.id.refresh_box)
         if (store.showsRefreshButton) {
-            val layout = if (isRefreshing) R.layout.refresh_turning else R.layout.refresh_still
-            val sign = RemoteViews(context.packageName, layout)
-            paint(sign, R.id.refresh_sign, R.drawable.refresh)
+            val sign = newViews(if (isRefreshing) R.layout.refresh_turning else R.layout.refresh_still)
+            sign.paintImage(R.id.refresh_sign, R.drawable.refresh, Ink.SOFT)
             // Begins at once, and not only after the first round.
             if (isRefreshing) sign.setDisplayedChild(R.id.refresh_movement, 0)
             views.addView(R.id.refresh_box, sign)
         }
-        views.setVisible(R.id.open_settings, store.showsSettingsButton)
-        views.setVisible(R.id.settings_room, store.showsSettingsButton)
-        if (store.showsSettingsButton) paint(views, R.id.settings_sign, R.drawable.settings)
+        views.setVisible(store.showsSettingsButton, R.id.open_settings, R.id.settings_room)
+        if (store.showsSettingsButton) views.paintImage(R.id.settings_sign, R.drawable.settings, Ink.SOFT)
     }
 
     /** Fills the line of hours with [shown]. */
     private fun showTimeline(
-        context: Context,
-        look: WidgetLook,
-        views: RemoteViews,
         weather: Weather,
         shown: List<Moment>,
-        store: WeatherStore,
         hasChanceRow: Boolean,
-        width: Float,
     ) {
         views.removeAllViews(R.id.hours)
         if (shown.isEmpty()) return
-        val unit = store.temperatureUnit
         val hasLine = store.showsTemperatureLine && shown.any { it is Hour }
         val isColored = hasLine && store.colorsLineByWeather
         val hasIcons = store.showsHourIcons || !isColored
-        val colors = store.lineColors
-        val hotFrom = store.hotFrom
         val gaps = if (shown.size == 1) 0 else gapsFor(width, shown.size, shown.size - 1)
-        val curve =
-            TemperatureCurve(
-                shown.map { moment ->
-                    (moment as? Hour)?.let {
-                        val degrees = unit.degrees(it.temperature)
-                        if (isColored) {
-                            val condition = weather.shownDuring(it)
-                            val color = LineColor.colorOf(colors, condition, it.isDay, degrees, unit, hotFrom)
-                            val strength = LineColor.strengthOf(condition, it.chanceOfRain)
-                            TemperatureCurve.Point(degrees, color, strength)
-                        } else {
-                            TemperatureCurve.Point(degrees, context.getColor(R.color.widget_curve))
-                        }
-                    }
-                },
-            )
+        val curve = curveThrough(weather, shown, isColored)
         shown.forEachIndexed { index, moment ->
-            if (index > 0) views.addGaps(context, R.id.hours, gaps)
-            val column = newHour(context, look)
+            if (index > 0) views.addGaps(R.id.hours, gaps)
+            val column = newHour()
             val date = moment.time.toLocalDate()
             val isSameDay = index > 0 && shown[index - 1].time.toLocalDate() == date
-            look.setText(context, column, R.id.day, if (isSameDay) "" else date.weekdayText())
-            column.setVisible(R.id.chance, hasChanceRow)
-            column.setVisible(R.id.icon, hasIcons)
+            column.setText(R.id.day, if (isSameDay) "" else date.weekdayText())
+            column.setVisible(hasChanceRow, R.id.chance)
+            column.setVisible(hasIcons, R.id.icon)
             when (moment) {
                 is SunEvent -> {
-                    column.showSun(context, look, moment, hasIcons)
+                    column.showSun(moment, hasIcons)
                 }
 
                 is Hour -> {
-                    column.showHour(context, look, moment, weather, unit, hasIcons)
+                    column.showHour(moment, weather, hasIcons)
                     if (hasLine) {
-                        column.setVisible(R.id.dot, true)
+                        column.setVisible(true, R.id.dot)
                         column.lowerBy(curve.depthOf(unit.degrees(moment.temperature)))
                     } else {
                         // Level and larger, in the room that the line leaves.
@@ -436,19 +381,40 @@ object WidgetDrawing {
                     // Beside an umbrella, the number would get too small in a narrow column.
                     val hasRoom = shown.size * COLUMN_WIDTH <= width
                     val format = if (hasRoom) R.string.umbrella_percent else R.string.percent
-                    if (store.showsChanceOfRain) column.showChance(context, look, format, moment.chanceOfRain)
+                    if (store.showsChanceOfRain) column.showChance(format, moment.chanceOfRain)
                 }
             }
             views.addView(R.id.hours, column)
         }
-        views.setVisible(R.id.curve_icon_room, hasIcons)
-        views.setVisible(R.id.curve_chance_room, hasChanceRow)
-        views.setVisible(R.id.curve, hasLine)
+        views.setVisible(hasIcons, R.id.curve_icon_room)
+        views.setVisible(hasChanceRow, R.id.curve_chance_room)
+        views.setVisible(hasLine, R.id.curve)
         if (!hasLine) return
         val thickness = if (hasIcons) LINE_THICKNESS else LINE_THICKNESS_WITHOUT_ICONS
         look.setPicture(context, views, R.id.curve) { isOnLight ->
             Icon.createWithBitmap(curve.draw(context, width, thickness, COLUMN_WEIGHT, gaps, isOnLight))
         }
+    }
+
+    /** Through the temperatures of [shown], with the colors of their weather if it [isColored]. */
+    private fun curveThrough(
+        weather: Weather,
+        shown: List<Moment>,
+        isColored: Boolean,
+    ): TemperatureCurve {
+        val colors = store.lineColors
+        val hotFrom = store.hotFrom
+        val plain = context.getColor(R.color.widget_curve)
+        return TemperatureCurve(
+            shown.map { moment ->
+                if (moment !is Hour) return@map null
+                val degrees = unit.degrees(moment.temperature)
+                if (!isColored) return@map TemperatureCurve.Point(degrees, plain)
+                val condition = weather.shownDuring(moment)
+                val color = LineColor.colorOf(colors, condition, moment.isDay, degrees, unit, hotFrom)
+                TemperatureCurve.Point(degrees, color, LineColor.strengthOf(condition, moment.chanceOfRain))
+            },
+        )
     }
 
     /** How wide [text] is in a line [height] high, both in the weights that widget.xml shares its height out by. */
@@ -477,9 +443,7 @@ object WidgetDrawing {
      * it hasn't started: with its end alone, it would read as if it had.
      */
     private fun warningLine(
-        context: Context,
         warnings: List<Warning>,
-        now: Instant,
         zone: ZoneId,
     ): String {
         val worst = warnings.first()
@@ -494,18 +458,6 @@ object WidgetDrawing {
         return if (saysEnd) line else lineOf(worst.title)
     }
 
-    /** In dp, how high the widget is meant to be. */
-    fun designHeight(context: Context): Float =
-        DESIGN_HEIGHT + if (WeatherStore(context).hoursShown > 0) HOURS_LINE_HEIGHT else 0f
-
-    /** In dp, how wide the widget has to be for all that the person wants on its lines. */
-    fun roomyWidth(context: Context): Float {
-        val store = WeatherStore(context)
-        val days = minOf(store.daysPerLine, store.daysShown) * ROOMY_DAY_WIDTH / DAYS_SHARE
-        val hours = minOf(store.hoursPerLine, store.hoursShown) * ROOMY_HOUR_WIDTH
-        return SIDES + maxOf(days, hours)
-    }
-
     /**
      * How many gaps belong in each of the [places] between the [count] columns of a line. The fewer columns, the more:
      * so each stays as narrow as its texts, and the one at the side reaches it while everything in it is centered.
@@ -517,10 +469,9 @@ object WidgetDrawing {
     ): Int = (COLUMN_WEIGHT * (width / COLUMN_WIDTH - count) / places).roundToInt().coerceAtLeast(0)
 
     private fun RemoteViews.addGaps(
-        context: Context,
         line: Int,
         count: Int,
-    ) = repeat(count) { addView(line, RemoteViews(context.packageName, R.layout.widget_gap)) }
+    ) = repeat(count) { addView(line, newViews(R.layout.widget_gap)) }
 
     /** What of this list a line shows, from [first] on. It is always full: the last ones move up. */
     private fun <T> List<T>.lineFrom(
@@ -539,114 +490,74 @@ object WidgetDrawing {
 
     /** One of 0% or unknown keeps its place empty, so that the columns stay level. */
     private fun RemoteViews.showChance(
-        context: Context,
-        look: WidgetLook,
         format: Int,
         percent: Int?,
     ) {
-        look.setText(context, this, R.id.chance, chanceText(context, percent, format))
-        setVisible(R.id.chance, true)
+        setText(R.id.chance, chanceText(context, percent, format))
+        setVisible(true, R.id.chance)
     }
 
-    private fun newHour(
-        context: Context,
-        look: WidgetLook,
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_hour)
-        paintColumn(context, look, views)
-        look.paintTexts(context, views, R.color.widget_day, R.color.widget_day_light, R.id.day)
-        look.paintImage(
-            context,
-            views,
-            R.id.dot,
-            { Icon.createWithResource(context, R.drawable.curve_dot) },
-            R.color.widget_text,
-            R.color.widget_text_light,
-        )
-        return views
-    }
+    private fun newHour(): RemoteViews =
+        newColumn(R.layout.widget_hour).apply {
+            paint(Ink.SOFT, R.id.day)
+            paintImage(R.id.dot, R.drawable.curve_dot, Ink.STRONG)
+        }
 
     /** What a day and an hour have in common. */
-    private fun paintColumn(
-        context: Context,
-        look: WidgetLook,
-        views: RemoteViews,
-    ) {
-        val texts = intArrayOf(R.id.time, R.id.temperatures)
-        look.paintTexts(context, views, R.color.widget_text, R.color.widget_text_light, *texts)
-        look.paintTexts(context, views, R.color.widget_chance, R.color.widget_chance_light, R.id.chance)
-    }
+    private fun newColumn(layout: Int): RemoteViews =
+        newViews(layout).apply {
+            paint(Ink.STRONG, R.id.time, R.id.temperatures)
+            paint(Ink.CHANCE, R.id.chance)
+        }
 
-    private fun drawDay(
-        context: Context,
-        look: WidgetLook,
+    private fun newDay(
         day: Day,
         moon: Moon,
-        unit: TemperatureUnit,
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_column)
-        paintColumn(context, look, views)
-        look.setText(
-            context,
-            views,
-            R.id.time,
-            if (day.isNight) context.getText(R.string.night) else day.date.weekdayText(),
-        )
-        look.setIcon(context, views, R.id.icon, day.condition, moon.takeIf { day.isNight })
-        look.setText(context, views, R.id.temperatures, highLow(context, day, unit))
-        return views
-    }
+    ): RemoteViews =
+        newColumn(R.layout.widget_column).apply {
+            setText(R.id.time, if (day.isNight) context.getText(R.string.night) else day.date.weekdayText())
+            setIcon(R.id.icon, day.condition, moon.takeIf { day.isNight })
+            setText(R.id.temperatures, highLow(day))
+        }
 
     private fun RemoteViews.showHour(
-        context: Context,
-        look: WidgetLook,
         hour: Hour,
         weather: Weather,
-        unit: TemperatureUnit,
         hasIcon: Boolean,
     ) {
         val time = hour.time.hourText(context)
-        look.setText(context, this, R.id.time, time)
+        setText(R.id.time, time)
         val condition = weather.shownDuring(hour)
         if (hasIcon) {
-            look.setIcon(context, this, R.id.icon, condition, weather.moonDuring(hour))
+            setIcon(R.id.icon, condition, weather.moonDuring(hour))
         } else {
             // For someone who can't see the line's color.
             setContentDescription(R.id.time, "$time, ${context.getText(condition.label)}")
         }
-        look.setText(
-            context,
-            this,
-            R.id.temperatures,
-            context.getString(R.string.degrees, unit.degrees(hour.temperature)),
-        )
+        setText(R.id.temperatures, degreesText(hour.temperature))
     }
 
     private fun RemoteViews.showSun(
-        context: Context,
-        look: WidgetLook,
         event: SunEvent,
         hasIcon: Boolean,
     ) {
-        look.setText(context, this, R.id.time, event.time.toLocalTime().minuteText(context))
+        setText(R.id.time, event.time.toLocalTime().minuteText(context))
         if (hasIcon) look.setSunIcon(context, this, R.id.icon, event.isSunrise)
         val label = if (event.isSunrise) R.string.sunrise_label else R.string.sunset_label
-        look.setText(context, this, R.id.chance, context.getText(label))
-        look.paintTexts(context, this, R.color.widget_day, R.color.widget_day_light, R.id.chance)
+        setText(R.id.chance, context.getText(label))
+        paint(Ink.SOFT, R.id.chance)
     }
 
     private fun RemoteViews.lowerBy(depth: Int) =
-        LOWERING.forEach { (space, height) -> setVisible(space, depth and height != 0) }
+        LOWERING.forEach { (space, height) -> setVisible(depth and height != 0, space) }
+
+    private fun degreesText(celsius: Double): String = context.getString(R.string.degrees, unit.degrees(celsius))
 
     /** The high, then the low, smaller and lighter. One text, so that both shrink together to fit. */
-    private fun highLow(
-        context: Context,
-        day: Day,
-        unit: TemperatureUnit,
-    ): CharSequence {
-        val text = SpannableStringBuilder(context.getString(R.string.degrees, unit.degrees(day.high)))
+    private fun highLow(day: Day): CharSequence {
+        val text = SpannableStringBuilder(degreesText(day.high))
         val lowStart = text.length
-        text.append(context.getString(R.string.degrees, unit.degrees(day.low)))
+        text.append(degreesText(day.low))
         for (span in listOf(RelativeSizeSpan(0.8f), TypefaceSpan("sans-serif-light"))) {
             text.setSpan(span, lowStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
@@ -655,10 +566,8 @@ object WidgetDrawing {
 
     /** The place, and once the current weather is no longer current, the time it is from. */
     private fun placeLine(
-        context: Context,
         forecast: Forecast,
         isCurrent: Boolean,
-        now: Instant,
     ): String {
         if (isCurrent) return forecast.placeName
         val time = DateFormat.getTimeFormat(context).format(Date.from(forecast.fetchedAt))
@@ -684,8 +593,33 @@ object WidgetDrawing {
         return context.getString(R.string.place_at_time, forecast.placeName, whenFetched)
     }
 
-    private fun RemoteViews.setVisible(
+    private fun newViews(layout: Int) = RemoteViews(context.packageName, layout)
+
+    private fun RemoteViews.setText(
         id: Int,
-        visible: Boolean,
-    ) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+        text: CharSequence,
+    ) = look.setText(context, this, id, text)
+
+    private fun RemoteViews.setIcon(
+        id: Int,
+        condition: Condition,
+        moon: Moon?,
+    ) = look.setIcon(context, this, id, condition, moon)
+
+    private fun RemoteViews.paint(
+        ink: Ink,
+        vararg ids: Int,
+    ) = look.paintTexts(context, this, ink, *ids)
+
+    private fun RemoteViews.paintImage(
+        id: Int,
+        picture: Int,
+        ink: Ink,
+    ) = look.paintImage(context, this, id, picture, ink)
 }
+
+/** Shows the views [ids] or takes them out. */
+fun RemoteViews.setVisible(
+    isVisible: Boolean,
+    vararg ids: Int,
+) = ids.forEach { setViewVisibility(it, if (isVisible) View.VISIBLE else View.GONE) }

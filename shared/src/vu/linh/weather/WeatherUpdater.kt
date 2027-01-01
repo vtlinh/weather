@@ -42,8 +42,7 @@ object WeatherUpdater {
         val refreshed =
             store.idsToFetch.map { (place, favoriteIds) ->
                 val fetched = fetch(place, get)
-                // The person may have changed the place while its answer was on its way.
-                val wantedIds = favoriteIds.filter { store.placesToFetch[it] == place }
+                val wantedIds = store.idsStillAt(place, favoriteIds)
                 if (fetched != null && wantedIds.isNotEmpty()) {
                     wantedIds.forEach { store.saveForecast(fetched, it) }
                     // Each at once: the next can take long, and nobody waits any more for one that comes after the limit.

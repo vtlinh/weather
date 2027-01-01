@@ -53,8 +53,6 @@ class RefreshJob : JobService() {
     companion object {
         private const val NOW = 1
 
-        /** Redrew the widget every hour up to version 1.42, which [WeatherWidget] now does itself. */
-        private const val OLD_REDRAW = 2
         private const val REFRESH = 3
         private const val ASKED = 4
 
@@ -62,8 +60,6 @@ class RefreshJob : JobService() {
         private val OVERDUE_AFTER = Duration.ofMinutes(15)
 
         fun start(context: Context) {
-            val scheduler = context.getSystemService(JobScheduler::class.java)
-            scheduler.cancel(OLD_REDRAW)
             startNow(context)
             startRepeating(context)
         }

@@ -5,19 +5,21 @@ enum class LineColor(
     val label: Int,
     /** The one whose icon stands for this kind. */
     val condition: Condition,
-    val standard: Int,
+    standard: Long,
 ) {
-    SUNNY(R.string.sunny, Condition.CLEAR, 0xFFFFD93B.toInt()),
-    HOT(R.string.hot, Condition.CLEAR, 0xFFFF4A2E.toInt()),
-    CLEAR_NIGHT(R.string.clear_night, Condition.CLEAR, 0xFFA0A4EE.toInt()),
-    PARTLY_CLOUDY(R.string.partly_cloudy, Condition.PARTLY_CLOUDY, 0xFFE3D6A2.toInt()),
-    CLOUDY(R.string.cloudy, Condition.CLOUDY, 0xFFA3AFBC.toInt()),
-    FOG(R.string.fog, Condition.FOG, 0xFFA3AFBC.toInt()),
-    LIGHT_RAIN(R.string.light_or_possible_rain, Condition.LIGHT_RAIN, 0xFF6DB3FF.toInt()),
-    HEAVY_RAIN(R.string.heavy_rain, Condition.RAIN, 0xFF1B45D0.toInt()),
-    SNOW(R.string.snow, Condition.SNOW, 0xFFFFFFFF.toInt()),
-    THUNDERSTORM(R.string.thunderstorm, Condition.THUNDERSTORM, 0xFF9B5CFF.toInt()),
+    SUNNY(R.string.sunny, Condition.CLEAR, 0xFFFFD93B),
+    HOT(R.string.hot, Condition.CLEAR, 0xFFFF4A2E),
+    CLEAR_NIGHT(R.string.clear_night, Condition.CLEAR, 0xFFA0A4EE),
+    PARTLY_CLOUDY(R.string.partly_cloudy, Condition.PARTLY_CLOUDY, 0xFFE3D6A2),
+    CLOUDY(R.string.cloudy, Condition.CLOUDY, 0xFFA3AFBC),
+    FOG(R.string.fog, Condition.FOG, 0xFFA3AFBC),
+    LIGHT_RAIN(R.string.light_or_possible_rain, Condition.LIGHT_RAIN, 0xFF6DB3FF),
+    HEAVY_RAIN(R.string.heavy_rain, Condition.RAIN, 0xFF1B45D0),
+    SNOW(R.string.snow, Condition.SNOW, 0xFFFFFFFF),
+    THUNDERSTORM(R.string.thunderstorm, Condition.THUNDERSTORM, 0xFF9B5CFF),
     ;
+
+    val standard = standard.toInt()
 
     companion object {
         fun of(

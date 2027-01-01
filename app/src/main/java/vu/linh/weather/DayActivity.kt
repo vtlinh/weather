@@ -97,8 +97,7 @@ class DayActivity : Activity() {
                 day.sunset?.let { getString(R.string.sunset, it.minuteText(this)) },
             )
         // Each stays whole where they don't fit on one line.
-        setText(R.id.sun, sun.joinToString(" · ") { it.replace(' ', NO_BREAK_SPACE) })
-        findViewById<View>(R.id.sun).visibility = if (sun.isEmpty()) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.sun).show(sun.joinToString(" · ") { it.replace(' ', NO_BREAK_SPACE) })
     }
 
     /** Its text can be long, and opens with a tap. */
@@ -111,12 +110,9 @@ class DayActivity : Activity() {
         val view = layoutInflater.inflate(R.layout.day_warning, list, false)
         view.findViewById<TextView>(R.id.event).text =
             getString(R.string.warning_line, warning.titleUntilEnd(this, now, zone))
-        val start = view.findViewById<TextView>(R.id.start)
-        start.text = warning.startText(this, now, zone)
-        start.visibility = if (start.text.isEmpty()) View.GONE else View.VISIBLE
+        view.findViewById<TextView>(R.id.start).show(warning.startText(this, now, zone))
         val text = view.findViewById<TextView>(R.id.text)
-        text.text = warning.text
-        text.visibility = if (warning.text.isEmpty()) View.GONE else View.VISIBLE
+        text.show(warning.text)
         view.setOnClickListener { text.maxLines = if (text.maxLines == Int.MAX_VALUE) FEW_LINES else Int.MAX_VALUE }
         text.maxLines = FEW_LINES
         list.addView(view)
@@ -172,7 +168,7 @@ class DayActivity : Activity() {
         frame: ViewGroup,
         condition: Condition,
         moon: Moon?,
-    ) = look.showIcon(frame, condition, moon, isOnLight = !resources.configuration.isNightModeActive)
+    ) = look.showIcon(frame, condition, moon, hasLightTheme)
 
     private fun setText(
         id: Int,
@@ -207,10 +203,5 @@ class DayActivity : Activity() {
             day: Day,
         ): PendingIntent =
             open(context, Intent(context, DayActivity::class.java).setData(Uri.fromParts("day", day.key, null)))
-
-        private fun open(
-            context: Context,
-            intent: Intent,
-        ): PendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 }

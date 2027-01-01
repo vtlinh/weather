@@ -49,10 +49,7 @@ data class PlaceName(
     val countryCode: String?,
     val isCity: Boolean = true,
 ) {
-    fun at(
-        latitude: Double,
-        longitude: Double,
-    ): Place = Place(text, latitude, longitude, countryCode)
+    fun at(spot: Spot): Place = Place(text, spot.latitude, spot.longitude, countryCode)
 }
 
 /** From the phone's own answers for one position, the most precise first. */
@@ -74,13 +71,12 @@ fun placeName(addresses: List<Address>): PlaceName? {
  */
 object BigDataCloud {
     fun placeNameUrl(
-        latitude: Double,
-        longitude: Double,
+        spot: Spot,
         language: String,
     ): String =
         "https://api.bigdatacloud.net/data/reverse-geocode-client" +
             // About a kilometer: enough for a city's name.
-            "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, latitude, longitude) +
+            "?latitude=%.2f&longitude=%.2f".format(Locale.ROOT, spot.latitude, spot.longitude) +
             "&localityLanguage=$language"
 
     /**
@@ -95,18 +91,11 @@ object BigDataCloud {
         val city = answer.text("city")
         val region = answer.text("principalSubdivision")
         val countryCode = answer.text("countryCode")
-        if (countryCode == null ||
-            (city == null && region == null)
-        ) {
-            return PlaceName(atSea, countryCode, isCity = false)
-        }
+        if (countryCode == null || (city ?: region) == null) return PlaceName(atSea, countryCode, isCity = false)
         return placeName(city ?: region, region, countryNameOf(countryCode, Locale.getDefault()), countryCode)
             ?.let { PlaceName(it, countryCode, isCity = city != null) }
     }
 }
-
-/** Not optString, which reads a JSON null as the word "null". */
-fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key).ifBlank { null }
 
 /** A state named in another language isn't here, and stays written out. */
 val STATE_CODES =

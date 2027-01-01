@@ -20,12 +20,9 @@ fun WidgetLook.windowBackground(
 ): Drawable {
     val shownSky = if (sky == SkyBackground.OFF) null else day.sky()
     val color = checkNotNull(context.getDrawable(R.drawable.widget_background)).mutate()
-    color.setTint(
-        if (isLight(context)) shownSky?.light ?: background.light else shownSky?.dark ?: background.dark,
-    )
+    color.setTint((shownSky?.color ?: background.color).on(isLight(context)))
     val frosting = if (isFrosted) context.getDrawable(R.drawable.widget_frosting) else null
-    val room = (16 * context.resources.displayMetrics.density).toInt()
-    return InsetDrawable(LayerDrawable(listOfNotNull(color, frosting).toTypedArray()), room)
+    return InsetDrawable(LayerDrawable(listOfNotNull(color, frosting).toTypedArray()), context.px(16))
 }
 
 /** As [WidgetLook.setIcon], in the empty [frame] of the app's own window, where pictures need no shadow. */

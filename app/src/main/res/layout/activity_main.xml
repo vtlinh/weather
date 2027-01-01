@@ -360,7 +360,6 @@
 
                 <Switch
                     android:id="@+id/moving_icons"
-                    style="@style/Switch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/moving_icons" />

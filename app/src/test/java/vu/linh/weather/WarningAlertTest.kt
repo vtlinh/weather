@@ -1,6 +1,5 @@
 package vu.linh.weather
 
-import android.app.Notification
 import android.app.NotificationManager
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -12,7 +11,6 @@ import org.robolectric.Shadows.shadowOf
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -21,17 +19,6 @@ class WarningAlertTest {
     private val store = WeatherStore(context)
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
-    /** On December 23, a Wednesday, or on the 24th from hour 24 on. */
-    private fun at(
-        hour: Int,
-        minute: Int = 0,
-    ): Instant =
-        LocalDateTime
-            .of(2026, 12, 23, 0, minute)
-            .plusHours(hour.toLong())
-            .atZone(ZoneId.of("America/New_York"))
-            .toInstant()
-
     private fun warning(
         event: String,
         from: Int,
@@ -39,15 +26,12 @@ class WarningAlertTest {
         severity: Severity = Severity.SEVERE,
     ) = Warning(event, severity, at(from), at(until), text = "")
 
-    private fun shown(): List<String> =
-        shadowOf(notifications).allNotifications.map {
-            "${it.extras.getString(Notification.EXTRA_TITLE)}, ${it.extras.getString(Notification.EXTRA_TEXT)}"
-        }
+    private fun shown(): List<String> = shownNotifications(context)
 
     @Before
     fun setUp() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
     }
 
     @Test
@@ -152,7 +136,7 @@ class WarningAlertTest {
         store.saveWarnings(NEW_YORK, listOf(warning("Heat Advisory", from = 9, until = 15)))
         WarningAlert.update(context, at(11))
         assertEquals(1, shown().size)
-        store.pickCity(Place("Boston, MA", 42.36, -71.06))
+        store.pickCity(BOSTON)
         WarningAlert.update(context, at(11))
         assertEquals(emptyList<String>(), shown())
         assertEquals(emptyList<Warning>(), store.warnings())
@@ -171,7 +155,7 @@ class WarningAlertTest {
 
     @Test
     fun `tells only of the warnings where the person is, whatever the widget shows`() {
-        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         val home = store.favorites.single()
         val flood = listOf(warning("Flood Watch", from = 9, until = 15))
         store.saveWarnings(home.city.place, flood, home.id)
@@ -183,7 +167,7 @@ class WarningAlertTest {
 
     @Test
     fun `drops the warnings of a favorite that was removed meanwhile`() {
-        store.saveFavorite("Home", City(Place("Boston, MA", 42.36, -71.06), "Boston, MA"))
+        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
         val home = store.favorites.single()
         WarningUpdater.refresh(context, SAMPLE_TIME) { url ->
             if ("42.36" in url) store.removeFavorite(home.id)
@@ -255,7 +239,7 @@ class WarningAlertTest {
     fun `tells of the same kind of warning again only in another state or country`() {
         store.savePhonePlace(NEW_YORK)
         store.followPhone()
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         val places = listOf(NEW_YORK, Place("Yonkers, NY", 40.93, -73.9), Place("Newark, NJ", 40.74, -74.17))
         val counts =
             places.map { place ->

@@ -71,19 +71,14 @@
 
                 <TextView
                     android:id="@+id/place"
+                    style="@style/WidgetText"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="43"
-                    android:autoSizeMaxTextSize="200dp"
-                    android:autoSizeMinTextSize="5dp"
-                    android:autoSizeTextType="uniform"
                     android:ellipsize="end"
                     android:gravity="center_vertical"
                     android:paddingStart="18dp"
                     android:paddingEnd="0dp"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="@color/widget_text"
                     tools:text="New York, NY" />
 
                 <FrameLayout
@@ -107,16 +102,11 @@
 
                 <TextView
                     android:id="@+id/beside_temperature"
+                    style="@style/WidgetText"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="76"
-                    android:autoSizeMaxTextSize="200dp"
-                    android:autoSizeMinTextSize="5dp"
-                    android:autoSizeTextType="uniform"
                     android:gravity="end|center_vertical"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:textColor="@color/widget_text"
                     tools:text="Home 18°" />
 
                 <FrameLayout
@@ -231,17 +221,9 @@
 
                             <TextView
                                 android:id="@+id/temperature"
-                                android:layout_width="match_parent"
-                                android:layout_height="0dp"
+                                style="@style/WidgetText"
                                 android:layout_weight="48"
-                                android:autoSizeMaxTextSize="200dp"
-                                android:autoSizeMinTextSize="5dp"
-                                android:autoSizeTextType="uniform"
                                 android:fontFamily="sans-serif-light"
-                                android:gravity="center"
-                                android:includeFontPadding="false"
-                                android:maxLines="1"
-                                android:textColor="@color/widget_text"
                                 tools:text="25°" />
 
                             <FrameLayout
@@ -277,17 +259,10 @@
 
                         <TextView
                             android:id="@+id/highlights"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
+                            style="@style/WidgetText"
                             android:layout_weight="14"
-                            android:autoSizeMaxTextSize="200dp"
-                            android:autoSizeMinTextSize="5dp"
-                            android:autoSizeTextType="uniform"
                             android:ellipsize="end"
                             android:fallbackLineSpacing="false"
-                            android:gravity="center"
-                            android:includeFontPadding="false"
-                            android:maxLines="1"
                             android:textColor="@color/widget_day"
                             tools:text="Feels like 31° · UV 9" />
                     </LinearLayout>

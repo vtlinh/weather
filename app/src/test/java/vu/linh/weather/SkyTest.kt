@@ -52,7 +52,7 @@ class SkyTest {
                     val count = match.value.count { it == ',' } + 1
                     match.groupValues[1] + List(count) { gusts }.joinToString() + "]"
                 }
-        store.saveForecast(FetchedForecast(NEW_YORK.name, json, SAMPLE_TIME, condition))
+        store.saveForecast(sampleForecast(json, observed = condition))
     }
 
     private fun show(

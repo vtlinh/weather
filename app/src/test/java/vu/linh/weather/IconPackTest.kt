@@ -105,7 +105,7 @@ class IconPackTest {
         isDay: Boolean = true,
         now: Instant = SAMPLE_TIME,
     ): View {
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sampleBy(isDay), SAMPLE_TIME, condition))
+        store.saveForecast(sampleForecast(sampleBy(isDay), observed = condition))
         store.look = look
         val parent = FrameLayout(context)
         val widget = WeatherWidget.draw(context, now).apply(context, parent)

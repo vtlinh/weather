@@ -24,18 +24,13 @@ fun findAddresses(
     get: (String) -> String = ::httpGet,
 ): List<City> {
     val fromPhone = addressesFromPhone(context, address)
-    val fromWeb =
-        try {
-            val locale = Locale.getDefault()
-            Photon.parsePlaces(get(Photon.searchUrl(address, locale.language)), locale.country)
-        } catch (e: IOException) {
-            if (fromPhone.isEmpty()) throw e
-            emptyList()
-        } catch (e: JSONException) {
-            if (fromPhone.isEmpty()) throw e
-            emptyList()
-        }
-    val others = fromWeb.filter { city -> fromPhone.none { it.place.isNear(city.place) } }
+
+    fun askWeb(): List<City> {
+        val locale = Locale.getDefault()
+        return Photon.parsePlaces(get(Photon.searchUrl(address, locale.language)), locale.country)
+    }
+    val fromWeb = if (fromPhone.isEmpty()) askWeb() else orNull(::askWeb).orEmpty()
+    val others = fromWeb.filter { city -> fromPhone.none { it.place.metersTo(city.place) < SAME_ADDRESS } }
     return (fromPhone + others).distinctBy(City::fullName).take(MOST_FOUND)
 }
 
@@ -51,11 +46,9 @@ private fun addressesFromPhone(
         }.orEmpty()
     return found.mapNotNull {
         val name = placeName(listOf(it)) ?: return@mapNotNull null
-        City(name.at(it.latitude, it.longitude), fullName = it.getAddressLine(0) ?: name.text)
+        City(name.at(Spot(it.latitude, it.longitude)), fullName = it.getAddressLine(0) ?: name.text)
     }
 }
-
-private fun Place.isNear(other: Place): Boolean = metersTo(other) < SAME_ADDRESS
 
 /**
  * The cities that [text] names. When there are none, it is an address for [addressSearch], because Open-Meteo knows no
@@ -76,8 +69,8 @@ fun placeNameAt(
     spot: Spot,
     get: (String) -> String,
 ): PlaceName? =
-    nameFromPhone(context, spot.latitude, spot.longitude)
-        ?: closestTown(spot.latitude, spot.longitude) { north, east -> addressesAt(context, north, east) }
+    placeName(addressesAt(context, spot).orEmpty())
+        ?: closestTown(spot) { addressesAt(context, it) }
         ?: nameFromWeb(context, spot, get)
 
 private fun nameFromWeb(
@@ -86,7 +79,7 @@ private fun nameFromWeb(
     get: (String) -> String,
 ): PlaceName? {
     val language = Locale.getDefault().language
-    val answer = orNull { get(BigDataCloud.placeNameUrl(spot.latitude, spot.longitude, language)) }
+    val answer = orNull { get(BigDataCloud.placeNameUrl(spot, language)) }
     val name = answer?.let { orNull { BigDataCloud.parsePlaceName(it, atSea = context.getString(R.string.at_sea)) } }
     if (name?.isCity == true) return name
     return orNull { Photon.parseClosestTown(get(Photon.closestTownUrl(spot, language))) } ?: name
@@ -102,36 +95,28 @@ fun <T> orNull(ask: () -> T?): T? =
         null
     }
 
-/** The city that the phone says is there, as [placeName] writes it. Blocking. */
-private fun nameFromPhone(
-    context: Context,
-    latitude: Double,
-    longitude: Double,
-): PlaceName? = placeName(addressesAt(context, latitude, longitude).orEmpty())
-
 /**
- * The closest town to a position that has none itself, as off a coast. The phone only names a position, so [addressesAt]
+ * The closest town to a [spot] that has none itself, as off a coast. The phone only names a position, so [addressesAt]
  * is asked for some around it, farther and farther away. A few answers can fail, as with the weak internet of a ship.
  * Null when there is no town within 50 miles, or when all of them fail. Blocking.
  */
 fun closestTown(
-    latitude: Double,
-    longitude: Double,
-    addressesAt: (Double, Double) -> List<Address>?,
+    spot: Spot,
+    addressesAt: (Spot) -> List<Address>?,
 ): PlaceName? {
     for (kilometers in listOf(10, 25, 50, 80)) {
         val answers =
             (0 until 360 step 45).mapNotNull { direction ->
                 val angle = Math.toRadians(direction.toDouble())
                 val north = kilometers * cos(angle) / KILOMETERS_PER_DEGREE
-                val east = kilometers * sin(angle) / KILOMETERS_PER_DEGREE / cos(Math.toRadians(latitude))
-                addressesAt(latitude + north, longitude + east)
+                val east = kilometers * sin(angle) / KILOMETERS_PER_DEGREE / cos(Math.toRadians(spot.latitude))
+                addressesAt(Spot(spot.latitude + north, spot.longitude + east))
             }
         if (answers.isEmpty()) return null
         answers
             .flatten()
             .filter { it.hasLatitude() && it.hasLongitude() }
-            .map { it to metersBetween(latitude, longitude, it.latitude, it.longitude) }
+            .map { it to spot.metersTo(Spot(it.latitude, it.longitude)) }
             // Its center can be farther away than the position that led to it.
             .filter { (_, distance) -> distance <= FIFTY_MILES }
             .sortedBy { (_, distance) -> distance }
@@ -149,13 +134,12 @@ private const val FIFTY_MILES = 80_467f
 /** Null when the phone can't say, as without internet. */
 private fun addressesAt(
     context: Context,
-    latitude: Double,
-    longitude: Double,
+    spot: Spot,
 ): List<Address>? =
     try {
         // The replacement needs Android 13, and this already runs in the background.
         @Suppress("DEPRECATION")
-        Geocoder(context).getFromLocation(latitude, longitude, 5).orEmpty()
+        Geocoder(context).getFromLocation(spot.latitude, spot.longitude, 5).orEmpty()
     } catch (_: IOException) {
         null
     } catch (_: IllegalArgumentException) {

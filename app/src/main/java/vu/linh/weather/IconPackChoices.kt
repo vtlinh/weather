@@ -28,14 +28,12 @@ class IconPackChoices(
         val view = super.getDropDownView(position, convertView, parent)
         val icons = view.findViewById<LinearLayout>(R.id.icons)
         icons.removeAllViews()
-        val isOnLight = !context.resources.configuration.isNightModeActive
-        val density = context.resources.displayMetrics.density
         for (condition in SAMPLES) {
             val icon = ImageView(context)
             val layers = IconPack.entries[position].layersOf(context, condition, moon = null)
-            icon.setImageDrawable(iconOf(context, layers, isOnLight))
-            val size = LinearLayout.LayoutParams((ICON_SIZE * density).toInt(), (ICON_SIZE * density).toInt())
-            size.marginStart = (GAP * density).toInt()
+            icon.setImageDrawable(iconOf(context, layers, context.hasLightTheme))
+            val size = LinearLayout.LayoutParams(context.px(ICON_SIZE), context.px(ICON_SIZE))
+            size.marginStart = context.px(GAP)
             icons.addView(icon, size)
         }
         return view

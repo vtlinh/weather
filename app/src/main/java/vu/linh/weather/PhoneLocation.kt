@@ -63,9 +63,8 @@ class PhoneLocation(
         // Another app may have found the phone during that minute, so what GPS last said is read again.
         if (guess != null && isNearSure(guess)) return guess.named()
         val lastSure = store.sureSpot ?: return guess?.named()
-        // The last place can be a newer guess near where GPS was sure, and is kept then.
-        val isLastPlaceNewer = store.place?.let { isNearSure(it.spot) } == true && store.phonePlaceAt >= lastSure.at
-        return if (isLastPlaceNewer) null else lastSure.spot.named()
+        // The last place can be a newer guess, and is kept then.
+        return if (store.phonePlaceAt >= lastSure.at) null else lastSure.spot.named()
     }
 
     private fun isNearSure(spot: Spot): Boolean = store.sureSpot?.let { it.spot.metersTo(spot) < NEAR } ?: false
@@ -91,7 +90,7 @@ class PhoneLocation(
         return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
     }
 
-    private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(latitude, longitude)
+    private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(this)
 
     private fun guess(): Location? =
         listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
@@ -156,11 +155,7 @@ class PhoneLocation(
             null
         }
 
-    private val Place.spot get() = Spot(latitude, longitude)
-
     private fun Location.toSpot() = Spot(latitude, longitude)
-
-    private fun Spot.metersTo(other: Spot): Float = metersBetween(latitude, longitude, other.latitude, other.longitude)
 
     /** An older one may be from another city, which is worse than the place already saved. */
     private fun isRecent(location: Location): Boolean = age(location) < Duration.ofHours(1)

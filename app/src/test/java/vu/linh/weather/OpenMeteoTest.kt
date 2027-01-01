@@ -218,19 +218,6 @@ class OpenMeteoTest {
     }
 
     @Test
-    fun `reads a forecast an older version of the app fetched`() {
-        val json = JSONObject(sample("forecast.json"))
-        json.remove("hourly")
-        json.getJSONObject("current").apply {
-            remove("precipitation")
-            remove("cloud_cover")
-        }
-        val old = OpenMeteo.parseForecast(json.toString())
-        assertEquals(Condition.CLOUDY, old.condition)
-        assertEquals(emptyList<Hour>(), old.hoursFrom(SAMPLE_TIME, 6))
-    }
-
-    @Test
     fun `an old forecast moves on with the date until it runs out`() {
         val lastDay = weather.daysFrom(Instant.parse("2027-01-08T04:59:00Z"), 3)
         assertEquals(listOf(LocalDate.of(2027, 1, 7)), lastDay.map(Day::date))
@@ -300,12 +287,15 @@ class OpenMeteoTest {
     }
 
     @Test
-    fun `leaves out a sun that doesn't rise`() {
-        val json = JSONObject(sample("forecast.json"))
-        json.getJSONObject("daily").getJSONArray("sunrise").put(0, "1970-01-01T00:00")
-        json.getJSONObject("daily").getJSONArray("sunset").put(0, JSONObject.NULL)
-        val today = OpenMeteo.parseForecast(json.toString()).daysFrom(SAMPLE_TIME, 1).single()
-        assertEquals(null to null, today.sunrise to today.sunset)
+    fun `leaves out a sun that stays up or down all day`() {
+        for (midnight in listOf("2026-12-23T00:00", "2026-12-24T00:00")) {
+            val json = JSONObject(sample("forecast.json"))
+            val daily = json.getJSONObject("daily")
+            daily.getJSONArray("sunrise").put(0, "2026-12-23T00:00")
+            daily.getJSONArray("sunset").put(0, midnight)
+            val today = OpenMeteo.parseForecast(json.toString()).daysFrom(SAMPLE_TIME, 1).single()
+            assertEquals(null to null, today.sunrise to today.sunset)
+        }
     }
 
     private companion object {

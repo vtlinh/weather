@@ -47,7 +47,7 @@ class WeatherUpdaterTest {
     @Test
     fun `keeps the last forecast when a new one can't be fetched or read`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         assertFalse(WeatherUpdater.refresh(context) { throw IOException("offline") })
         assertFalse(WeatherUpdater.refresh(context) { "<html>Sign in to the Wi-Fi</html>" })
         assertEquals(SAMPLE_TIME, store.forecast?.fetchedAt)
@@ -56,7 +56,7 @@ class WeatherUpdaterTest {
     @Test
     fun `forgets the old city's weather when another is picked`() {
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME))
+        store.saveForecast(sampleForecast())
         store.pickCity(NEW_YORK)
         assertNotNull(store.forecast)
         store.pickCity(Place("Paris, France", 48.85, 2.35))
@@ -141,7 +141,7 @@ class WeatherUpdaterTest {
         store.saveForecast(FetchedForecast("Paris, France", sample("forecast.json"), SAMPLE_TIME, Condition.SNOW, "[]"))
         store.saveFavorite("Home", City(NEW_YORK, NEW_YORK.name))
         val home = store.favorites.single().id
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), SAMPLE_TIME), home)
+        store.saveForecast(sampleForecast(), home)
         val warnings = WeatherGov.parseWarnings(sample("us_warnings.json"))
         store.saveWarnings(NEW_YORK, warnings, home)
         store.stopFollowingPhone()
@@ -207,7 +207,7 @@ class WeatherUpdaterTest {
         assertEquals(Duration.ofHours(24).toMillis(), fetching.intervalMillis)
         RefreshJob.stop(context)
         store.pickCity(NEW_YORK)
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), Instant.now() - Duration.ofHours(1)))
+        store.saveForecast(sampleForecast(sample("forecast.json"), Instant.now() - Duration.ofHours(1)))
         RefreshJob.start(context)
         context.getSystemService(JobScheduler::class.java).cancel(jobs().single { !it.isPeriodic }.id)
         store.refreshEvery = Duration.ofHours(2)
@@ -230,12 +230,6 @@ class WeatherUpdaterTest {
             }
         assertFalse(refreshed)
         assertNotNull(store.forecast)
-    }
-
-    @Test
-    fun `an interval that is no longer offered becomes the next shorter one`() {
-        store.refreshEvery = Duration.ofHours(3)
-        assertEquals(Duration.ofHours(2), store.refreshEvery)
     }
 
     @Test
@@ -327,7 +321,7 @@ class WeatherUpdaterTest {
         assertEquals("no place", 0, jobsAt(now))
         store.pickCity(NEW_YORK)
         assertEquals("no weather", 1, jobsAt(now))
-        store.saveForecast(FetchedForecast(NEW_YORK.name, sample("forecast.json"), now))
+        store.saveForecast(sampleForecast(sample("forecast.json"), now))
         assertEquals(0, jobsAt(now + Duration.ofMinutes(70)))
         assertEquals(1, jobsAt(now + Duration.ofMinutes(80)))
         store.refreshEvery = Duration.ofHours(24)

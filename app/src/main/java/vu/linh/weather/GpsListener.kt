@@ -8,7 +8,6 @@ import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
 import android.location.LocationRequest
-import android.os.Build
 import java.time.Duration
 
 /**
@@ -20,19 +19,11 @@ class GpsListener : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val location = locationIn(intent) ?: return
+        val location = intent.parcelable<Location>(LocationManager.KEY_LOCATION_CHANGED) ?: return
         // One can still be on its way when the person turns following off.
         if (!WeatherStore(context).followsPhone) return
         if (PhoneLocation(context).believe(location)) RefreshJob.startNow(context)
     }
-
-    private fun locationIn(intent: Intent): Location? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED, Location::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(LocationManager.KEY_LOCATION_CHANGED)
-        }
 
     companion object {
         private val AT_MOST_EVERY = Duration.ofMinutes(10)

@@ -58,8 +58,6 @@
     <string name="add_favorite">Add a favorite</string>
     <string name="edit_favorite">Change this favorite</string>
     <string name="favorite_label">Name</string>
-    <!-- The name of the home that an older version saved. -->
-    <string name="home">Home</string>
     <string name="shown_when_away">When away, also show</string>
     <string name="none">Nothing</string>
     <string name="hides_only_place">Hide the name of my only place</string>

@@ -14,30 +14,15 @@
 
     <TextView
         android:id="@+id/day"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
+        style="@style/WidgetText"
         android:layout_weight="11"
-        android:autoSizeMaxTextSize="200dp"
-        android:autoSizeMinTextSize="5dp"
-        android:autoSizeTextType="uniform"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:maxLines="1"
         android:textColor="@color/widget_day"
         tools:text="Wed" />
 
     <TextView
         android:id="@+id/time"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
+        style="@style/WidgetText"
         android:layout_weight="15"
-        android:autoSizeMaxTextSize="200dp"
-        android:autoSizeMinTextSize="5dp"
-        android:autoSizeTextType="uniform"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:textColor="@color/widget_text"
         tools:text="3 PM" />
 
     <FrameLayout
@@ -49,15 +34,8 @@
 
     <TextView
         android:id="@+id/chance"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
+        style="@style/WidgetText"
         android:layout_weight="13"
-        android:autoSizeMaxTextSize="200dp"
-        android:autoSizeMinTextSize="5dp"
-        android:autoSizeTextType="uniform"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:maxLines="1"
         android:textColor="@color/widget_chance"
         android:visibility="gone"
         tools:text="☂ 40%" />
@@ -111,16 +89,8 @@
 
         <TextView
             android:id="@+id/temperatures"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
+            style="@style/WidgetText"
             android:layout_weight="16"
-            android:autoSizeMaxTextSize="200dp"
-            android:autoSizeMinTextSize="5dp"
-            android:autoSizeTextType="uniform"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/widget_text"
             tools:text="32°" />
     </LinearLayout>
 </LinearLayout>
