@@ -76,6 +76,7 @@ fun placeNameAt(
     get: (String) -> String,
     addressesAt: (Spot) -> List<Address>? = { addressesAt(context, it) },
 ): PlaceName? {
+    // Twice, because weak internet can lose an answer.
     val here = addressesAt(spot) ?: addressesAt(spot)
     placeName(here.orEmpty())?.let { return it }
     val fromWeb by lazy { nameFromWeb(context, spot, get) }

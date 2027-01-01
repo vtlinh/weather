@@ -67,10 +67,10 @@ class PhoneLocationTest {
         return PhoneLocation(context, get, askGps).find()?.spot
     }
 
-    /** As if GPS had last found the phone two hours ago. */
+    /** As if GPS had found the phone just long enough ago for it to be some towns away now. */
     private fun letTimePass() {
         val store = WeatherStore(context)
-        store.sureSpot = store.sureSpot!!.copy(at = Instant.now() - Duration.ofHours(2))
+        store.sureSpot = store.sureSpot!!.copy(at = Instant.now() - Duration.ofMinutes(11))
     }
 
     @Test
@@ -105,7 +105,7 @@ class PhoneLocationTest {
         val store = WeatherStore(context)
         store.followPhone()
         store.savePhonePlace(Place("Trenton, NJ", trenton.latitude, trenton.longitude))
-        store.sureSpot = SureSpot(newYork, Instant.now() - Duration.ofMinutes(1))
+        store.sureSpot = SureSpot(newYork, Instant.now() - Duration.ofMinutes(9))
         assertEquals("the last place", newYork, find(guess = null, gps = null))
         assertEquals("networks that have moved", newYork, find(guess = trenton, gps = null))
         assertEquals("the same city", newark, find(guess = newark, gps = null))

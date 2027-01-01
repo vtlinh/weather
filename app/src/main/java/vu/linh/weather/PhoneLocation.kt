@@ -176,7 +176,7 @@ class PhoneLocation(
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
 
-        /** In meters. Farther than to the other end of most cities, and than a car gets in [JUST_FOUND_FOR]. */
+        /** In meters. Farther than to the other end of most cities, and than most cars get in [JUST_FOUND_FOR]. */
         const val ELSEWHERE = 20_000f
 
         val JUST_FOUND_FOR: Duration = Duration.ofMinutes(10)
