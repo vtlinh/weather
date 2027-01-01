@@ -4,6 +4,14 @@ import SwiftUI
 import WidgetKit
 import notify
 
+/// Runs `work` again and again, also while a menu is open. To save power, it may be a little late.
+@MainActor
+func every(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) {
+    let timer = Timer(timeInterval: seconds, repeats: true) { _ in MainActor.assumeIsolated(work) }
+    timer.tolerance = seconds / 5
+    RunLoop.main.add(timer, forMode: .common)
+}
+
 /// Keeps the weather new, and tells all that shows it.
 @MainActor
 final class Model: NSObject, ObservableObject {
@@ -22,8 +30,10 @@ final class Model: NSObject, ObservableObject {
     /// How the last thing the person asked for went.
     @Published var status: String?
 
-    /// What asks the internet, one after the other.
-    private let queue = DispatchQueue(label: "vu.linh.weather", qos: .utility)
+    /// What asks the internet, each kind one after the other. Apart, because warnings can take minutes.
+    private let refreshes = DispatchQueue(label: "vu.linh.weather.refreshes", qos: .utility)
+    private let warnings = DispatchQueue(label: "vu.linh.weather.warnings", qos: .utility)
+    private let searches = DispatchQueue(label: "vu.linh.weather.searches", qos: .userInitiated)
     private let network = NWPathMonitor()
     private let locations = CLLocationManager()
 
@@ -42,27 +52,25 @@ final class Model: NSObject, ObservableObject {
             Task { @MainActor in self.wakeUp() }
         }
         network.start(queue: .main)
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { _ in Task { @MainActor in self.wakeUp() } }
+        on(NSWorkspace.didWakeNotification) { self.wakeUp() }
+        // Whether things may move is one of these.
+        on(NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) { self.version += 1 }
         var token: Int32 = 0
-        notify_register_dispatch("vu.linh.weather.changed", &token, .main) { _ in
+        notify_register_dispatch(clickedInWidget, &token, .main) { _ in
             Task { @MainActor in self.version += 1 }
         }
-        // Whether things may move is one of these.
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
-        ) { _ in Task { @MainActor in self.version += 1 } }
-        // The hour, or how old the weather is, may be another one.
-        let timer = Timer(timeInterval: 60, repeats: true) { _ in
-            Task { @MainActor in
-                self.version += 1
-                SettingsFile.shared.read()
-                self.refreshIfDue()
-            }
+        every(60) {
+            // The hour, or how old the weather is, may be another one.
+            self.version += 1
+            SettingsFile.shared.read()
+            self.refreshIfDue()
         }
-        timer.tolerance = 10
-        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func on(_ event: Notification.Name, _ work: @escaping @MainActor () -> Void) {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: event, object: nil, queue: .main) { _ in
+            Task { @MainActor in work() }
+        }
     }
 
     private func wakeUp() {
@@ -122,8 +130,13 @@ final class Model: NSObject, ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// Nil when it could not be searched.
+    func search(_ text: String, then show: @escaping @MainActor ([City]?) -> Void) {
+        run(on: searches, { weather.search(text: text) }, then: show)
+    }
+
     /// Runs `work` away from what the person sees, and then `show` with its result.
-    func run<T>(_ work: @escaping () -> T, then show: @escaping @MainActor (T) -> Void) {
+    private func run<T>(on queue: DispatchQueue, _ work: @escaping () -> T, then show: @escaping @MainActor (T) -> Void) {
         queue.async {
             let result = work()
             Task { @MainActor in show(result) }
@@ -132,9 +145,10 @@ final class Model: NSObject, ObservableObject {
 
     func refreshIfDue() {
         guard !isRefreshing && weather.isRefreshDue && Date() >= retryAt else { return }
-        locate()
         // Without a place there is nothing to refresh yet.
         if weather.hasPlace { refresh() }
+        // Last, because a refresh takes away what was said before.
+        locate()
     }
 
     /// With `isAsked`, says how it went.
@@ -142,7 +156,7 @@ final class Model: NSObject, ObservableObject {
         guard !isRefreshing else { return }
         isRefreshing = true
         status = nil
-        run({ weather.refreshWeather() }) { isRefreshed in
+        run(on: refreshes, { weather.refreshWeather() }) { isRefreshed in
             self.isRefreshing = false
             self.retryAt = isRefreshed ? .distantPast : Date() + Self.retryAfter
             if isAsked { self.status = weather.text(name: isRefreshed ? "weather_refreshed" : "showing_saved_weather") }
@@ -153,7 +167,7 @@ final class Model: NSObject, ObservableObject {
 
     private func showNewWeather() {
         changed()
-        run({ weather.refreshWarnings() }) { self.changed() }
+        run(on: warnings, { weather.refreshWarnings() }) { self.changed() }
     }
 
     /// After the person changed a setting or a place.
@@ -174,17 +188,6 @@ final class Model: NSObject, ObservableObject {
 
 // Where the Mac is.
 extension Model: CLLocationManagerDelegate {
-    func followLocation() {
-        weather.followLocation()
-        changedByPerson()
-        locate()
-    }
-
-    func stopFollowingLocation() {
-        weather.stopFollowingLocation()
-        changedByPerson()
-    }
-
     private func locate() {
         guard weather.followsLocation else { return }
         switch locations.authorizationStatus {
@@ -205,7 +208,7 @@ extension Model: CLLocationManagerDelegate {
         Task { @MainActor in
             // Turned off meanwhile.
             guard weather.followsLocation else { return }
-            self.run({ weather.moveTo(latitude: place.latitude, longitude: place.longitude) }) { _ in
+            self.run(on: self.refreshes, { weather.moveTo(latitude: place.latitude, longitude: place.longitude) }) {
                 self.showNewWeather()
             }
         }

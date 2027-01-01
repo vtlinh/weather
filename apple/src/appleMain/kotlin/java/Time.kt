@@ -5,10 +5,10 @@ package java.time
 
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format.DateTimeComponents
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
-import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -97,9 +97,9 @@ data class ZoneId(
     internal val value: TimeZone,
 ) {
     companion object {
-        fun of(id: String) = read { ZoneId(TimeZone.of(id)) }
+        fun of(id: String) = read { ZoneId(TimeZoneContext.System.get(id)) }
 
-        fun systemDefault() = ZoneId(TimeZone.currentSystemDefault())
+        fun systemDefault() = ZoneId(TimeZoneContext.System.currentTimeZone())
     }
 }
 
@@ -212,7 +212,8 @@ data class LocalDateTime(
         return toLocalDate().atTime(hour, 0)
     }
 
-    fun atZone(zone: ZoneId) = ZonedDateTime(this, zone, Instant(value.toInstant(zone.value)))
+    fun atZone(zone: ZoneId) =
+        ZonedDateTime(this, zone, Instant(value.toInstant(zone.value, TransitionHandler.USE_OFFSET_BEFORE)))
 
     companion object {
         fun parse(text: String) = read { LocalDateTime(KotlinDateTime.parse(text)) }

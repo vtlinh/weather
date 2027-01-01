@@ -125,10 +125,7 @@ private class ColorDrawable(
     override fun drawPlain(canvas: Canvas) =
         canvas.drawPath(
             Path().apply { addRoundRect(bounds, 0f) },
-            Paint().also {
-                it.color =
-                    color
-            },
+            Paint().also { it.color = color },
         )
 }
 
@@ -279,15 +276,18 @@ private fun Resources.gradientOf(gradient: Element): Gradient {
         if (stops.isEmpty()) {
             gradient.ownColors(this)
         } else {
-            stops.map { colorOf(it.android("color")) } to stops.map { it.android("offset").toFloat() }
+            Pair(
+                stops.map { colorOf(it.android("color")) }.toIntArray(),
+                stops.map { it.android("offset").toFloat() }.toFloatArray(),
+            )
         }
     return if (gradient.android("type") == "radial") {
         RadialGradient(
             number("centerX"),
             number("centerY"),
             number("gradientRadius"),
-            colors.toIntArray(),
-            positions.toFloatArray(),
+            colors,
+            positions,
         )
     } else {
         LinearGradient(
@@ -295,17 +295,17 @@ private fun Resources.gradientOf(gradient: Element): Gradient {
             number("startY"),
             number("endX"),
             number("endY"),
-            colors.toIntArray(),
-            positions.toFloatArray(),
+            colors,
+            positions,
             Shader.TileMode.CLAMP,
         )
     }
 }
 
 /** From the start, over a center if there is one, to the end. */
-private fun Element.ownColors(resources: Resources): Pair<List<Int>, List<Float>> {
+private fun Element.ownColors(resources: Resources): Pair<IntArray, FloatArray> {
     val colors = listOf("startColor", "centerColor", "endColor").map(::android).filter(String::isNotEmpty)
-    return colors.map(resources::colorOf) to List(colors.size) { it / (colors.size - 1f) }
+    return colors.map(resources::colorOf).toIntArray() to FloatArray(colors.size) { it / (colors.size - 1f) }
 }
 
 private class ShapeDrawable(
@@ -363,8 +363,8 @@ private class ShapeDrawable(
                 bounds.left + bounds.width * gradient.android("centerX").toFloat(),
                 bounds.top + bounds.height * gradient.android("centerY").toFloat(),
                 minOf(bounds.width, bounds.height) * radius.removeSuffix("%p").toFloat() / 100,
-                colors.toIntArray(),
-                positions.toFloatArray(),
+                colors,
+                positions,
             )
         }
         val (endX, endY) =
@@ -379,8 +379,8 @@ private class ShapeDrawable(
             bounds.top,
             endX,
             endY,
-            colors.toIntArray(),
-            positions.toFloatArray(),
+            colors,
+            positions,
             Shader.TileMode.CLAMP,
         )
     }
@@ -427,7 +427,7 @@ internal class PictureReader(
         isRepeated: Boolean = false,
     ): Drawable {
         val drawn = File(folder, "drawable/$name.xml")
-        if (drawn.exists()) return drawableOf(parseXml(drawn.readText()))
+        if (drawn.exists()) return drawableOf(parseXml(drawn))
         val (file, sharpness) =
             SHARPNESS.firstNotNullOf { (qualifier, sharpness) ->
                 listOf("webp", "png")
@@ -468,17 +468,13 @@ internal class PictureReader(
                 .first()
                 .children
                 .single()
-        if (first.tagName !=
-            "color"
-        ) {
-            return LevelListDrawable(root, drawableOf(first)) { it.android("alpha").toDouble() }
-        }
 
         fun colorOf(item: Element) = resources.colorOf(item.android("color"))
-        return LevelListDrawable(
-            root,
-            ColorDrawable(colorOf(first) or Color.BLACK),
-        ) { Color.alpha(colorOf(it)) / 255.0 }
+        return if (first.tagName == "color") {
+            LevelListDrawable(root, ColorDrawable(colorOf(first) or Color.BLACK)) { Color.alpha(colorOf(it)) / 255.0 }
+        } else {
+            LevelListDrawable(root, drawableOf(first)) { it.android("alpha").toDouble() }
+        }
     }
 
     private companion object {
@@ -486,8 +482,6 @@ internal class PictureReader(
         val SHARPNESS = listOf("xxxhdpi" to 4f, "xxhdpi" to 3f, "xhdpi" to 2f, "mdpi" to 1f)
     }
 }
-
-private fun Element.android(name: String): String = getAttribute("android:$name")
 
 /** How large the picture is that is there again and again, if it is such a one. */
 internal fun Drawable.tileOrNull(): RectF? =

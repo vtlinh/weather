@@ -15,6 +15,7 @@ typealias Picture = Shared.Picture
 typealias Release = Shared.Release
 typealias SettingsRow = Shared.SettingsRow
 typealias SettingsSection = Shared.SettingsSection
+typealias Start = Shared.Start
 typealias WeatherApp = Shared.WeatherApp
 
 /// All the logic and drawing, in Kotlin. The app and its widget each have one, and share its folder.
@@ -24,35 +25,13 @@ let weather = WeatherApp(
     resources: Bundle.main.resourcePath! + "/res"
 )
 
-/// The first day and hour in view, counted from today and from the next hour.
-struct Start: Codable {
-    var day = 0
-    var hour = 0
+/// What the Finder shows the app as.
+let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String
 
-    init() {}
+/// What a click in the desktop's widget posts, to tell the app.
+let clickedInWidget = "vu.linh.weather.changed"
 
-    /// Nil when this isn't what an arrow does: "turn/2/0".
-    init?(action: String) {
-        let parts = action.split(separator: "/")
-        guard parts.count == 3, parts[0] == "turn", let day = Int(parts[1]), let hour = Int(parts[2]) else { return nil }
-        self.day = day
-        self.hour = hour
-    }
-}
-
-extension WeatherApp {
-    func picture(
-        at time: Foundation.Date = Foundation.Date(), size: CGSize, scale: CGFloat, isNight: Bool, start: Start = Start(), part: Part = .all
-    ) -> Picture {
-        draw(
-            time: time.timeIntervalSince1970,
-            width: size.width,
-            height: size.height,
-            scale: scale,
-            isNight: isNight,
-            firstDay: Int32(start.day),
-            firstHour: Int32(start.hour),
-            part: part
-        )
-    }
+extension Start {
+    /// With today and the next hour.
+    static let now = Start(day: 0, hour: 0)
 }

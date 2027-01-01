@@ -6,7 +6,6 @@ struct SettingsView: View {
     @StateObject private var updates = Updates()
     @State private var showsReleases = false
     @AppStorage("showsInMenuBar") private var showsInMenuBar = true
-    @State private var opensAtLogin = SettingsFile.shared.opensAtLogin
 
     var body: some View {
         // Read again whenever anything changes, because one setting can hide another.
@@ -24,8 +23,8 @@ struct SettingsView: View {
                 }
                 Section {
                     if model.hasWidget == true { Toggle("Show in menu bar", isOn: $showsInMenuBar) }
-                    Toggle("Open at login", isOn: $opensAtLogin)
-                        .onChange(of: opensAtLogin) { _, isOn in openAtLogin(isOn) }
+                    // The person can also change it in System Settings.
+                    Toggle("Open at login", isOn: Binding(get: { SettingsFile.shared.opensAtLogin }, set: { openAtLogin($0) }))
                     LabeledContent(updates.installedText) {
                         if let action = updates.actionText {
                             Button(action, action: updates.install).disabled(updates.isInstalling)
@@ -48,9 +47,9 @@ struct SettingsView: View {
     private func openAtLogin(_ isOn: Bool) {
         do {
             try SettingsFile.shared.open(atLogin: isOn)
-            SettingsFile.shared.write()
+            model.changedByPerson()
         } catch {
-            opensAtLogin = SettingsFile.shared.opensAtLogin
+            model.status = error.localizedDescription
         }
     }
 }
@@ -109,7 +108,10 @@ private struct RowView: View {
                 row.label,
                 isOn: Binding(
                     get: { weather.followsLocation },
-                    set: { $0 ? model.followLocation() : model.stopFollowingLocation() }
+                    set: {
+                        $0 ? weather.followLocation() : weather.stopFollowingLocation()
+                        model.changedByPerson()
+                    }
                 )
             )
         case Control.searchPlace:
@@ -182,7 +184,7 @@ private struct PlaceSearch: View {
         guard !asked.isEmpty else { return }
         problem = weather.text(name: "searching")
         found = []
-        Model.shared.run({ weather.search(text: asked) }) { cities in
+        Model.shared.search(asked) { cities in
             found = cities ?? []
             problem = cities == nil ? weather.text(name: "search_failed")
                 : found.isEmpty ? weather.text(name: "nothing_found") : nil

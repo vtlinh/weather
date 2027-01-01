@@ -38,7 +38,23 @@ internal class Room(
 }
 
 /** From side to side or from top to bottom: what Android's layouts treat in the same way in both directions. */
-internal enum class Axis { X, Y }
+internal enum class Axis(
+    /** How the names of attributes end that are about this direction, or its beginning or end. */
+    val size: String,
+    val both: String,
+    val start: String,
+    val end: String,
+) {
+    X("width", "Horizontal", "Start", "End"),
+    Y("height", "Vertical", "Top", "Bottom"),
+    ;
+
+    /** How much of the [room] that is left over goes before what has this [gravity]. */
+    fun before(
+        gravity: Int,
+        room: Float,
+    ) = if (this == X) Gravity.before(gravity, room) else Gravity.above(gravity, room)
+}
 
 /**
  * A view of a layout, which it reads, sizes and draws as Android does. It knows only what the widget's layouts use, and
@@ -65,9 +81,7 @@ internal class ViewNode(
     var rotation = 0f
     var tint: Int? = null
     var description =
-        attribute(
-            "contentDescription",
-        )?.let(resources::numberOf)?.takeIf { it != 0 }?.let(resources::textOf)
+        attribute("contentDescription")?.let(resources::numberOf)?.takeIf { it != 0 }?.let(resources::textOf)
     var click: String? = null
     var image: Drawable? = pictureOf("src")
     private val background = pictureOf("background")
@@ -98,37 +112,16 @@ internal class ViewNode(
     private fun pixels(vararg names: String): Float =
         names.firstNotNullOfOrNull(::attribute)?.let { resources.sizeOf(it) * density } ?: 0f
 
-    private fun paddingBefore(axis: Axis) =
-        if (axis == Axis.X) {
-            pixels("paddingStart", "paddingLeft", "paddingHorizontal", "padding")
-        } else {
-            pixels("paddingTop", "paddingVertical", "padding")
-        }
+    private fun paddingBefore(axis: Axis) = pixels("padding${axis.start}", "padding${axis.both}", "padding")
 
     private fun paddingOf(axis: Axis) =
-        paddingBefore(axis) +
-            if (axis == Axis.X) {
-                pixels("paddingEnd", "paddingRight", "paddingHorizontal", "padding")
-            } else {
-                pixels("paddingBottom", "paddingVertical", "padding")
-            }
+        paddingBefore(axis) + pixels("padding${axis.end}", "padding${axis.both}", "padding")
 
-    private fun marginBefore(axis: Axis) =
-        if (axis == Axis.X) {
-            pixels("layout_marginStart", "layout_marginLeft")
-        } else {
-            pixels("layout_marginTop")
-        }
+    private fun marginBefore(axis: Axis) = pixels("layout_margin${axis.start}")
 
-    private fun marginOf(axis: Axis) =
-        marginBefore(axis) +
-            if (axis == Axis.X) {
-                pixels("layout_marginEnd", "layout_marginRight")
-            } else {
-                pixels("layout_marginBottom")
-            }
+    private fun marginOf(axis: Axis) = marginBefore(axis) + pixels("layout_margin${axis.end}")
 
-    private fun wanted(axis: Axis) = checkNotNull(attribute(if (axis == Axis.X) "layout_width" else "layout_height"))
+    private fun wanted(axis: Axis) = checkNotNull(attribute("layout_${axis.size}"))
 
     private fun sizeOf(axis: Axis) = if (axis == Axis.X) width else height
 
@@ -198,15 +191,11 @@ internal class ViewNode(
         fun ViewNode.isOnlyShare() = weight > 0 && along.isExact && wanted(axis) == "0dp"
         var used = shown.sumOf { it.marginOf(axis).toDouble() }.toFloat()
         for (child in shown.filterNot { it.isOnlyShare() }) {
-            val hasShare = child.weight > 0 && child.wanted(axis) == "0dp"
             // One that shares may be larger than its room at first, because what is missing is shared out below.
             val left = if (shown.any { it.weight > 0 }) inside.size else max(0f, inside.size - used)
             val room =
-                if (hasShare) {
-                    Room(
-                        left,
-                        isExact = false,
-                    )
+                if (child.weight > 0 && child.wanted(axis) == "0dp") {
+                    Room(left, isExact = false)
                 } else {
                     child.roomIn(Room(left + child.marginOf(axis), true), axis)
                 }
@@ -224,17 +213,12 @@ internal class ViewNode(
             val room = Room(max(0f, before + share), isExact = true)
             child.measureIn(axis, room, child.roomIn(insideAcross, otherAxis))
         }
-        val acrossSize =
-            if (across.isExact) {
-                across.size
-            } else {
-                // Those that want to be as large as this one don't say how large that is.
-                val wraps = shown.filter { it.wanted(otherAxis) != "match_parent" }.ifEmpty { shown }
-                across.fit(
-                    (wraps.maxOfOrNull { it.sizeOf(otherAxis) + it.marginOf(otherAxis) } ?: 0f) + paddingOf(otherAxis),
-                )
-            }
+        var acrossSize = across.size
         if (!across.isExact) {
+            // Those that want to be as large as this one don't say how large that is.
+            val wraps = shown.filter { it.wanted(otherAxis) != "match_parent" }.ifEmpty { shown }
+            val largest = wraps.maxOfOrNull { it.sizeOf(otherAxis) + it.marginOf(otherAxis) } ?: 0f
+            acrossSize = across.fit(largest + paddingOf(otherAxis))
             val exact = Room(acrossSize - paddingOf(otherAxis), isExact = true)
             for (child in shown.filter { it.wanted(otherAxis) == "match_parent" }) {
                 child.measureIn(axis, Room(child.sizeOf(axis), isExact = true), child.roomIn(exact, otherAxis))
@@ -245,26 +229,23 @@ internal class ViewNode(
 
         val filled = shown.sumOf { (it.sizeOf(axis) + it.marginOf(axis)).toDouble() }.toFloat()
         val room = size - paddingOf(axis) - filled
-        var at =
-            paddingBefore(axis) + if (axis == Axis.X) Gravity.before(gravity, room) else Gravity.above(gravity, room)
+        var at = paddingBefore(axis) + axis.before(gravity, room)
         for (child in shown) {
             child.setPlace(axis, at + child.marginBefore(axis))
             at += child.sizeOf(axis) + child.marginOf(axis)
             val itsGravity = if (child.layoutGravity != 0) child.layoutGravity else gravity
-            child.placeAcross(otherAxis, acrossSize, paddingBefore(otherAxis), paddingOf(otherAxis), itsGravity)
+            placeAcross(otherAxis, child, itsGravity)
         }
     }
 
+    /** Places the [child] in this view by its [gravity], whatever else is there. */
     private fun placeAcross(
         axis: Axis,
-        size: Float,
-        paddingBefore: Float,
-        padding: Float,
+        child: ViewNode,
         gravity: Int,
     ) {
-        val room = size - padding - sizeOf(axis) - marginOf(axis)
-        val before = if (axis == Axis.X) Gravity.before(gravity, room) else Gravity.above(gravity, room)
-        setPlace(axis, paddingBefore + marginBefore(axis) + before)
+        val room = sizeOf(axis) - paddingOf(axis) - child.sizeOf(axis) - child.marginOf(axis)
+        child.setPlace(axis, paddingBefore(axis) + child.marginBefore(axis) + axis.before(gravity, room))
     }
 
     /** All children on top of each other. */
@@ -285,9 +266,7 @@ internal class ViewNode(
             setSize(axis, room.fit(largest + paddingOf(axis)))
         }
         for (child in shownChildren) {
-            for (axis in Axis.entries) {
-                child.placeAcross(axis, sizeOf(axis), paddingBefore(axis), paddingOf(axis), child.layoutGravity)
-            }
+            for (axis in Axis.entries) placeAcross(axis, child, child.layoutGravity)
         }
     }
 
@@ -396,11 +375,7 @@ internal class ViewNode(
         get() = isShown && (moving != null || animation != null || children.any { it.hasMoving })
 
     /** This view as pictures from back to front, of which some move. */
-    fun layers(): List<Layer> =
-        Layers(density)
-            .also { layers ->
-                addTo(layers, layers.stillPicture(place()), true)
-            }.toList()
+    fun layers(): List<Layer> = Layers(density).also { addTo(it, it.stillPicture(place()), isCut = true) }.toList()
 
     private fun place(
         left: Float = 0f,

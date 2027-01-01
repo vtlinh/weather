@@ -37,18 +37,17 @@ class SettingsSection(
     val rows: List<SettingsRow>,
 )
 
+internal fun allSettings(
+    context: Context,
+    store: WeatherStore,
+): List<Setting> = Setting.allOf(context, store) + Setting.shownWhenAway(context, store)
+
 /** Reads the Android app's settings screen, so that the Mac shows the same settings with the same texts in the same order. */
 internal class SettingsForm(
     private val context: Context,
     private val store: WeatherStore,
 ) {
-    private val settings =
-        (
-            Setting.allOf(
-                context,
-                store,
-            ) + Setting.shownWhenAway(context, store)
-        ).associateBy(Setting::id)
+    private val settings = allSettings(context, store).associateBy(Setting::id)
     private val sections = mutableListOf<Pair<String, MutableList<SettingsRow>>>()
 
     /** The last text above or beside a control is what it is about. */
@@ -60,18 +59,17 @@ internal class SettingsForm(
     }
 
     private fun read(element: Element) {
-        val text = element.getAttribute("android:text").ifEmpty { null }?.let(context.resources::numberOf)
-        if (text != null) label = context.getString(text)
+        element.numberIn("text")?.let { label = context.getString(it) }
         if (element.getAttribute("style") == "@style/Heading") sections += label to mutableListOf()
-        val id = element.getAttribute("android:id").ifEmpty { null }?.let(context.resources::numberOf)
-        sections.lastOrNull()?.second?.addAll(rowsOf(id))
+        element.numberIn("id")?.let { sections.lastOrNull()?.second?.addAll(rowsOf(it)) }
         element.children.forEach(::read)
     }
 
-    private fun rowsOf(id: Int?): List<SettingsRow> =
-        when (id) {
-            null -> emptyList()
+    private fun Element.numberIn(attribute: String): Int? =
+        android(attribute).ifEmpty { null }?.let(context.resources::numberOf)
 
+    private fun rowsOf(id: Int): List<SettingsRow> =
+        when (id) {
             // Only an Android widget has a clock, and a menu that opens when it is held down.
             R.id.clock_place, R.id.clock_style, R.id.hold_for_settings -> emptyList()
 

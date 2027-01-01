@@ -1,16 +1,15 @@
-@file:Suppress("PackageDirectoryMismatch", "CAST_NEVER_SUCCEEDS")
+@file:Suppress("PackageDirectoryMismatch")
 
 package org.w3c.dom
 
 import org.xml.sax.SAXException
 import platform.Foundation.NSData
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSXMLParser
 import platform.Foundation.NSXMLParserDelegateProtocol
-import platform.Foundation.create
-import platform.Foundation.dataUsingEncoding
 import platform.darwin.NSObject
+import java.io.File
+import java.io.toData
+import java.io.toText
 
 class Element internal constructor(
     /** As written, with the namespace's short name. */
@@ -24,6 +23,9 @@ class Element internal constructor(
 
     /** Empty when it isn't there. */
     fun getAttribute(name: String): String = attributes[name].orEmpty()
+
+    /** One that Android gives a meaning to, as all of its own files do. */
+    internal fun android(name: String): String = getAttribute("android:$name")
 
     @Suppress("UNUSED_PARAMETER")
     fun getElementsByTagNameNS(
@@ -51,11 +53,13 @@ internal fun parseXml(xml: String): Element {
     val reader = ElementReader()
     // It may still name the encoding from before it became a text.
     val text = xml.replaceFirst(Regex("^\\s*<\\?xml.*?\\?>"), "")
-    val parser = NSXMLParser(checkNotNull((text as NSString).dataUsingEncoding(NSUTF8StringEncoding)))
+    val parser = NSXMLParser(text.toData())
     parser.delegate = reader
     if (!parser.parse()) throw SAXException(parser.parserError?.localizedDescription)
     return reader.root ?: throw SAXException("Empty")
 }
+
+internal fun parseXml(file: File): Element = parseXml(file.readText())
 
 private class ElementReader :
     NSObject(),
@@ -96,7 +100,7 @@ private class ElementReader :
         parser: NSXMLParser,
         foundCDATA: NSData,
     ) {
-        val text = NSString.create(foundCDATA, NSUTF8StringEncoding)?.toString().orEmpty()
+        val text = foundCDATA.toText()
         open.forEach { it.addText(text) }
     }
 }

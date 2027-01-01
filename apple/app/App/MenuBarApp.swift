@@ -5,7 +5,7 @@ import SwiftUI
 @main
 @MainActor
 final class MenuBarApp: NSObject, NSApplicationDelegate {
-    /// Held here, because the application itself only holds it weakly.
+    /// Held here for good, because the application itself only holds it weakly.
     private static let delegate = MenuBarApp()
 
     static func main() {
@@ -14,7 +14,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
     }
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private lazy var panel = WidgetPanel { [weak self] in self?.showSettings() }
+    private lazy var panel = WidgetPanel { [unowned self] in showSettings() }
     private var window: NSWindow?
     private var changes: [Any] = []
 
@@ -26,17 +26,17 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         button.action = #selector(clicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         changes = [
-            Model.shared.$version.sink { [weak self] _ in
+            Model.shared.$version.sink { [unowned self] _ in
                 // Once it has changed, not just before.
-                DispatchQueue.main.async { self?.showSummary() }
+                DispatchQueue.main.async { self.showSummary() }
             },
             // The menu bar is dark or light by the wallpaper below it.
-            button.observe(\.effectiveAppearance) { [weak self] _, _ in
-                DispatchQueue.main.async { self?.showSummary() }
+            button.observe(\.effectiveAppearance) { [unowned self] _, _ in
+                DispatchQueue.main.async { self.showSummary() }
             },
             // Without a widget either, nothing would be left of the app.
             UserDefaults.standard.publisher(for: \.showsInMenuBar).combineLatest(Model.shared.$hasWidget)
-                .sink { [weak self] isWanted, hasWidget in self?.item.isVisible = isWanted || hasWidget == false },
+                .sink { [unowned self] isWanted, hasWidget in item.isVisible = isWanted || hasWidget == false },
         ]
         Model.shared.start()
         SettingsFile.shared.start()
@@ -44,24 +44,16 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         // Else someone who opens the app would see nothing of it.
         if !wasOpenedByLogin {
             changes.append(
-                Model.shared.$hasWidget.compactMap { $0 }.first().receive(on: DispatchQueue.main).sink { [weak self] _ in
-                    if self?.item.isVisible == false { self?.showSettings() }
+                Model.shared.$hasWidget.compactMap { $0 }.first().receive(on: DispatchQueue.main).sink { [unowned self] _ in
+                    if !item.isVisible { showSettings() }
                 }
             )
         }
-        lookForWidget()
-    }
-
-    private func lookForWidget() {
         Model.shared.lookForWidget()
-        let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                let mayHide = !UserDefaults.standard.showsInMenuBar
-                if mayHide || self?.window?.isVisible == true { Model.shared.lookForWidget() }
-            }
+        every(10) { [unowned self] in
+            let isHidden = !UserDefaults.standard.showsInMenuBar
+            if isHidden || window?.isVisible == true { Model.shared.lookForWidget() }
         }
-        timer.tolerance = 2
-        RunLoop.main.add(timer, forMode: .common)
     }
 
     /// Only while the app starts.
@@ -94,8 +86,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
 
     private func showSummary() {
         let button = item.button!
-        let isNight = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let summary = weather.summary(time: Date().timeIntervalSince1970, isNight: isNight)
+        let summary = weather.summary(time: Date().timeIntervalSince1970, isNight: button.effectiveAppearance.isDark)
         let image = summary.flatMap { NSImage(data: $0.icon) }
             ?? NSImage(systemSymbolName: "cloud.sun", accessibilityDescription: nil)!
         if summary != nil { image.size = NSSize(width: 20, height: 20) }
@@ -130,7 +121,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         panel.close()
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            window.title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as! String
+            window.title = appName
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.isReleasedWhenClosed = false
             window.center()

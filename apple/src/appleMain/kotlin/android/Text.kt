@@ -18,7 +18,6 @@ import platform.CoreFoundation.CFRetain
 import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreGraphics.CGAffineTransformMakeScale
-import platform.CoreGraphics.CGContextSetRGBFillColor
 import platform.CoreGraphics.CGContextSetTextMatrix
 import platform.CoreGraphics.CGContextSetTextPosition
 import platform.CoreText.CTFontCopyFontDescriptor
@@ -93,8 +92,7 @@ internal class TextLine(
     ) {
         val shadow = (text as? Spanned)?.spans?.firstNotNullOfOrNull { it.span as? TextAppearanceSpan }
         val draw = {
-            val parts = listOf(16, 8, 0, 24).map { (color ushr it and 0xFF) / 255.0 }
-            CGContextSetRGBFillColor(canvas.context, parts[0], parts[1], parts[2], parts[3])
+            canvas.setFill(color)
             // Apple's letters stand the other way up.
             CGContextSetTextMatrix(canvas.context, CGAffineTransformMakeScale(1.0, -1.0))
             CGContextSetTextPosition(canvas.context, x.toDouble(), baseline.toDouble())

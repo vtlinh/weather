@@ -30,13 +30,7 @@ abstract class WriteResourceNumbers : DefaultTask() {
             type: String,
             name: String,
         ) = names.getOrPut(type) { sortedSetOf() }.add(name)
-        val folders =
-            resources
-                .get()
-                .asFile
-                .listFiles()
-                .orEmpty()
-        for (file in folders.flatMap { it.listFiles().orEmpty().toList() }) {
+        for (file in resources.asFileTree) {
             val type = file.parentFile.name.substringBefore("-")
             if (type != "values") add(type, file.name.substringBefore("."))
             if (type != "values" && type != "layout") continue
