@@ -67,6 +67,12 @@ class PhoneLocationTest {
         return PhoneLocation(context, get, askGps).find()?.spot
     }
 
+    /** As if GPS had last found the phone two hours ago. */
+    private fun letTimePass() {
+        val store = WeatherStore(context)
+        store.sureSpot = store.sureSpot!!.copy(at = Instant.now() - Duration.ofHours(2))
+    }
+
     @Test
     fun `believes GPS rather than Wi-Fi networks that have moved`() {
         assertEquals("until GPS says otherwise", london, find(guess = london, gps = null))
@@ -87,9 +93,24 @@ class PhoneLocationTest {
         val trenton = Spot(40.22, -74.76)
         val philadelphia = Spot(39.95, -75.17)
         find(guess = newYork, gps = newYork)
+        letTimePass()
         assertEquals(trenton, find(guess = trenton, gps = null))
         assertEquals("near there, but not near New York", newYork, find(guess = philadelphia, gps = null))
         assertEquals(1, gpsAsked)
+    }
+
+    @Test
+    fun `believes what GPS just said rather than a guess some towns away`() {
+        val trenton = Spot(40.22, -74.76)
+        val store = WeatherStore(context)
+        store.followPhone()
+        store.savePhonePlace(Place("Trenton, NJ", trenton.latitude, trenton.longitude))
+        store.sureSpot = SureSpot(newYork, Instant.now() - Duration.ofMinutes(1))
+        assertEquals("the last place", newYork, find(guess = null, gps = null))
+        assertEquals("networks that have moved", newYork, find(guess = trenton, gps = null))
+        assertEquals("the same city", newark, find(guess = newark, gps = null))
+        letTimePass()
+        assertEquals("time enough to get there", trenton, find(guess = trenton, gps = null))
     }
 
     @Test
@@ -107,6 +128,7 @@ class PhoneLocationTest {
         val store = WeatherStore(context)
         store.followPhone()
         find(guess = newYork, gps = newYork)
+        letTimePass()
         assertEquals(trenton, find(guess = trenton, gps = null))
         store.savePhonePlace(Place("Trenton, NJ", trenton.latitude, trenton.longitude))
         assertNull("nothing newer", find(guess = null, gps = null))
@@ -261,6 +283,10 @@ class PhoneLocationTest {
         assertEquals(newark, store.sureSpot?.spot)
         assertEquals("near enough for the next turn", 0, jobs.allPendingJobs.size)
         // More than it takes until the next one is wanted.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(11))
+        hear(Spot(40.71, -73.7))
+        assertEquals("too far for the same weather", 1, jobs.allPendingJobs.size)
+        jobs.cancelAll()
         ShadowSystemClock.advanceBy(Duration.ofMinutes(11))
         hear(london)
         assertEquals(1, jobs.allPendingJobs.size)

@@ -106,10 +106,10 @@ class PlaceNameTest {
         var atSea = """{"locality":"Atlantic Ocean"}"""
 
         fun nameWith(photon: () -> String) =
-            placeNameAt(context, spot) { url ->
+            placeNameAt(context, spot, get = { url ->
                 asked += url
                 if ("photon" in url) photon() else atSea
-            }
+            })
         assertEquals(PlaceName("Marinha Grande, Portugal", "PT"), nameWith { town })
         val url = "https://photon.komoot.io/reverse?lat=40.00&lon=-9.47&radius=80&layer=city&limit=10&lang=en"
         assertEquals(url, asked.last())
@@ -118,6 +118,28 @@ class PlaceNameTest {
         assertEquals("no answer in JSON", "At sea", nameWith { "busy" }?.text)
         atSea = """{"city":"Nazaré","countryName":"Portugal","countryCode":"PT"}"""
         assertEquals("its own city", "Nazaré, Portugal", nameWith { town }?.text)
+    }
+
+    @Test
+    fun `never names a town around the phone when only the answer about its own place failed`() {
+        val spot = Spot(40.0, -9.0)
+        val inLeiria = address("Leiria", "Leiria").apply { countryName = "Portugal" }
+        val nearby = address("Nazaré", "Leiria").apply { countryName = "Portugal" }
+        for (town in listOf(inLeiria, nearby)) town.countryCode = "PT"
+        nearby.latitude = 40.1
+        nearby.longitude = -9.0
+        val web = """{"city":"Leiria","countryName":"Portugal","countryCode":"PT"}"""
+
+        fun nameWith(
+            web: String,
+            here: () -> List<Address>?,
+        ) = placeNameAt(context, spot, get = { web }) { if (it == spot) here() else listOf(nearby) }?.text
+        assertEquals("the web knows it", "Leiria, Portugal", nameWith(web) { null })
+        assertEquals("nobody knows it", "Nazaré, Portugal", nameWith("busy") { null })
+        assertEquals("it has none", "Nazaré, Portugal", nameWith(web) { emptyList() })
+        var asked = 0
+        val answers = { if (asked++ == 0) null else listOf(inLeiria) }
+        assertEquals("the second try works", "Leiria, Portugal", nameWith("busy", answers))
     }
 
     private fun forecastOnly(url: String): String =

@@ -68,7 +68,13 @@ class PhoneLocation(
         return if (isLastPlaceNewer) null else lastSure.spot.named()
     }
 
-    private fun isNearSure(spot: Spot): Boolean = store.sureSpot?.let { it.spot.metersTo(spot) < NEAR } ?: false
+    /** Just after GPS found the phone, it can't be far from there. */
+    private fun isNearSure(spot: Spot): Boolean {
+        val sure = store.sureSpot ?: return false
+        val now = Instant.now()
+        val isJustFound = sure.at in now - JUST_FOUND_FOR..now
+        return sure.spot.metersTo(spot) < if (isJustFound) ELSEWHERE else NEAR
+    }
 
     /** Whether GPS last found the phone long ago. Where it sees nothing, it isn't asked at every turn: that costs battery. */
     private fun isGpsDue(): Boolean {
@@ -78,7 +84,8 @@ class PhoneLocation(
 
     /**
      * Takes in where GPS found the phone, also for another app, unless something newer is known. Never a guess, or many
-     * small moves would lead anywhere without GPS. True when the last place is far from there.
+     * small moves would lead anywhere without GPS. True when the phone is elsewhere than the last place, which then is
+     * too far away for its weather.
      */
     fun believe(gps: Location): Boolean {
         val now = Instant.now()
@@ -88,7 +95,7 @@ class PhoneLocation(
         if (store.sureSpot?.let { it.at > at && it.at <= now } == true) return false
         val spot = gps.toSpot()
         store.sureSpot = SureSpot(spot, at)
-        return store.place?.let { it.spot.metersTo(spot) >= NEAR } ?: true
+        return store.place?.let { it.spot.metersTo(spot) >= ELSEWHERE } ?: true
     }
 
     private fun Spot.named(): Place? = placeNameAt(context, this, get)?.at(this)
@@ -168,6 +175,11 @@ class PhoneLocation(
     private companion object {
         /** In meters. Farther than the phone's guesses are usually off, and than a day's ways. */
         const val NEAR = 100_000f
+
+        /** In meters. Farther than to the other end of most cities, and than a car gets in [JUST_FOUND_FOR]. */
+        const val ELSEWHERE = 20_000f
+
+        val JUST_FOUND_FOR: Duration = Duration.ofMinutes(10)
 
         val SURE_FOR: Duration = Duration.ofHours(3)
     }
