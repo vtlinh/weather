@@ -64,6 +64,7 @@ const SKIES = {
 /** The line at an hour with this weather, as in LineColor.kt: its color, and an edge where a dark sky could hide that. */
 const LINE_COLORS = {
   "clear": ["#ffd93b"],
+  "hot": ["#ff4a2e", "#ff8a82"],
   "clear-night": ["#a0a4ee"],
   "partly-cloudy": ["#e3d6a2"],
   "cloudy": ["#a3afbc"],
@@ -75,6 +76,9 @@ const LINE_COLORS = {
   "snow": ["#ffffff"],
   "thunderstorm": ["#9b5cff", "#b490ff"],
 };
+/** A sunny hour begins to look hot this many degrees below the ones that are. */
+const HOT = 90;
+const WARMING = 20;
 /** Of these, the higher the chance, the stronger the color. */
 const FALLING = ["possible-rain", "light-rain", "rain", "possible-snow", "snow", "thunderstorm"];
 const LEAST_STRENGTH = 0.4;
@@ -87,8 +91,18 @@ const BLEND_STEPS = 8;
 /** As light mixes, which keeps it bright on the way. */
 const blend = (share, from, to) => `color-mix(in srgb-linear, ${from}, ${to} ${share * 100}%)`;
 
-function lineAt({ condition, moonAngle, chance }) {
-  const [core, edge = core] = LINE_COLORS[condition === "clear" && moonAngle !== null ? "clear-night" : condition];
+function colorsAt({ condition, moonAngle, temperature }) {
+  const edged = ([core, edge = core]) => [core, edge];
+  if (condition !== "clear") return edged(LINE_COLORS[condition]);
+  if (moonAngle !== null) return edged(LINE_COLORS["clear-night"]);
+  const heat = Math.min(1, Math.max(0, 1 - (HOT - temperature) / WARMING));
+  const hot = edged(LINE_COLORS.hot);
+  return edged(LINE_COLORS.clear).map((color, index) => blend(heat, color, hot[index]));
+}
+
+function lineAt(hour) {
+  const { condition, chance } = hour;
+  const [core, edge] = colorsAt(hour);
   const strength = FALLING.includes(condition) ? LEAST_STRENGTH + ((1 - LEAST_STRENGTH) * (chance ?? 100)) / 100 : 1;
   return { core, edge, strength: `rgb(255 255 255 / ${strength})` };
 }

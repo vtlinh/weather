@@ -2,18 +2,18 @@
 // Read as the app reads it, in OpenMeteo.kt and WeatherStations.kt. Only the station's report comes from another
 // service, because the app's doesn't answer web pages.
 
+const OPEN_METEO =
+  "https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day,precipitation,cloud_cover";
+
+const [LATITUDE, LONGITUDE] = [40.779, -73.969];
 const FORECAST =
-  "https://api.open-meteo.com/v1/forecast?latitude=40.779&longitude=-73.969" +
-  "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover" +
-  "&daily=sunrise,sunset" +
+  `${OPEN_METEO}&latitude=${LATITUDE}&longitude=${LONGITUDE}&daily=sunrise,sunset` +
   "&hourly=temperature_2m,apparent_temperature,weather_code,is_day,precipitation,precipitation_probability" +
   ",cloud_cover,wind_gusts_10m,uv_index" +
   "&timezone=America%2FNew_York&forecast_days=7";
 
 /** In Los Angeles, the home that the example's traveler has. */
-const HOME =
-  "https://api.open-meteo.com/v1/forecast?latitude=34.054&longitude=-118.243" +
-  "&current=temperature_2m,weather_code,is_day,precipitation,cloud_cover&timezone=America%2FLos_Angeles";
+const HOME = `${OPEN_METEO}&latitude=34.054&longitude=-118.243`;
 
 const DAYS = 6;
 /** The widget shows every other hour of this many. */
@@ -80,19 +80,22 @@ function withChance(condition, chance, temperature) {
   return condition;
 }
 
-/** Null when the station's words name no weather this page draws. */
-function conditionOfWords(words) {
-  if (/vicinity/i.test(words)) return null;
-  if (/thunder/i.test(words)) return "thunderstorm";
-  if (/snow|sleet|ice pellets/i.test(words)) return "snow";
-  if (/light rain|drizzle/i.test(words)) return "light-rain";
-  if (/rain|showers/i.test(words)) return "rain";
-  if (/fog/i.test(words) && !/mist/i.test(words)) return "fog";
-  if (/few clouds/i.test(words)) return "clear";
-  if (/partly/i.test(words)) return "partly-cloudy";
-  if (/cloudy|overcast/i.test(words)) return "cloudy";
-  if (/clear|fair|sunny/i.test(words)) return "clear";
-  return null;
+/**
+ * From a station's report, such as "KNYC 301051Z AUTO 2 1/2SM -SN BR BKN005 OVC010 01/00 A2985 RMK AO2". The service
+ * often leaves out what it says in words.
+ */
+function conditionOfReport(report) {
+  // The remarks can name weather that is over, and "VC" is weather in the vicinity.
+  const groups = report.split(" RMK")[0].split(" ").filter((group) => !group.startsWith("VC"));
+  const sees = (...codes) => groups.some((group) => codes.some((code) => group.includes(code)));
+  if (sees("TS")) return "thunderstorm";
+  if (sees("SN", "SG", "PL", "GS", "IC")) return "snow";
+  if (groups.some((group) => group.includes("RA") && !group.startsWith("-"))) return "rain";
+  if (sees("RA", "DZ")) return "light-rain";
+  if (sees("FG")) return "fog";
+  if (sees("BKN", "OVC", "VV")) return "cloudy";
+  if (sees("SCT")) return "partly-cloudy";
+  return sees("FEW", "CLR") ? "clear" : null;
 }
 
 async function getJson(url) {
@@ -106,7 +109,7 @@ async function observedCondition() {
   try {
     const report = (await getJson(STATION)).properties;
     const isRecent = Date.now() - Date.parse(report.timestamp) < STATION_REPORT_LASTS;
-    return isRecent ? conditionOfWords(report.textDescription ?? "") : null;
+    return isRecent ? conditionOfReport(report.rawMessage) : null;
   } catch {
     return null;
   }
@@ -231,29 +234,14 @@ function highlightsOf({ gusts, felt, temperature, uv }, currentTemperature) {
 }
 
 const KEPT = "new-york-imperial";
-const thisHour = () => Math.floor(Date.now() / (60 * 60 * 1000));
 
-/** What this browser already fetched in this hour, if anything. */
-function keptWeather() {
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEPT));
-    return kept?.hour === thisHour() ? kept.weather : null;
-  } catch {
-    return null; // The browser keeps nothing for this page.
-  }
-}
-
-/** Fetched once an hour at most. */
+/** Fetched once an hour at most, and kept in this browser until then. */
 export async function newYorkWeather() {
-  const kept = keptWeather();
-  if (kept) return kept;
-  const hour = thisHour();
+  const hour = Math.floor(Date.now() / (60 * 60 * 1000));
+  const kept = JSON.parse(localStorage.getItem(KEPT));
+  if (kept?.hour === hour) return kept.weather;
   const weather = await fetchWeather();
-  try {
-    localStorage.setItem(KEPT, JSON.stringify({ hour, weather }));
-  } catch {
-    // As above: then the next visit fetches it again.
-  }
+  localStorage.setItem(KEPT, JSON.stringify({ hour, weather }));
   return weather;
 }
 
@@ -288,33 +276,36 @@ async function fetchWeather() {
   };
 }
 
+const RADIANS = Math.PI / 180;
+const sine = (degrees) => Math.sin(degrees * RADIANS);
+const cosine = (degrees) => Math.cos(degrees * RADIANS);
+
+/** Since noon UTC on 1 January 2000. */
+const daysAt = (instant) => instant / 86400000 - 10957.5;
+/** How far the sun is on its way around the year, in degrees, from where it is the closest. */
+const sunAnomaly = (days) => 357.529 + 0.98560028 * days;
+
 /** How far the moon is on its way from new moon to new moon, in degrees, as in Moon.kt. It is full at 180. */
 function moonAngle(instant) {
-  const sine = (degrees) => Math.sin((degrees * Math.PI) / 180);
-  const days = instant / 86400000 - 10957.5; // Since noon UTC on 1 January 2000.
+  const days = daysAt(instant);
   const mean = 297.85 + 12.19074912 * days;
-  const sun = 357.529 + 0.98560028 * days;
   const moon = 134.963 + 13.06499295 * days;
   const angle =
-    mean + 6.289 * sine(moon) - 2.1 * sine(sun) + 1.274 * sine(2 * mean - moon) +
+    mean + 6.289 * sine(moon) - 2.1 * sine(sunAnomaly(days)) + 1.274 * sine(2 * mean - moon) +
     0.658 * sine(2 * mean) + 0.214 * sine(2 * moon) + 0.11 * sine(mean);
   return ((angle % 360) + 360) % 360;
 }
 
 /** In degrees above the horizon in New York, to within about a degree. */
-export function sunHeight(date) {
-  const radians = Math.PI / 180;
-  const days = date.getTime() / 86400000 - 10957.5; // Since noon UTC on 1 January 2000.
-  const anomaly = (357.529 + 0.98560028 * days) * radians;
-  const meanLongitude = 280.459 + 0.98564736 * days;
-  const longitude = (meanLongitude + 1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * radians;
-  const tilt = 23.439 * radians;
-  const ascension = Math.atan2(Math.cos(tilt) * Math.sin(longitude), Math.cos(longitude));
-  const declination = Math.asin(Math.sin(tilt) * Math.sin(longitude));
-  const siderealTime = (280.46062 + 360.98564737 * days - 73.969) * radians;
-  const latitude = 40.779 * radians;
-  const sine =
-    Math.sin(latitude) * Math.sin(declination) +
-    Math.cos(latitude) * Math.cos(declination) * Math.cos(siderealTime - ascension);
-  return Math.asin(sine) / radians;
+export function sunHeight(instant) {
+  const days = daysAt(instant);
+  const anomaly = sunAnomaly(days);
+  const longitude = 280.459 + 0.98564736 * days + 1.915 * sine(anomaly) + 0.02 * sine(2 * anomaly);
+  const tilt = 23.439;
+  const ascension = Math.atan2(cosine(tilt) * sine(longitude), cosine(longitude)) / RADIANS;
+  const declination = Math.asin(sine(tilt) * sine(longitude)) / RADIANS;
+  const siderealTime = 280.46062 + 360.98564737 * days + LONGITUDE;
+  return Math.asin(
+    sine(LATITUDE) * sine(declination) + cosine(LATITUDE) * cosine(declination) * cosine(siderealTime - ascension),
+  ) / RADIANS;
 }
