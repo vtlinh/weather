@@ -35,6 +35,12 @@ fun shownNotifications(context: Context): List<String> =
 
 fun sample(name: String): String = checkNotNull(Place::class.java.getResource("/$name")).readText()
 
+/** forecast.json, to change something in it. */
+fun sampleJson() = JSONObject(sample("forecast.json"))
+
+/** The positions in the lists of these "hourly" values. */
+val JSONObject.hours: IntRange get() = 0 until getJSONArray("time").length()
+
 /** [json] as the forecast for [NEW_YORK], fetched at [time]. */
 fun sampleForecast(
     json: String = sample("forecast.json"),
@@ -47,7 +53,7 @@ fun forecastOfToday() = sampleForecast(sampleFromToday(), Instant.now())
 
 /** forecast.json, by day or by night now, whatever the time. The sun doesn't rise then. */
 fun sampleBy(isDay: Boolean): String {
-    val json = JSONObject(sample("forecast.json"))
+    val json = sampleJson()
     json.getJSONObject("current").put("is_day", if (isDay) 1 else 0)
     if (!isDay) json.stopSun()
     return json.toString()

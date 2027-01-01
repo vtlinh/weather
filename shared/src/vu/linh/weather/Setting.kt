@@ -32,6 +32,7 @@ class Setting(
         /** In percent. */
         private const val TRANSPARENCY_STEP = 5
 
+        /** As the favorites and the unit are now. */
         fun allOf(
             context: Context,
             store: WeatherStore,
@@ -42,6 +43,7 @@ class Setting(
 
             fun colorsLine() = store.showsTemperatureLine && store.colorsLineByWeather
             val hotChoices = store.temperatureUnit.hotChoices.toList()
+            val favorites = store.favorites
             val transparencies = (0..100 step TRANSPARENCY_STEP).toList()
             return listOf(
                 number(R.id.days_shown, 1..MAX_DAYS, store::daysShown),
@@ -74,7 +76,14 @@ class Setting(
                     labels(ClockStyle.entries.map { it.label }),
                     store::clockStyle,
                 ) { store.clockPlace != ClockPlace.OFF },
-                switch(R.id.hides_only_place, store::hidesOnlyPlace) { store.favorites.isNotEmpty() },
+                switch(R.id.hides_only_place, store::hidesOnlyPlace) { favorites.isNotEmpty() },
+                choice(
+                    R.id.shown_when_away,
+                    listOf(null) + favorites.map(Favorite::id),
+                    listOf(context.getString(R.string.none)) + favorites.map(Favorite::name),
+                    store::idShownWhenAway,
+                    // A clock can take its place.
+                ) { favorites.isNotEmpty() && store.clockPlace != ClockPlace.TOP_RIGHT },
                 choice(R.id.widget_theme, WidgetTheme.entries, texts(R.array.theme_choices), store::theme),
                 choice(R.id.icon_pack, IconPack.entries, labels(IconPack.entries.map { it.label }), store::icons),
                 switch(R.id.moving_icons, store::movesIcons),
@@ -100,21 +109,6 @@ class Setting(
                     store::refreshEvery,
                 ),
             )
-        }
-
-        /** Which favorite the widget also shows while the phone is in another state or country. */
-        fun shownWhenAway(
-            context: Context,
-            store: WeatherStore,
-        ): Setting {
-            val favorites = store.favorites
-            return choice(
-                R.id.shown_when_away,
-                listOf(null) + favorites.map(Favorite::id),
-                listOf(context.getString(R.string.none)) + favorites.map(Favorite::name),
-                store::idShownWhenAway,
-                // A clock can take its place.
-            ) { favorites.isNotEmpty() && store.clockPlace != ClockPlace.TOP_RIGHT }
         }
 
         /** One of the [values], which the person sees as [texts]. */

@@ -28,7 +28,7 @@ class RainAlertTest {
         chance: Int = 80,
         fetchedAt: Instant = SAMPLE_TIME,
     ) {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         val count = hourly.getJSONArray("time").length()
 

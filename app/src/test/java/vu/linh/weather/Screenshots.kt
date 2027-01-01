@@ -7,6 +7,18 @@ import android.view.ViewGroup
 import android.widget.ViewFlipper
 import java.io.File
 
+/** Gives it this size, in dp. */
+fun View.layOut(
+    width: Float,
+    height: Float,
+) {
+    val density = resources.displayMetrics.density
+
+    fun exactly(dp: Float) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
+    measure(exactly(width), exactly(height))
+    layout(0, 0, measuredWidth, measuredHeight)
+}
+
 /** Saves a laid-out view as `<name>.png`, which CI uploads with the build. */
 fun View.saveScreenshot(name: String): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

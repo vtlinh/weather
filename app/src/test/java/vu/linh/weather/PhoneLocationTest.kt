@@ -111,6 +111,8 @@ class PhoneLocationTest {
         store.savePhonePlace(Place("Trenton, NJ", trenton.latitude, trenton.longitude))
         assertNull("nothing newer", find(guess = null, gps = null))
         assertNull("networks that have moved", find(guess = london, gps = null))
+        store.savePhonePlace(Place("London, United Kingdom", london.latitude, london.longitude))
+        assertEquals(newYork, find(guess = null, gps = null))
         store.savePhonePlace(Place("New York, NY", newYork.latitude, newYork.longitude))
         store.sureSpot = SureSpot(newark, Instant.now().plusMillis(1))
         assertEquals("newer, however near", newark, find(guess = null, gps = null))

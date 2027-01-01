@@ -110,11 +110,7 @@ class IconPackTest {
         val parent = FrameLayout(context)
         val widget = WeatherWidget.draw(context, now).apply(context, parent)
         parent.addView(widget)
-        val density = context.resources.displayMetrics.density
-
-        fun exactly(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).toInt(), View.MeasureSpec.EXACTLY)
-        parent.measure(exactly(384), exactly(200))
-        parent.layout(0, 0, parent.measuredWidth, parent.measuredHeight)
+        parent.layOut(384f, 200f)
         return widget
     }
 

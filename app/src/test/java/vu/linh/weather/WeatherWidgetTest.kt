@@ -124,7 +124,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows the current temperature right beside its icon, however wide the widget`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         for (temperature in listOf(-12, 5, 25, 104)) {
             json.getJSONObject("current").put("temperature_2m", temperature)
             store.saveForecast(sampleForecast(json.toString()))
@@ -353,7 +353,7 @@ class WeatherWidgetTest {
     fun `colors the line by the weather of each hour`() {
         store.hoursShown = 12
         store.showsSunTimes = false
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         // The code and the chance of rain or snow, from the second hour on, the first one shown.
         val forecast =
@@ -481,7 +481,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `shows a hot day on the line`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         listOf(18, 21, 24, 27, 30, 34).forEachIndexed { index, degrees ->
             hourly.getJSONArray("temperature_2m").put(1 + index, degrees)
@@ -757,7 +757,7 @@ class WeatherWidgetTest {
             json.getJSONObject("current").put("is_day", 0).put("weather_code", 0)
             json.stopSun()
             val hourly = json.getJSONObject("hourly")
-            for (hour in 0 until hourly.getJSONArray("time").length()) {
+            for (hour in hourly.hours) {
                 hourly.getJSONArray("is_day").put(hour, 0)
                 hourly.getJSONArray("weather_code").put(hour, if (hour % 2 == 0) 0 else 2)
             }
@@ -778,9 +778,9 @@ class WeatherWidgetTest {
     fun `shows possible rain and snow in front of the sun or moon`() {
         store.hoursShown = 6
         store.showsChanceOfRain = true
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
-        for (hour in 0 until hourly.getJSONArray("time").length()) {
+        for (hour in hourly.hours) {
             // The time of what falls is that of the hour's end.
             hourly.getJSONArray("weather_code").put(hour, if (hour % 6 == 0) 61 else 0)
             hourly.getJSONArray("cloud_cover").put(hour, 0)
@@ -806,9 +806,9 @@ class WeatherWidgetTest {
         store.hoursShown = 6
         store.hourStep = 2
         store.showsChanceOfRain = true
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
-        for (hour in 0 until hourly.getJSONArray("time").length()) {
+        for (hour in hourly.hours) {
             hourly.getJSONArray("weather_code").put(hour, 51)
             hourly.getJSONArray("precipitation").put(hour, 0.1)
             hourly.getJSONArray("precipitation_probability").put(hour, 4)
@@ -883,8 +883,7 @@ class WeatherWidgetTest {
         assertFalse(hasSun())
         store.hourStep = 1
         assertTrue(hasSun())
-        val sunless = JSONObject(sample("forecast.json"))
-        sunless.stopSun()
+        val sunless = sampleJson().apply { stopSun() }
         store.saveForecast(sampleForecast(sunless.toString()))
         assertFalse(hasSun())
     }
@@ -910,7 +909,7 @@ class WeatherWidgetTest {
     fun `says nothing of rain at a chance of 0%`() {
         store.hoursShown = 6
         store.showsChanceOfRain = true
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val chances = json.getJSONObject("hourly").getJSONArray("precipitation_probability")
         for (hour in 0 until chances.length()) chances.put(hour, if (hour < 24 && hour % 2 == 0) 40 else 0)
         store.saveForecast(sampleForecast(json.toString()))
@@ -922,7 +921,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `says below the current weather what is unusual about it, but no more than two things`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
 
         fun highlightsWith(
@@ -1619,7 +1618,7 @@ class WeatherWidgetTest {
 
     @Test
     fun `turns to night when the sun sets, and not with the next weather`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         json.getJSONObject("current").put("weather_code", 0)
         val fetchedAt = SAMPLE_TIME.plus(Duration.ofHours(7))
         store.saveForecast(sampleForecast(json.toString(), fetchedAt))
@@ -1655,16 +1654,6 @@ class WeatherWidgetTest {
         parent.layOut(width, height)
         parent.saveScreenshot(screenshot)
         return widget
-    }
-
-    /** In dp. */
-    private fun View.layOut(
-        width: Float,
-        height: Float,
-    ) {
-        val density = context.resources.displayMetrics.density
-        measure(exactly(width * density), exactly(height * density))
-        layout(0, 0, measuredWidth, measuredHeight)
     }
 
     private fun RemoteViews.asSentToLauncher(): RemoteViews {
@@ -1733,8 +1722,6 @@ class WeatherWidgetTest {
             assertTrue("$name and $next are ${start - end} apart", start - end >= gap)
         }
     }
-
-    private fun exactly(pixels: Float) = View.MeasureSpec.makeMeasureSpec(pixels.toInt(), View.MeasureSpec.EXACTLY)
 
     private fun View.shownTextViews() = descendants().filterIsInstance<TextView>().filter { it.isShownIn(this) }
 

@@ -233,6 +233,12 @@ class WeatherUpdaterTest {
     }
 
     @Test
+    fun `an interval that there is no choice of becomes the next shorter one`() {
+        store.refreshEvery = Duration.ofHours(3)
+        assertEquals(Duration.ofHours(2), store.refreshEvery)
+    }
+
+    @Test
     fun `following the phone without permission reports failure`() {
         store.followPhone()
         assertFalse(WeatherUpdater.followPhone(context, { sample("forecast.json") }))

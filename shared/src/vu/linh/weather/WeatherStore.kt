@@ -393,9 +393,12 @@ class WeatherStore(
             movesIcons = value.movesIcons
         }
 
-    /** One of [REFRESH_CHOICES]. */
+    /** One of [REFRESH_CHOICES]: the next shorter one where another is saved. */
     var refreshEvery: Duration by Saved(
-        { Duration.ofMinutes(preferences.getLong("refresh_minutes", 60)) },
+        {
+            val saved = Duration.ofMinutes(preferences.getLong("refresh_minutes", 60))
+            REFRESH_CHOICES.last { it <= saved }
+        },
         { putLong("refresh_minutes", it.toMinutes()) },
     )
 

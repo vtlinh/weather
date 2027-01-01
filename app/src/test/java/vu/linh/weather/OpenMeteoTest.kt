@@ -86,7 +86,7 @@ class OpenMeteoTest {
 
     @Test
     fun `an hour has the rain, its chance and the gusts that the forecast gives for its end`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         // The sample starts at 9 AM. From noon to 1 PM it rains, and the sun shines before and after that.
         for (hour in 0..5) {
@@ -128,7 +128,7 @@ class OpenMeteoTest {
         felt: Double = celsius,
         feelsLike: Boolean = false,
     ): Weather {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val hourly = json.getJSONObject("hourly")
         val values =
             mapOf(
@@ -139,7 +139,7 @@ class OpenMeteoTest {
                 "apparent_temperature" to felt,
             )
         for ((name, value) in values) {
-            for (hour in 0 until hourly.getJSONArray("time").length()) hourly.getJSONArray(name).put(hour, value)
+            for (hour in hourly.hours) hourly.getJSONArray(name).put(hour, value)
         }
         val chances = hourly.getJSONArray("precipitation_probability")
         for (hour in 0 until chances.length()) chances.put(hour, if (hour % 2 == 0) chance else everyOther)
@@ -210,7 +210,7 @@ class OpenMeteoTest {
 
     @Test
     fun `leaves out hours the model has no weather for`() {
-        val json = JSONObject(sample("forecast.json"))
+        val json = sampleJson()
         val temperatures = json.getJSONObject("hourly").getJSONArray("temperature_2m")
         temperatures.put(temperatures.length() - 1, JSONObject.NULL)
         val all = weather.hoursFrom(SAMPLE_TIME, 1000)
@@ -248,7 +248,7 @@ class OpenMeteoTest {
             precipitation: Double,
             clouds: Int,
         ): Condition {
-            val json = JSONObject(sample("forecast.json"))
+            val json = sampleJson()
             val current = json.getJSONObject("current")
             current.put("weather_code", 95).put("precipitation", precipitation).put("cloud_cover", clouds)
             return OpenMeteo.parseForecast(json.toString()).condition
@@ -289,7 +289,7 @@ class OpenMeteoTest {
     @Test
     fun `leaves out a sun that stays up or down all day`() {
         for (midnight in listOf("2026-12-23T00:00", "2026-12-24T00:00")) {
-            val json = JSONObject(sample("forecast.json"))
+            val json = sampleJson()
             val daily = json.getJSONObject("daily")
             daily.getJSONArray("sunrise").put(0, "2026-12-23T00:00")
             daily.getJSONArray("sunset").put(0, midnight)

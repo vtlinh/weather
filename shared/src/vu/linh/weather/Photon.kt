@@ -50,7 +50,7 @@ object Photon {
         homeCountry: String,
     ): List<City> =
         featuresIn(json)
-            .sortedByDescending { it.getJSONObject("properties").optString("countrycode").equals(homeCountry, true) }
+            .sortedByDescending { it.getJSONObject("properties").text("countrycode").equals(homeCountry, true) }
             .mapNotNull(::cityOf)
 
     private fun cityOf(feature: JSONObject): City? {

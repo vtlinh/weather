@@ -47,7 +47,7 @@ class MainActivity : Activity() {
     private val followsPhone by lazy { findViewById<Switch>(R.id.follows_phone) }
     private val refreshStatus by lazy { findViewById<TextView>(R.id.refresh_status) }
 
-    private val settings by lazy { Setting.allOf(this, store) }
+    private val settings get() = Setting.allOf(this, store)
 
     private var refreshesRunning = 0
 
@@ -164,7 +164,7 @@ class MainActivity : Activity() {
             in LINES -> start = Start()
 
             // What it offers is in the other unit now.
-            R.id.units -> bind(Setting.allOf(this, store).first { it.id == R.id.hot_from })
+            R.id.units -> bind(settings.first { it.id == R.id.hot_from })
         }
         showNeededSettings()
         WeatherWidget.redrawAll(this)
@@ -180,12 +180,12 @@ class MainActivity : Activity() {
                     R.id.background_colors -> R.id.background_color_group
                     R.id.hot_from -> R.id.hot_from_row
                     R.id.clock_style -> R.id.clock_style_row
+                    R.id.shown_when_away -> R.id.shown_when_away_row
                     else -> setting.id
                 }
             findViewById<View>(group).isVisible = setting.isNeeded()
         }
         findViewById<View>(R.id.line_colors_row).isVisible = findViewById<View>(R.id.hour_icons).isVisible
-        findViewById<View>(R.id.shown_when_away_row).isVisible = Setting.shownWhenAway(this, store).isNeeded()
         val look = store.look
         val isLight = look.isLight(this)
         findViewById<TextView>(R.id.transparency_label).text = getString(R.string.transparency, look.transparency)
@@ -437,7 +437,7 @@ class MainActivity : Activity() {
             row.setOnClickListener { askForFavorite(favorite) }
             list.addView(row)
         }
-        bind(Setting.shownWhenAway(this, store))
+        bind(settings.first { it.id == R.id.shown_when_away })
         showNeededSettings()
     }
 

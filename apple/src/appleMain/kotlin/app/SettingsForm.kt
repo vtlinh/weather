@@ -42,13 +42,7 @@ internal class SettingsForm(
     private val context: Context,
     private val store: WeatherStore,
 ) {
-    private val settings =
-        (
-            Setting.allOf(
-                context,
-                store,
-            ) + Setting.shownWhenAway(context, store)
-        ).associateBy(Setting::id)
+    private val settings = Setting.allOf(context, store).associateBy(Setting::id)
     private val sections = mutableListOf<Pair<String, MutableList<SettingsRow>>>()
 
     /** The last text above or beside a control is what it is about. */

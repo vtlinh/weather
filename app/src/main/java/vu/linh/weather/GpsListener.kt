@@ -54,13 +54,6 @@ class GpsListener : BroadcastReceiver() {
         fun stop(context: Context) =
             context.getSystemService(LocationManager::class.java).removeUpdates(listener(context))
 
-        private fun listener(context: Context): PendingIntent =
-            PendingIntent.getBroadcast(
-                context,
-                0,
-                Intent(context, GpsListener::class.java),
-                // Mutable, because Android adds the location.
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
+        private fun listener(context: Context): PendingIntent = callTo<GpsListener>(context)
     }
 }
