@@ -3,7 +3,6 @@ package vu.linh.weather
 import android.app.AlarmManager
 import android.app.NotificationManager
 import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
