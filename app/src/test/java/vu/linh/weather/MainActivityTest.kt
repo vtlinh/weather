@@ -540,10 +540,12 @@ class MainActivityTest {
         answers.add(true)
         waitUntil { status.text.isEmpty() }
         assertEquals(1, searches.get())
-        answers.add(true)
-        activity.findViewById<View>(R.id.refresh_now).performClick()
-        waitUntil { searches.get() == 2 && status.text.isEmpty() }
-        assertEquals("a tap asks for it", listOf(false, true), wasAsked.toList())
+        for ((index, button) in listOf(R.id.refresh_now, R.id.refresh).withIndex()) {
+            answers.add(true)
+            activity.findViewById<View>(button).performClick()
+            waitUntil { searches.get() == index + 2 && status.text.isEmpty() && !circle.isShown }
+        }
+        assertEquals("a tap asks for it", listOf(false, true, true), wasAsked.toList())
     }
 
     @Test

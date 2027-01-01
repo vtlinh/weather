@@ -105,7 +105,7 @@ class MainActivity : Activity() {
         }
 
         settings.forEach(::bind)
-        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true) }
+        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true, isUnderButton = true) }
 
         val lineColors =
             LineColorDialogs(this, store) {
@@ -322,11 +322,17 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Says how it went under the button when the person asked for it there, which can be far from the status line. */
-    private fun refresh(isAsked: Boolean = false) {
+    /**
+     * Says how it went in the status line, or under the button when the person asked for it there, which can be far from it.
+     * When the person asked anywhere, GPS is asked where the phone is.
+     */
+    private fun refresh(
+        isAsked: Boolean = false,
+        isUnderButton: Boolean = false,
+    ) {
         refreshStatus.say(null)
         // Whatever it said about the last one is over.
-        status.say(if (isAsked) null else R.string.getting_weather)
+        status.say(if (isUnderButton) null else R.string.getting_weather)
         refreshesRunning++
         runThenShow(background, getWeather) { refreshed ->
             refreshesRunning--
@@ -337,7 +343,7 @@ class MainActivity : Activity() {
                     Unit
                 }
 
-                !isAsked -> {
+                !isUnderButton -> {
                     status.say(problem)
                 }
 
@@ -412,7 +418,9 @@ class MainActivity : Activity() {
             }
         }
         // The settings button needs nothing here, where the settings are.
-        preview.findViewById<View>(R.id.refresh).setOnClickListener { if (refreshesRunning == 0) refresh() }
+        preview.findViewById<View>(R.id.refresh).setOnClickListener {
+            if (refreshesRunning == 0) refresh(isAsked = true)
+        }
         // Shown only when there is another.
         preview.findViewById<View>(R.id.next_place).setOnClickListener {
             store.showNextPlace()
