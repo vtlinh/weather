@@ -93,7 +93,7 @@ final class WidgetSurface: NSView {
         guard bounds.contains(point) else { return }
         // Of those that lie over each other, the last one is in front.
         let area = drawing?.clicks.last { $0.frame(in: bounds.size).contains(point) }
-        click(area?.action ?? "settings")
+        click(area?.action ?? WeatherApp.companion.SETTINGS)
     }
 
     fileprivate func click(_ action: String) {
@@ -102,11 +102,11 @@ final class WidgetSurface: NSView {
             return drawSoon()
         }
         switch action {
-        case "next_place":
+        case WeatherApp.companion.NEXT_PLACE:
             weather.showNextPlace()
             start = Start.now
             Model.shared.changed()
-        case "refresh": Model.shared.refresh()
+        case WeatherApp.companion.REFRESH: Model.shared.refresh()
         default: showSettings?()
         }
     }

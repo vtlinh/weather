@@ -254,9 +254,9 @@ class WeatherApp(
                 look,
                 width.toFloat(),
             ) { arrow, next -> setClick(arrow, "$TURN${next.day}/${next.hour}") }
-        views.setClick(R.id.next_place, "next_place")
-        views.setClick(R.id.refresh, "refresh")
-        views.setClick(R.id.open_settings, "settings")
+        views.setClick(R.id.next_place, NEXT_PLACE)
+        views.setClick(R.id.refresh, REFRESH)
+        views.setClick(R.id.open_settings, SETTINGS)
         return views.inflate(context)
     }
 
@@ -272,15 +272,20 @@ class WeatherApp(
             )
         }
 
-    private companion object {
-        /** What the action of an arrow begins with, before the day and the hour that it leads to. */
-        const val TURN = "turn/"
+    /** The actions of what can be clicked. */
+    companion object {
+        const val NEXT_PLACE = "next_place"
+        const val REFRESH = "refresh"
+        const val SETTINGS = "settings"
+
+        /** What that of an arrow begins with, before the day and the hour that it leads to. */
+        private const val TURN = "turn/"
 
         /** In pixels, two for each point: as large as the menu bar's other icons look. */
-        const val MENU_ICON = 40
+        private const val MENU_ICON = 40
 
         /** In dp. */
-        const val MIN_WIDTH = 440.0
+        private const val MIN_WIDTH = 440.0
     }
 }
 

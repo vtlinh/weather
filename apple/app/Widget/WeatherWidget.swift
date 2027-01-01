@@ -77,8 +77,8 @@ struct Click: AppIntent {
 
     func perform() async throws -> some IntentResult {
         switch action {
-        case "next_place": weather.showNextPlace()
-        case "refresh": refresh()
+        case WeatherApp.companion.NEXT_PLACE: weather.showNextPlace()
+        case WeatherApp.companion.REFRESH: refresh()
         default: break
         }
         Turned.save(action)
@@ -96,7 +96,7 @@ struct EntryView: View {
     var body: some View {
         GeometryReader { space in
             PictureView(picture: picture(.content, space.size)) { area in
-                if area.action == "settings" {
+                if area.action == WeatherApp.companion.SETTINGS {
                     Link(destination: settings) { ClickableArea() }
                 } else {
                     Button(intent: Click(action: area.action)) { ClickableArea() }.buttonStyle(.plain)

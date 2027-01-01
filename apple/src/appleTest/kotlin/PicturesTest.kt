@@ -79,8 +79,8 @@ class PicturesTest {
         store.showsRefreshButton = true
         store.showsSettingsButton = true
         val clicks = draw("everything").clicks.map { it.action }
-        assertContains(clicks, "refresh")
-        assertContains(clicks, "settings")
+        assertContains(clicks, WeatherApp.REFRESH)
+        assertContains(clicks, WeatherApp.SETTINGS)
         assertEquals(setOf(Start(day = 3), Start(hour = 6)), clicks.mapNotNull(app::startAfter).toSet())
         val turned = draw("everything-turned", start = Start(day = 2, hour = 5)).clicks
         assertEquals(4, turned.mapNotNull { app.startAfter(it.action) }.size)
@@ -135,6 +135,14 @@ class PicturesTest {
             }
         }
         assertNull(layers(mayMove = false).single().movement)
+    }
+
+    @Test
+    fun turnsTheSunAroundTheTopRightCorner() {
+        store.look = store.look.copy(sky = SkyBackground.MOVING)
+        seed(SAMPLE_TIME.plus(Duration.ofHours(3)), Condition.CLEAR)
+        val sun = layers(mayMove = true).flatMap { it.withInner() }.first { it.width == 480.0 }
+        assertEquals(384.0 to 0.0, sun.x + sun.width / 2 to sun.y + sun.height / 2)
     }
 
     @Test

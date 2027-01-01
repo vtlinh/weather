@@ -42,11 +42,11 @@ internal enum class Axis(
     /** How the names of attributes end that are about this direction, or its beginning or end. */
     val size: String,
     val both: String,
-    val start: String,
-    val end: String,
+    val start: List<String>,
+    val end: List<String>,
 ) {
-    X("width", "Horizontal", "Start", "End"),
-    Y("height", "Vertical", "Top", "Bottom"),
+    X("width", "Horizontal", listOf("Start", "Left"), listOf("End", "Right")),
+    Y("height", "Vertical", listOf("Top"), listOf("Bottom")),
     ;
 
     /** How much of the [room] that is left over goes before what has this [gravity]. */
@@ -108,18 +108,19 @@ internal class ViewNode(
     private fun pictureOf(name: String): Drawable? =
         attribute(name)?.let { resources.drawableOf(it.substringAfter('/')) }
 
-    /** The first of these that is there, in pixels. */
-    private fun pixels(vararg names: String): Float =
-        names.firstNotNullOfOrNull(::attribute)?.let { resources.sizeOf(it) * density } ?: 0f
+    /** The first attribute that is there of those that begin with [name] and end like this, in pixels. */
+    private fun pixels(
+        name: String,
+        ends: List<String> = listOf(""),
+    ): Float = ends.firstNotNullOfOrNull { attribute(name + it) }?.let { resources.sizeOf(it) * density } ?: 0f
 
-    private fun paddingBefore(axis: Axis) = pixels("padding${axis.start}", "padding${axis.both}", "padding")
+    private fun paddingBefore(axis: Axis) = pixels("padding", axis.start + axis.both + "")
 
-    private fun paddingOf(axis: Axis) =
-        paddingBefore(axis) + pixels("padding${axis.end}", "padding${axis.both}", "padding")
+    private fun paddingOf(axis: Axis) = paddingBefore(axis) + pixels("padding", axis.end + axis.both + "")
 
-    private fun marginBefore(axis: Axis) = pixels("layout_margin${axis.start}")
+    private fun marginBefore(axis: Axis) = pixels("layout_margin", axis.start)
 
-    private fun marginOf(axis: Axis) = marginBefore(axis) + pixels("layout_margin${axis.end}")
+    private fun marginOf(axis: Axis) = marginBefore(axis) + pixels("layout_margin", axis.end)
 
     private fun wanted(axis: Axis) = checkNotNull(attribute("layout_${axis.size}"))
 
