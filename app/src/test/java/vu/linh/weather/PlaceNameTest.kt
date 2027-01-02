@@ -1,12 +1,11 @@
 package vu.linh.weather
 
-import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.location.Address
 import android.location.Location
 import android.location.LocationManager
 import android.os.SystemClock
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,7 +65,7 @@ class PlaceNameTest {
     @Test
     fun `keeps the last place rather than one without a name`() {
         phoneIsInNewYork()
-        assertFalse(WeatherUpdater.followPhone(context, ::forecastOnly))
+        WeatherUpdater.followPhone(context, ::forecastOnly)
         assertNull(store.place)
     }
 
@@ -152,31 +151,82 @@ class PlaceNameTest {
         val asked = mutableListOf<String>()
         val get = { url: String ->
             asked += url
-            if ("radius=5" in url) """{"features":[{"properties":{"name":"Hill"}},$addresses]}""" else ""
+            when {
+                "radius=5" in url -> """{"features":[{"properties":{"name":"Hill"}},$addresses]}"""
+                "layer=city" in url -> """{"features":[]}"""
+                else -> ""
+            }
         }
         val municipality = address(null, "Leiria").apply { subAdminArea = "Leiria" }
         assertEquals(PlaceName("Batalha, Portugal", "PT"), placeNameAt(context, spot, get) { listOf(municipality) })
-        assertEquals(
-            listOf("https://photon.komoot.io/reverse?lat=40.000&lon=-9.000&limit=10&lang=en&radius=5"),
-            asked,
-        )
+        assertEquals("https://photon.komoot.io/reverse?lat=40.000&lon=-9.000&limit=10&lang=en&radius=5", asked.first())
         assertEquals("offline", "Leiria, Leiria", placeNameAt(context, spot, { "" }) { listOf(municipality) }?.text)
         asked.clear()
         val city = address("New York", "New York")
         assertEquals("New York, NY", placeNameAt(context, spot, get) { listOf(municipality, city) }?.text)
-        assertEquals("the phone knows it", emptyList<String>(), asked)
+        val towns = "https://photon.komoot.io/api?q=New%20York&limit=10&lang=en&lat=40.0&lon=-9.0&layer=city"
+        assertEquals("the phone knows it", listOf(towns), asked)
+    }
+
+    @Test
+    fun `names the town the phone is in rather than a municipality whose own town is far away`() {
+        val spot = Spot(40.0, -9.0)
+        val inPortugal = """"country":"Portugal","countrycode":"PT""""
+
+        fun townAt(
+            latitude: Double,
+            name: String,
+        ) = """{"features":[{"properties":{"name":"$name",$inPortugal},"geometry":{"coordinates":[-9.0,$latitude]}}]}"""
+        val none = """{"features":[]}"""
+        val batalha = """{"properties":{"city":"Leiria","district":"Batalha",$inPortugal}}"""
+
+        fun named(
+            leiria: String,
+            town: String = townAt(40.01, "Batalha"),
+            addresses: String = batalha,
+            last: Place? = null,
+            here: List<Address> = emptyList(),
+        ) = placeNameAt(context, spot, last = last, get = { url ->
+            when {
+                "radius=5" in url -> """{"features":[$addresses]}"""
+                "api?q=Leiria&" in url && "layer=city" in url -> leiria
+                "api?q=Batalha&" in url && "layer=district&osm_tag=place:town&" in url -> town
+                else -> throw IOException("offline")
+            }
+        }) { here }?.text
+        val far = townAt(40.3, "Leiria")
+        assertEquals("33 km away", "Batalha, Portugal", named(far))
+        val fromPhone = address("Leiria", "Leiria").apply { countryName = "Portugal (in another language)" }
+        fromPhone.countryCode = "PT"
+        assertEquals("the phone says it, too", "Batalha, Portugal", named(far, here = listOf(fromPhone)))
+        fromPhone.countryCode = null
+        assertEquals("without the country's code", "Batalha, Portugal", named(far, here = listOf(fromPhone)))
+        assertEquals("11 km away", "Leiria, Portugal", named(townAt(40.1, "Leiria")))
+        assertEquals("no such town", "Leiria, Portugal", named(none))
+        assertEquals("only a part of the city", "Leiria, Portugal", named(far, town = none))
+        assertEquals("another with its name", "Leiria, Portugal", named(far, town = townAt(41.0, "Batalha")))
+        val withoutDistrict = """{"properties":{"city":"Leiria",$inPortugal}}"""
+        assertEquals("no better name", "Leiria, Portugal", named(far, addresses = withoutDistrict))
+
+        val last = Place("Batalha, Portugal", 40.001, -9.0, "PT")
+        assertEquals("nobody can say", "Leiria, Portugal", named("busy"))
+        assertEquals("still there", last.name, named("busy", last = last))
+        assertEquals("still there", last.name, named(far, town = "busy", last = last))
+        assertEquals("still there", last.name, named(far, addresses = "busy", last = last))
+        assertEquals("gone", "Leiria, Portugal", named("busy", last = last.copy(latitude = 40.1)))
+        assertEquals("known better", "Leiria, Portugal", named(none, last = last))
     }
 
     private fun forecastOnly(url: String): String =
         if ("api.open-meteo" in url) sample("forecast.json") else throw IOException("offline")
 
     private fun phoneIsInNewYork() {
-        shadowOf(context).grantPermissions(ACCESS_COARSE_LOCATION)
+        shadowOf(context).grantPermissions(ACCESS_FINE_LOCATION)
         val manager = shadowOf(context.getSystemService(LocationManager::class.java))
-        manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
-        manager.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
-        manager.simulateLocation(
-            Location(LocationManager.NETWORK_PROVIDER).apply {
+        manager.setLastKnownLocation(
+            LocationManager.GPS_PROVIDER,
+            Location(LocationManager.GPS_PROVIDER).apply {
+                accuracy = 10f
                 latitude = NEW_YORK.latitude
                 longitude = NEW_YORK.longitude
                 time = System.currentTimeMillis()

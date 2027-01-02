@@ -67,24 +67,53 @@ fun findCitiesOrAddresses(
  * What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the
  * phone is. Blocking.
  *
- * Towns around it come late, because they would take the place of the city that the phone is in.
+ * Towns around it come late, because they would take the place of the city that the phone is in. The city can also be only
+ * the municipality, whose own town is far away. Then it is the town in it that the phone is in.
+ *
+ * While Photon doesn't answer, a [last] place close by keeps its name, which would otherwise switch back and forth.
  */
 fun placeNameAt(
     context: Context,
     spot: Spot,
     get: (String) -> String,
+    last: Place? = null,
     addressesAt: (Spot) -> List<Address>? = { addressesAt(context, it) },
 ): PlaceName? {
+    val lastName =
+        last?.takeIf { it.spot.metersTo(spot) < WeatherStore.SAME_WEATHER }?.let { PlaceName(it.name, it.countryCode) }
     // Twice, because weak internet can lose an answer.
     val here = addressesAt(spot) ?: addressesAt(spot)
-    cityName(here.orEmpty())?.let { return it }
     val language = Locale.getDefault().language
-    orNull { Photon.parseCityOfMost(get(Photon.nearbyUrl(spot, language))) }?.let { return it }
+    val around by lazy { askTwice { Photon.parseAround(get(Photon.nearbyUrl(spot, language))) } }
+
+    fun metersToTowns(
+        name: PlaceName,
+        url: String,
+    ): List<Float>? = askTwice { Photon.metersToTowns(get(url), name, spot) }
+
+    /** Null when nobody can say. The same name when [city] has its town here, or no better one is known. */
+    fun townInMunicipality(city: PlaceName): PlaceName? {
+        val toCity = metersToTowns(city, Photon.townsUrl(city, spot, language)) ?: return null
+        if (toCity.isEmpty() || toCity.min() < IN_TOWN) return city
+        // A part of a large city has a district, too, but that isn't a town.
+        val district = (around ?: return null).district ?: return city
+        val toDistrict =
+            metersToTowns(district, Photon.townsInMunicipalityUrl(district, spot, language)) ?: return null
+        return if (toDistrict.any { it < IN_TOWN }) district else city
+    }
+    val city = cityName(here.orEmpty()) ?: around?.city
+    if (city != null) return townInMunicipality(city) ?: lastName ?: city
+    if (around == null && lastName != null) return lastName
     placeName(here.orEmpty())?.let { return it }
     val fromWeb by lazy { nameFromWeb(context, spot, get) }
     if (here == null) fromWeb?.takeIf(PlaceName::isCity)?.let { return it }
     return closestTown(spot, addressesAt) ?: fromWeb
 }
+
+/** In meters. Farther than to the other end of most cities. */
+private const val IN_TOWN = 20_000f
+
+private fun <T> askTwice(ask: () -> T?): T? = orNull(ask) ?: orNull(ask)
 
 private fun nameFromWeb(
     context: Context,

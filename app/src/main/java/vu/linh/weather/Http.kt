@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CancellationException
 
 /** What [url] answers. Blocking; throws [IOException] for anything but a normal answer. */
 fun httpGet(url: String): String =
@@ -28,6 +29,8 @@ private fun <T> request(
     url: String,
     read: (HttpURLConnection) -> T,
 ): T {
+    // Ends work that [OneAtATime] gave up, which would go on beside the next. Not as a failure, which some work goes on after.
+    if (Thread.currentThread().isInterrupted) throw CancellationException(url)
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         // The Aviation Weather Center blocks apps that don't name themselves.

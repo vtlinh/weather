@@ -35,8 +35,7 @@ import java.util.concurrent.Executors
 
 /** Where the person chooses the place, and sees the widget as it will look. */
 class MainActivity : Activity() {
-    // Apart, so that nothing waits for the phone to find itself. And the weather of a place just picked doesn't wait for
-    // that of the one before.
+    // Apart, so that nothing waits for the phone to find itself.
     private val background = Executors.newCachedThreadPool()
     private val searches = Executors.newSingleThreadExecutor()
     private val updater by lazy { Updater(this, get) }
@@ -67,9 +66,7 @@ class MainActivity : Activity() {
     internal var getWeather: () -> Boolean = { WeatherUpdater.refresh(applicationContext, get) }
 
     /** Looks where the phone is, and gets the weather there. Tests replace it. */
-    internal var findPhone: (isAsked: Boolean) -> Unit = { isAsked ->
-        WeatherUpdater.followPhone(applicationContext, get) { PhoneLocation(applicationContext, get).find(isAsked) }
-    }
+    internal var findPhone: () -> Unit = { WeatherUpdater.followPhone(applicationContext, get) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,7 +85,7 @@ class MainActivity : Activity() {
 
                 !isChecked -> stopFollowingPhone()
 
-                phoneLocation.isAllowedPrecisely -> followPhone()
+                phoneLocation.isAllowed -> followPhone()
 
                 else -> requestPermissions(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION), REQUEST_LOCATION)
             }
@@ -105,7 +102,7 @@ class MainActivity : Activity() {
         }
 
         settings.forEach(::bind)
-        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true, isUnderButton = true) }
+        findViewById<View>(R.id.refresh_now).setOnClickListener { refresh(isAsked = true) }
 
         val lineColors =
             LineColorDialogs(this, store) {
@@ -300,10 +297,16 @@ class MainActivity : Activity() {
 
     private fun stopFollowingPhone() {
         store.stopFollowingPhone()
-        WeatherUpdater.stopLookingForPhone(this)
+        stopLookingForPhone()
         status.say(null)
         WeatherWidget.redrawAll(this)
         if (store.isRefreshDue()) refresh() else showWeather()
+    }
+
+    private fun stopLookingForPhone() {
+        WeatherUpdater.stopLookingForPhone(this)
+        // Not any more: nobody wants to know where it is.
+        RefreshJob.searchAgainIfLost(this)
     }
 
     /** Not each time the person opens the app, but as often as they chose. */
@@ -322,17 +325,12 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * Says how it went in the status line, or under the button when the person asked for it there, which can be far from it.
-     * When the person asked anywhere, GPS is asked where the phone is.
-     */
-    private fun refresh(
-        isAsked: Boolean = false,
-        isUnderButton: Boolean = false,
-    ) {
+    /** Says how it went under the button when the person asked for it there, which can be far from the status line. */
+    private fun refresh(isAsked: Boolean = false) {
+        if (isAsked) store.gpsMisses = 0
         refreshStatus.say(null)
         // Whatever it said about the last one is over.
-        status.say(if (isUnderButton) null else R.string.getting_weather)
+        status.say(if (isAsked) null else R.string.getting_weather)
         refreshesRunning++
         runThenShow(background, getWeather) { refreshed ->
             refreshesRunning--
@@ -343,7 +341,7 @@ class MainActivity : Activity() {
                     Unit
                 }
 
-                !isUnderButton -> {
+                !isAsked -> {
                     status.say(problem)
                 }
 
@@ -358,7 +356,7 @@ class MainActivity : Activity() {
             refreshWarnings()
             // Afterwards, because it can take long, and the weather of the place last known is good until then. Not when
             // that failed: most likely there is no connection.
-            if (store.place == null || !store.isForecastDue()) followIfWanted(isAsked)
+            if (store.place == null || !store.isForecastDue()) followIfWanted()
         }
         showWeather()
     }
@@ -371,14 +369,15 @@ class MainActivity : Activity() {
         }
 
     /** Shows the weather where the phone is now, if that is somewhere else. */
-    private fun followIfWanted(isAsked: Boolean = false) {
+    private fun followIfWanted() {
         if (!store.followsPhone) return
         status.say(R.string.finding_phone)
         if (isFindingPhone) return
         isFindingPhone = true
         val last = store.place
-        runThenShow(background, { findPhone(isAsked) }) {
+        runThenShow(background, findPhone) {
             isFindingPhone = false
+            RefreshJob.searchAgainIfLost(this)
             // Also when it knew nothing, or every look at the app would ask again.
             store.askedPhoneAt = Instant.now()
             // The person may have picked a city meanwhile, which has a status of its own.
@@ -418,9 +417,7 @@ class MainActivity : Activity() {
             }
         }
         // The settings button needs nothing here, where the settings are.
-        preview.findViewById<View>(R.id.refresh).setOnClickListener {
-            if (refreshesRunning == 0) refresh(isAsked = true)
-        }
+        preview.findViewById<View>(R.id.refresh).setOnClickListener { if (refreshesRunning == 0) refresh() }
         // Shown only when there is another.
         preview.findViewById<View>(R.id.next_place).setOnClickListener {
             store.showNextPlace()
@@ -497,7 +494,7 @@ class MainActivity : Activity() {
         if (text.isEmpty()) return
         searchCityOrAddress(text) {
             store.pickCity(it.place)
-            WeatherUpdater.stopLookingForPhone(this)
+            stopLookingForPhone()
             followsPhone.isChecked = false
             search.text.clear()
             refresh()

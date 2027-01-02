@@ -25,17 +25,61 @@ object Photon {
         language: String,
     ): String = reverseUrl(spot, language) + "&radius=5"
 
-    /**
-     * The city in most of these addresses. A single one can name the municipality instead, whose own town can be far
-     * away. Null when there is none.
-     */
-    fun parseCityOfMost(json: String): PlaceName? =
-        featuresIn(json)
-            .mapNotNull { feature -> feature.getJSONObject("properties").let { it.placeNamed(it.text("city")) } }
+    /** What most addresses around a place say. The [district] is a part of the city, or a town of its own in a municipality. */
+    class Around(
+        val city: PlaceName?,
+        val district: PlaceName?,
+    )
+
+    fun parseAround(json: String): Around {
+        val addresses = featuresIn(json).map { it.getJSONObject("properties") }
+        return Around(city = mostCommon("city", addresses), district = mostCommon("district", addresses))
+    }
+
+    private fun mostCommon(
+        field: String,
+        addresses: List<JSONObject>,
+    ): PlaceName? =
+        addresses
+            .mapNotNull { it.placeNamed(it.text(field)) }
             .groupingBy { it }
             .eachCount()
             .maxByOrNull { it.value }
             ?.key
+
+    /** For the cities, towns and villages called like [name], those around [spot] first. */
+    fun townsUrl(
+        name: PlaceName,
+        spot: Spot,
+        language: String,
+    ): String = searchUrl(name.city, language) + around(spot) + "&layer=city"
+
+    /** As [townsUrl], for a town or village that lies in a municipality. Parts of a city are left out. */
+    fun townsInMunicipalityUrl(
+        name: PlaceName,
+        spot: Spot,
+        language: String,
+    ): String =
+        searchUrl(name.city, language) + around(spot) + "&layer=district&osm_tag=place:town&osm_tag=place:village"
+
+    private fun around(spot: Spot): String = "&lat=%.1f&lon=%.1f".format(Locale.ROOT, spot.latitude, spot.longitude)
+
+    /** How many meters [spot] is from each of the towns in [json] that are called [name], in the same country. */
+    fun metersToTowns(
+        json: String,
+        name: PlaceName,
+        spot: Spot,
+    ): List<Float> =
+        featuresIn(json)
+            .filter { town ->
+                val properties = town.getJSONObject("properties")
+                // Not the country's name, which the phone can have in another language.
+                properties.text("name") == name.city &&
+                    (
+                        name.countryCode == null ||
+                            name.countryCode.equals(properties.text("countrycode"), ignoreCase = true)
+                    )
+            }.map { positionOf(it).metersTo(spot) }
 
     /** For the cities, towns and villages within 50 miles, the closest first. */
     fun closestTownUrl(
@@ -86,10 +130,14 @@ object Photon {
         val placeName = properties.placeNamed(city) ?: return null
         val street =
             properties.text("street")?.let { listOfNotNull(properties.text("housenumber"), it).joinToString(" ") }
-        val position = feature.getJSONObject("geometry").getJSONArray("coordinates")
         return City(
-            placeName.at(Spot(latitude = position.getDouble(1), longitude = position.getDouble(0))),
+            placeName.at(positionOf(feature)),
             fullName = joinName(name.takeIf { it != city }, street, placeName.text),
         )
+    }
+
+    private fun positionOf(feature: JSONObject): Spot {
+        val position = feature.getJSONObject("geometry").getJSONArray("coordinates")
+        return Spot(latitude = position.getDouble(1), longitude = position.getDouble(0))
     }
 }

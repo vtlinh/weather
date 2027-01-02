@@ -50,18 +50,21 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   or "At sea" (`BigDataCloud.parsePlaceName`), as long as there is a forecast for it. The name of a sea zone is never shown. When the
   phone can't name where it is, BigDataCloud's free client API does. Its terms allow asking only from
   the phone itself, about where it is now, so never call it from tests, CI or a cloud session.
-- The phone guesses its location from the Wi-Fi networks around it, which on a ship or a train were recorded somewhere else.
-  So GPS has to confirm any place far from the last one it confirmed (`PhoneLocation.kt`). Where GPS sees nothing, the phone
-  is near where GPS last said, to this app or any other (`GpsListener.kt`), however long ago. A guess far from there counts
-  only if GPS never said anything. One near there counts too, but after 3 hours GPS is asked again, because the networks of
-  a ship can agree with a port it left. GPS is also asked when a guess can be off by more than 1 km, and whenever the person taps refresh.
-  For 10 minutes after GPS found the phone, only a guess within 20 km counts.
+- Only GPS says where the phone is, and only when it is sure within 1 km (`PhoneLocation.kt`): the owner wants no guess from Wi-Fi
+  networks, which put the phone in other towns, and on a ship in other countries. What GPS says to other apps counts too
+  (`GpsListener.kt`). Without GPS the last known place stays, however old, and GPS is asked again after 5 minutes, then after twice as long
+  each time, until the next refresh comes sooner (`RefreshJob.searchAgainIfLost`).
+- A phone's or Photon's "city" can be only the municipality. So when the town called like it is more than 20 km away, the place has
+  the name of Photon's "district", if OpenStreetMap has a town or village of that name there (`placeNameAt`). In a large city the
+  district is only a part, such as a borough, and the city's name stays. Photon often doesn't answer, and then the last name stays nearby.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
+  Weather is never fetched twice at the same time: a refresh for other places waits for the one that is running.
 - Opening the app refreshes, or looks for the phone, only when the chosen interval has passed since the last time. The button and a new place refresh at once.
 - The weather of every favorite is fetched with that of the main place (where the phone is, or the picked city), so that a tap on
-  the place switches at once, also offline. The choice holds for all widgets, the app's preview and a tapped day (`WeatherStore.shown`), but
-  notifications stay with the main place (`WeatherStore.place`).
+  the place switches at once, also offline. Open-Meteo gets one request for all of them; the other services take one place at a
+  time. The choice holds for all widgets, the app's preview and a tapped day (`WeatherStore.shown`), but notifications stay with
+  the main place (`WeatherStore.place`).
 - With following the phone off, nothing may ask Android for a location, in the background either, and a search under way stops
   (`WeatherUpdater.stopLookingForPhone`). Turning it off makes the first favorite the main place.
 - The widget's layout sizes itself with weights and auto-sized text. Never choose a layout by the size

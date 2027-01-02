@@ -6,8 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -39,7 +42,7 @@ class OneAtATimeTest {
     }
 
     @Test
-    fun `doesn't wait for one about something else`() {
+    fun `waits for the end of one about something else, whatever comes of it`() {
         val runs = OneAtATime(Duration.ofSeconds(20))
         val started = CountDownLatch(1)
         val finish = CountDownLatch(1)
@@ -49,14 +52,16 @@ class OneAtATimeTest {
                 runs.run("New York") {
                     started.countDown()
                     finish.await()
-                    true
+                    error("broken")
                 }
             }
         started.await()
-        assertTrue(runs.run("London") { true })
-        assertFalse(slow.isDone)
+        val next = callers.submit<Boolean> { runs.run("London") { true } }
+        Thread.sleep(200)
+        assertFalse(next.isDone)
         finish.countDown()
-        assertTrue(slow.get())
+        assertTrue(next.get())
+        assertThrows(ExecutionException::class.java, slow::get)
         callers.shutdown()
     }
 
@@ -97,6 +102,20 @@ class OneAtATimeTest {
         assertTrue(cleaned.await(10, TimeUnit.SECONDS))
         assertTrue("a new one afterwards", runs.run(null) { true })
         callers.shutdown()
+    }
+
+    @Test
+    fun `what was given up asks the internet for nothing more`() {
+        val runs = OneAtATime(Duration.ofMillis(300))
+        val ended = LinkedBlockingQueue<Result<String>>()
+        val work = {
+            val stopAt = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+            while (!Thread.currentThread().isInterrupted && System.nanoTime() < stopAt) Thread.onSpinWait()
+            ended += runCatching { orNull { httpGet("http://localhost:1") }.orEmpty() }
+            true
+        }
+        assertFalse(runs.run(null, work))
+        assertTrue(ended.poll(10, TimeUnit.SECONDS)?.exceptionOrNull() is CancellationException)
     }
 
     @Test

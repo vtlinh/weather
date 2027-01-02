@@ -9,8 +9,9 @@ import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
 
 /**
- * Runs some work once at a time, and for no longer than [limit]: who asks while it is running gets that run's answer, and
- * after the limit everyone gets false. Work that hangs then no longer keeps the next from starting.
+ * Runs some work once at a time, and for no longer than [limit]: who asks for the same while it is running gets that run's
+ * answer, and who asks for something else waits for its end. After the limit everyone gets false. Work that hangs then no
+ * longer keeps the next from starting.
  */
 class OneAtATime(
     private val limit: Duration,
@@ -25,23 +26,32 @@ class OneAtATime(
 
     private var last: Run? = null
 
-    /** Blocking. Doesn't wait for a run about another [subject], whose answer would be of no use. */
+    /** Blocking. The answer of a run about another [subject] would be of no use. */
     fun run(
         subject: Any?,
         work: () -> Boolean,
     ): Boolean {
-        val run = synchronized(this) { runningOne(subject) ?: start(subject, work) }
-        return try {
+        while (true) {
+            val run = synchronized(this) { last?.takeIf { it.isRunning } ?: start(subject, work) }
+            val isSame = run.subject == subject
+            try {
+                val answer = answerOf(run)
+                if (isSame) return answer
+            } catch (e: ExecutionException) {
+                if (isSame) throw e.cause ?: e
+            }
+        }
+    }
+
+    private fun answerOf(run: Run): Boolean =
+        try {
             run.answer.get(run.stopAt - System.nanoTime(), TimeUnit.NANOSECONDS)
         } catch (_: TimeoutException) {
             run.answer.cancel(true)
             false
         } catch (_: CancellationException) {
             false
-        } catch (e: ExecutionException) {
-            throw e.cause ?: e
         }
-    }
 
     /** Interrupts the work that is running, if any. Who waits for it gets false. */
     @Synchronized
@@ -51,8 +61,6 @@ class OneAtATime(
 
     val isRunning: Boolean
         @Synchronized get() = last?.isRunning == true
-
-    private fun runningOne(subject: Any?): Run? = last?.takeIf { it.subject == subject && it.isRunning }
 
     private fun start(
         subject: Any?,

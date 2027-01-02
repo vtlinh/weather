@@ -18,18 +18,31 @@ import kotlin.concurrent.thread
 class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
-            val isAsked = params.jobId == ASKED
             GpsListener.start(applicationContext)
+            if (params.jobId == SEARCH) {
+                searchOnly(params)
+                return@thread
+            }
             // First for the place last known: the search for the phone can take longer than Android lets the job run.
             val refreshed = WeatherUpdater.refresh(applicationContext)
-            if (isAsked && !refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
-            val followed =
-                WeatherUpdater.followPhone(applicationContext) { PhoneLocation(applicationContext).find(isAsked) }
+            if (params.jobId == ASKED && !refreshed) mainExecutor.execute { sayThatItFailed(applicationContext) }
+            val followed = WeatherUpdater.followPhone(applicationContext)
+            searchAgainIfLost(applicationContext)
             Updater(applicationContext).check(atMostEvery = Duration.ofHours(6))
             WarningUpdater.refresh(applicationContext)
             jobFinished(params, !(refreshed && followed) && triesAgain(params))
         }
         return true
+    }
+
+    /** Between the turns, when GPS didn't find the phone: the weather is new enough, unless the phone is elsewhere. */
+    private fun searchOnly(params: JobParameters) {
+        val last = WeatherStore(applicationContext).place
+        val followed = WeatherUpdater.followPhone(applicationContext)
+        if (WeatherStore(applicationContext).place != last) WarningUpdater.refresh(applicationContext)
+        jobFinished(params, !followed && triesAgain(params))
+        // Only now, because scheduling a job that is running stops it.
+        searchAgainIfLost(applicationContext)
     }
 
     /**
@@ -57,6 +70,9 @@ class RefreshJob : JobService() {
 
         private const val REFRESH = 3
         private const val ASKED = 4
+        private const val SEARCH = 5
+
+        private val FIRST_SEARCH_AFTER = Duration.ofMinutes(5)
 
         /** Android runs a repeating job at some time in its turn, not at its start. */
         private val OVERDUE_AFTER = Duration.ofMinutes(15)
@@ -94,6 +110,7 @@ class RefreshJob : JobService() {
         fun startAsked(context: Context) {
             // First, because the job can be done at once, and has the last word.
             WeatherWidget.redrawAll(context, isRefreshing = true)
+            WeatherStore(context).gpsMisses = 0
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val asked = JobInfo.Builder(ASKED, ComponentName(context, RefreshJob::class.java))
             // Android allows an app only so many that run at once.
@@ -110,6 +127,29 @@ class RefreshJob : JobService() {
             now: Instant = Instant.now(),
         ) {
             if (WeatherStore(context).isRefreshDue(now, late = OVERDUE_AFTER)) startNow(context)
+        }
+
+        /**
+         * To call after each search for the phone. When GPS didn't find it, it is asked again after 5 minutes, and then after
+         * twice as long each time, until that is as long as until the next refresh, which asks it anyway.
+         */
+        fun searchAgainIfLost(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java)
+            val store = WeatherStore(context)
+            val phone = PhoneLocation(context)
+            scheduler.cancel(SEARCH)
+            // Without a place there is no weather at all.
+            if (phone.isFoundWithin(FIRST_SEARCH_AFTER) && store.place != null) {
+                store.gpsMisses = 0
+                return
+            }
+            val isPossible = store.followsPhone && phone.isAllowed && phone.isAllowedInBackground
+            // Without a widget nothing runs in the background.
+            if (!isPossible || scheduler.getPendingJob(REFRESH) == null) return
+            val wait = FIRST_SEARCH_AFTER.multipliedBy(1L shl store.gpsMisses)
+            if (wait >= store.refreshEvery) return
+            store.gpsMisses++
+            scheduler.schedule(job(context, SEARCH).setMinimumLatency(wait.toMillis()).build())
         }
 
         /** Takes on a new [WeatherStore.refreshEvery]. Without a widget nothing is running, and nothing starts. */

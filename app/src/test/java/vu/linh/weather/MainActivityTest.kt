@@ -455,6 +455,11 @@ class MainActivityTest {
         val answers = List(2) { LinkedBlockingQueue<Boolean>() }
         val asked = AtomicInteger()
         activity.getWeather = { answers[asked.getAndIncrement()].take() }
+        val warningsAsked = AtomicInteger()
+        activity.get = {
+            if ("alerts" in it) warningsAsked.incrementAndGet()
+            throw IOException("offline")
+        }
         activity.findPhone = {}
         screen.start().resume().visible()
         activity.findViewById<View>(R.id.refresh_now).performClick()
@@ -474,7 +479,8 @@ class MainActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         activity.window.decorView.saveScreenshot("app-loading")
         answers[1].add(false)
-        shadowOf(Looper.getMainLooper()).idle()
+        // They come once its answer was shown.
+        waitUntil { warningsAsked.get() > 0 }
         // The one that the button started ends last.
         answers[0].add(false)
         waitUntil { !activity.findViewById<View>(R.id.refreshing).isShown }
@@ -518,13 +524,11 @@ class MainActivityTest {
         val activity = screen.get()
         val answers = LinkedBlockingQueue<Boolean>()
         val searches = AtomicInteger()
-        val wasAsked = LinkedBlockingQueue<Boolean>()
         activity.getWeather = {
             store.saveForecast(forecastOfToday())
             true
         }
-        activity.findPhone = { isAsked ->
-            wasAsked.add(isAsked)
+        activity.findPhone = {
             searches.incrementAndGet()
             answers.take()
         }
@@ -540,12 +544,6 @@ class MainActivityTest {
         answers.add(true)
         waitUntil { status.text.isEmpty() }
         assertEquals(1, searches.get())
-        for ((index, button) in listOf(R.id.refresh_now, R.id.refresh).withIndex()) {
-            answers.add(true)
-            activity.findViewById<View>(button).performClick()
-            waitUntil { searches.get() == index + 2 && status.text.isEmpty() && !circle.isShown }
-        }
-        assertEquals("a tap asks for it", listOf(false, true, true), wasAsked.toList())
     }
 
     @Test

@@ -229,7 +229,7 @@ class OpenMeteoTest {
         val language = Locale.getDefault()
         Locale.setDefault(Locale.GERMANY)
         try {
-            val url = OpenMeteo.forecastUrl(NEW_YORK)
+            val url = OpenMeteo.forecastUrl(listOf(NEW_YORK))
             assertTrue(url, "latitude=40.714&longitude=-74.006&" in url)
         } finally {
             Locale.setDefault(language)

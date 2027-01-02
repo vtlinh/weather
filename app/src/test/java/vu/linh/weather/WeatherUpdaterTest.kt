@@ -1,5 +1,7 @@
 package vu.linh.weather
 
+import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.ACCESS_NETWORK_STATE
 import android.app.job.JobInfo
 import android.app.job.JobParameters
@@ -119,10 +121,11 @@ class WeatherUpdaterTest {
         val refreshed =
             WeatherUpdater.refresh(context) { url ->
                 asked += url
-                sample("forecast.json")
+                forecastsFor(url)
             }
         assertTrue(refreshed)
-        assertTrue("at the address itself", asked.any { "latitude=48.850&longitude=2.350" in it })
+        val forecasts = asked.single { "open-meteo" in it }
+        assertTrue("all at once", "latitude=40.714,48.850&longitude=-74.006,2.350&" in forecasts)
         assertEquals("New York, NY", store.forecast?.placeName)
         assertEquals("Paris, France", store.forecastOf(home)?.placeName)
         assertFalse(store.isRefreshDue())
@@ -189,10 +192,10 @@ class WeatherUpdaterTest {
         store.saveFavorite("Work", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
         val isThereForParis = mutableListOf<Boolean>()
         WeatherUpdater.refresh(context) {
-            if ("latitude=48.85" in it) isThereForParis += message().visibility == View.GONE
-            sampleFromToday()
+            if ("aviationweather" in it) isThereForParis += message().visibility == View.GONE
+            forecastsFor(it, sampleFromToday())
         }
-        assertEquals("doesn't wait for the other place", setOf(true), isThereForParis.toSet())
+        assertEquals("doesn't wait for the other place", listOf(false, true), isThereForParis)
     }
 
     @Test
@@ -225,23 +228,17 @@ class WeatherUpdaterTest {
         store.saveFavorite("Home", City(Place("Paris, France", 48.85, 2.35), "Paris, France"))
         val refreshed =
             WeatherUpdater.refresh(context) {
-                if ("latitude=48.85" in it) throw IOException("offline")
-                sample("forecast.json")
+                if ("open-meteo" in it) "[${sample("forecast.json")},{}]" else throw IOException("offline")
             }
         assertFalse(refreshed)
         assertNotNull(store.forecast)
+        assertFalse("nobody knows whose it is", WeatherUpdater.refresh(context) { sample("forecast.json") })
     }
 
     @Test
     fun `an interval that there is no choice of becomes the next shorter one`() {
         store.refreshEvery = Duration.ofHours(3)
         assertEquals(Duration.ofHours(2), store.refreshEvery)
-    }
-
-    @Test
-    fun `following the phone without permission reports failure`() {
-        store.followPhone()
-        assertFalse(WeatherUpdater.followPhone(context, { sample("forecast.json") }))
     }
 
     @Test
@@ -256,7 +253,7 @@ class WeatherUpdaterTest {
         }
         assertTrue("a city is chosen", WeatherUpdater.followPhone(context, get) { throw AssertionError("looked") })
         store.followPhone()
-        assertFalse("not found yet", follow(null))
+        assertTrue("trying at once again doesn't help GPS", follow(null))
         assertTrue(follow(paris))
         assertEquals(paris.name, store.forecast?.placeName)
         assertTrue(follow(paris.copy(latitude = 48.851)))
@@ -313,6 +310,36 @@ class WeatherUpdaterTest {
         RefreshJob.stop(context)
         assertFalse("no widget is left", stop(repeating))
         assertEquals(emptyList<JobInfo>(), jobs())
+    }
+
+    @Test
+    fun `looks for the phone again after 5 minutes, and then twice as long each time, until the next refresh`() {
+        val scheduler = context.getSystemService(JobScheduler::class.java)
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        shadowOf(context).grantPermissions(ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION)
+
+        /** In how many minutes it looks again, after a search that ends now. */
+        fun next(): Long? {
+            RefreshJob.searchAgainIfLost(context)
+            return jobs().singleOrNull { it.minLatencyMillis > 0 }?.let { it.minLatencyMillis / 60_000 }
+        }
+        assertNull("no widget", next())
+        RefreshJob.start(context)
+        assertEquals(listOf(5L, 10L, 20L, 40L, null, null), List(6) { next() })
+        store.refreshEvery = Duration.ofHours(2)
+        assertEquals(80L, next())
+        store.sureSpot = SureSpot(NEW_YORK.spot, Instant.now())
+        assertNull("found", next())
+        store.sureSpot = SureSpot(NEW_YORK.spot, Instant.now() - Duration.ofMinutes(6))
+        assertEquals("from the start", 5L, next())
+        next()
+        RefreshJob.startAsked(context)
+        assertEquals("the person asked", 5L, next())
+        store.stopFollowingPhone()
+        assertNull(next())
+        RefreshJob.stop(context)
+        assertEquals(emptyList<JobInfo>(), scheduler.allPendingJobs)
     }
 
     @Test

@@ -1,0 +1,2 @@
+The widget now goes only by GPS, so it no longer jumps to towns you aren't in
+Without GPS, the widget keeps the last place and looks for you again after a few minutes

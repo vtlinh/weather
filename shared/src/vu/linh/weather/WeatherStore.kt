@@ -406,14 +406,10 @@ class WeatherStore(
         preferences
             .edit()
             .putString("phone_place", place.toJson().toString())
-            .putLong("phone_place_time", Instant.now().toEpochMilli())
             .apply()
         // The phone came to the favorite in view. When it leaves, the widget goes with it.
         if (places.none { it.favoriteId == favoriteShown }) favoriteShown = null
     }
-
-    /** When the phone was last found. */
-    val phonePlaceAt: Instant by time("phone_place_time")
 
     /** Where GPS last said that the phone is. */
     var sureSpot: SureSpot?
@@ -433,10 +429,10 @@ class WeatherStore(
             preferences.edit().putString("sure_spot", json?.toString()).apply()
         }
 
-    /** When GPS was last asked, whether it answered or not. */
-    var askedGpsAt: Instant by time("asked_gps")
+    /** How often in a row GPS didn't find the phone. */
+    var gpsMisses: Int by Saved({ preferences.getInt("gps_misses", 0) }, { putInt("gps_misses", it) })
 
-    /** When the phone last knew anything of where it is, or was asked while the app was open. */
+    /** When GPS last found the phone, or was asked while the app was open. */
     var askedPhoneAt: Instant by time("asked_phone")
 
     /**
