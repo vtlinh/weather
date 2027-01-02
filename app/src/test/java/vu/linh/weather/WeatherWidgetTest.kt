@@ -629,12 +629,12 @@ class WeatherWidgetTest {
     }
 
     @Test
-    fun `the clock counts 12 or 24 hours like the phone, has the widget's look, and opens the alarms`() {
+    fun `the clock has the phone's hours, the widget's look, and opens the alarms`() {
         store.saveForecast(sampleForecast())
         SystemClock.setCurrentTimeMillis(SAMPLE_TIME.plus(Duration.ofHours(4)).toEpochMilli())
         store.clockPlace = ClockPlace.MIDDLE
         store.clockStyle = ClockStyle.PLAIN
-        for ((hours, text) in listOf("12" to "1:00", "24" to "13:00")) {
+        for ((hours, text) in listOf("12" to "6:00", "24" to "18:00")) {
             Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, hours)
             val seeThrough = WidgetLook(WidgetTheme.LIGHT, transparency = 100)
             for ((name, look) in listOf("solid" to WidgetLook(), "clear" to seeThrough)) {
@@ -671,11 +671,12 @@ class WeatherWidgetTest {
         store.clockPlace = ClockPlace.MIDDLE
         store.followPhone()
         store.savePhonePlace(NEW_YORK)
-        // The phone came from there, and has no newer weather yet.
+        // Still that of Tokyo, where the phone was before.
         store.saveForecast(sampleForecast(sampleJson().put("timezone", "Asia/Tokyo").toString()))
-        store.saveFavorite("Home", City(BOSTON, BOSTON.name))
+        val paris = Place("Paris, France", 48.85, 2.35)
+        store.saveFavorite("Home", City(paris, paris.name))
         val home = sampleJson().put("timezone", "Europe/Paris").toString()
-        store.saveForecast(FetchedForecast(BOSTON.name, home, SAMPLE_TIME), store.favorites.single().id)
+        store.saveForecast(FetchedForecast(paris.name, home, SAMPLE_TIME), store.favorites.single().id)
         val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
 
         fun time(): String {
@@ -692,6 +693,12 @@ class WeatherWidgetTest {
             assertEquals("back where the phone is", "14:00", time())
             store.stopFollowingPhone()
             assertEquals("with the favorites only", "20:00", time())
+            assertEquals("20:00", draw(384f, 118f, "widget-clock-favorite").clock()!!.text.toString())
+            store.saveFavorite("Vacation home", City(NEW_YORK, NEW_YORK.name))
+            store.showNextPlace()
+            val unknown = draw(384f, 118f, "widget-clock-unknown-time")
+            assertNull("no time rather than the wrong one", unknown.clock())
+            assertFalse(unknown.findViewById<View>(R.id.open_clock_middle).isShownIn(unknown))
         } finally {
             TimeZone.setDefault(phoneZone)
         }
