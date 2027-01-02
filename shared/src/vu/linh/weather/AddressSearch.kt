@@ -87,7 +87,8 @@ fun placeNameAt(
  * Towns around it come late, because they would take the place of the city that the phone is in. The city can also be only
  * the municipality, whose own town is far away. Then it is the town in it that the phone is in.
  *
- * While Photon doesn't answer, a [last] place close by keeps its name, which would otherwise switch back and forth.
+ * While Photon doesn't answer, a [last] place close by keeps its name, which would otherwise switch back and forth. Not an
+ * airport, which the phone may have left.
  */
 private fun townNameAt(
     context: Context,
@@ -97,7 +98,9 @@ private fun townNameAt(
     addressesAt: (Spot) -> List<Address>?,
 ): PlaceName? {
     val lastName =
-        last?.takeIf { it.spot.metersTo(spot) < WeatherStore.SAME_WEATHER }?.let { PlaceName(it.name, it.countryCode) }
+        last
+            ?.takeIf { it.spot.metersTo(spot) < WeatherStore.SAME_WEATHER && Airports.nameAt(context, it.spot) == null }
+            ?.let { PlaceName(it.name, it.countryCode) }
     // Twice, because weak internet can lose an answer.
     val here = addressesAt(spot) ?: addressesAt(spot)
     val language = Locale.getDefault().language

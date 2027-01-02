@@ -224,7 +224,8 @@ class PlaceNameTest {
             longitude: Double,
             vararg here: Address,
             web: String = "",
-        ) = placeNameAt(context, Spot(latitude, longitude), get = { web }) { here.toList() }
+            last: Place? = null,
+        ) = placeNameAt(context, Spot(latitude, longitude), get = { web }, last = last) { here.toList() }
 
         fun city(
             name: String,
@@ -239,6 +240,10 @@ class PlaceNameTest {
         assertEquals(PlaceName("John F. Kennedy Airport, NY", "US"), atKennedy)
         assertEquals("NY", atKennedy?.at(Spot(40.6413, -73.7781))?.area)
         assertEquals("3 km away", "New York, NY", named(40.6690, -73.8180, newYork)?.text)
+        val lastSpot = Spot(40.6650, -73.7950)
+        val justInside = named(lastSpot.latitude, lastSpot.longitude, newYork)?.at(lastSpot)
+        assertEquals("John F. Kennedy Airport, NY", justInside?.name)
+        assertEquals("just left", "New York, NY", named(40.6715, -73.7950, newYork, last = justInside)?.text)
         val losAngeles = address("Los Angeles", "California")
         assertEquals("only private flights", "Los Angeles, CA", named(34.2098, -118.49, losAngeles)?.text)
         val london = city("London", "United Kingdom", "GB")
