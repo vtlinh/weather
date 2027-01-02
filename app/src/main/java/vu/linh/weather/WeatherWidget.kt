@@ -195,10 +195,14 @@ class WeatherWidget : AppWidgetProvider() {
                 putExtra(FIRST_HOUR, start.hour)
             }
 
-        /** On time by itself. */
+        /** On time by itself, in the time zone of the place in view. */
         private fun clock(context: Context): RemoteViews {
             val store = WeatherStore(context)
             val views = RemoteViews(context.packageName, store.clockStyle.layout)
+            // Where the phone is, its own is right before the weather is. Null, for that one, also takes back the last place's.
+            val isWherePhoneIs = store.followsPhone && store.shown?.favoriteId == null
+            val zone = if (isWherePhoneIs) null else store.shownForecast?.weather?.zone
+            views.setString(R.id.clock, "setTimeZone", zone?.id)
             // Android uses the one that the phone's settings ask for.
             for ((format, pattern) in mapOf("setFormat12Hour" to "h:mm", "setFormat24Hour" to "HH:mm")) {
                 views.setCharSequence(R.id.clock, format, store.look.shadowed(context, pattern))
