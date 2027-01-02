@@ -30,9 +30,19 @@ def rows(name):
         return list(csv.DictReader(io.TextIOWrapper(answer, "utf-8")))
 
 
+def is_wanted(airport):
+    """Every real airport with flights to book has a code. What has none is often a private strip or a test entry."""
+    has_code = airport["iata_code"] or airport["icao_code"]
+    is_on_pole = abs(float(airport["latitude_deg"])) > 89
+    return airport["scheduled_service"] == "yes" and airport["type"] in TYPES and has_code and not is_on_pole
+
+
 def short(name):
     """Without what makes it too long for a widget. The state or country follows a comma, so the name has none."""
-    name = re.sub(r"\([^)]*\)", "", name.split(" / ")[0]).replace("International ", "")
+    first, _, other = name.partition(" / ")
+    # "Nagoya Airport / JASDF Komaki Air Base", but "Halifax / Stanfield International Airport"
+    name = first if "Airport" in first or "Airport" not in other else f"{first} {other}"
+    name = re.sub(r"\([^)]*\)", "", name).replace("International ", "")
     if "Airport," in name:
         name = name.split(",")[0]
     name = " ".join(name.replace(",", "").split())
@@ -41,7 +51,7 @@ def short(name):
         name = re.sub(r"(?<= Airport)\b.*", "", name)
     if len(name) > LONGEST_NAME:
         # "São Paulo/Guarulhos–Governor André Franco Montoro Airport"
-        name = re.sub(r"(–| - ).*Airport$", " Airport", name)
+        name = re.sub(r"\s*(–| - ).*Airport$", " Airport", name)
     return name
 
 
@@ -83,7 +93,7 @@ def main():
             position = runway[end + "_latitude_deg"], runway[end + "_longitude_deg"]
             if runway["closed"] == "0" and all(position):
                 runway_ends.setdefault(runway["airport_ref"], []).append(tuple(map(float, position)))
-    airports = [it for it in rows("airports.csv") if it["scheduled_service"] == "yes" and it["type"] in TYPES]
+    airports = [it for it in rows("airports.csv") if is_wanted(it)]
     airports.sort(key=lambda it: (TYPES.index(it["type"]), it["ident"]))
     lines = []
     for airport in airports:
