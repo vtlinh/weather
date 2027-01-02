@@ -64,13 +64,10 @@ fun findCitiesOrAddresses(
         .ifEmpty { addressSearch(text) }
 
 /**
- * What [spot] is called: its city or the closest town, or without one the region or that it is at sea. Only for where the
- * phone is. Blocking.
+ * What [spot] is called: the airport it is at, or else its city or the closest town, or without one the region or that it
+ * is at sea. Only for where the phone is. Blocking.
  *
- * Towns around it come late, because they would take the place of the city that the phone is in. The city can also be only
- * the municipality, whose own town is far away. Then it is the town in it that the phone is in.
- *
- * While Photon doesn't answer, a [last] place close by keeps its name, which would otherwise switch back and forth.
+ * An airport is followed by its state or country, as a city is, because [Place.area] is read from the name.
  */
 fun placeNameAt(
     context: Context,
@@ -78,6 +75,26 @@ fun placeNameAt(
     get: (String) -> String,
     last: Place? = null,
     addressesAt: (Spot) -> List<Address>? = { addressesAt(context, it) },
+): PlaceName? {
+    val town = townNameAt(context, spot, get, last, addressesAt) ?: return null
+    val airport = Airports.nameAt(context, spot) ?: return town
+    // "At sea" is no country.
+    val area = town.at(spot).area.takeIf { town.isCity || it != town.text }
+    return town.copy(text = joinName(airport, area), isCity = true)
+}
+
+/**
+ * Towns around it come late, because they would take the place of the city that the phone is in. The city can also be only
+ * the municipality, whose own town is far away. Then it is the town in it that the phone is in.
+ *
+ * While Photon doesn't answer, a [last] place close by keeps its name, which would otherwise switch back and forth.
+ */
+private fun townNameAt(
+    context: Context,
+    spot: Spot,
+    get: (String) -> String,
+    last: Place?,
+    addressesAt: (Spot) -> List<Address>?,
 ): PlaceName? {
     val lastName =
         last?.takeIf { it.spot.metersTo(spot) < WeatherStore.SAME_WEATHER }?.let { PlaceName(it.name, it.countryCode) }

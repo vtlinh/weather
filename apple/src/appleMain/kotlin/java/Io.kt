@@ -18,12 +18,9 @@ import platform.Foundation.writeToFile
 import platform.posix.rename
 
 /** In UTF-8. As in Java, what isn't becomes a "�", and the rest stays. */
-internal fun NSData.toText(): String =
-    bytes
-        ?.reinterpret<ByteVar>()
-        ?.readBytes(length.toInt())
-        ?.decodeToString()
-        .orEmpty()
+internal fun NSData.toText(): String = toBytes().decodeToString()
+
+private fun NSData.toBytes(): ByteArray = bytes?.reinterpret<ByteVar>()?.readBytes(length.toInt()) ?: ByteArray(0)
 
 @Suppress("CAST_NEVER_SUCCEEDS")
 internal fun String.toData(): NSData = checkNotNull((this as NSString).dataUsingEncoding(NSUTF8StringEncoding))
@@ -32,6 +29,15 @@ open class IOException(
     message: String?,
     cause: Throwable? = null,
 ) : Exception(message, cause)
+
+/** Of a file, which needs no closing here. */
+class InputStream internal constructor(
+    private val file: File,
+) : AutoCloseable {
+    fun readBytes(): ByteArray = file.readData().toBytes()
+
+    override fun close() = Unit
+}
 
 class StringReader(
     internal val text: String,

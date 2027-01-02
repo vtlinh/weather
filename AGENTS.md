@@ -44,7 +44,7 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
   fills in what it lacks: the days after a week, and how much warmer or colder it feels.
 - A day's column shows the most common weather of its waking hours (`Weather.daysFrom`), so that rain at 1 AM never
   makes an afternoon look rainy.
-- The place is always named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. Where
+- A place is named "City, ST" (New York, NY) in the United States and "City, Country" elsewhere. Where
   the phone knows no city, it is the one in most of the 10 closest addresses within 5 km, as Photon says: a municipality can be named after a town far
   away. Where there is none, as off a coast, it is the closest town within 50 miles, as the phone (`closestTown`) or else Photon says, and only without one the region
   or "At sea" (`BigDataCloud.parsePlaceName`), as long as there is a forecast for it. The name of a sea zone is never shown. When the
@@ -57,6 +57,9 @@ Read [`GOALS.md`](GOALS.md) first: what the app is for and who it serves.
 - A phone's or Photon's "city" can be only the municipality. So when the town called like it is more than 20 km away, the place has
   the name of Photon's "district", if OpenStreetMap has a town or village of that name there (`placeNameAt`). In a large city the
   district is only a part, such as a borough, and the city's name stays. Photon often doesn't answer, and then the last name stays nearby.
+- At an airport with scheduled flights the place has the airport's name instead of the city's (`Airports.kt`): "John F. Kennedy Airport, NY".
+  `res/raw/airports.txt` holds all of them with their areas, which `scripts/airports.py` writes from OurAirports. Not from OpenStreetMap as
+  Photon gives it: it lacks some large airports, and doesn't tell private fields apart.
 - Finding the phone can take minutes. So the weather of the last known place always comes first, and nothing waits for
   the search (`WeatherUpdater.followPhone`). Both run once at a time and give up after 5 minutes together (`OneAtATime.kt`).
   Weather is never fetched twice at the same time: a refresh for other places waits for the one that is running.
