@@ -9,6 +9,7 @@ import org.w3c.dom.Element
 import org.w3c.dom.parseXml
 import vu.linh.weather.RESOURCE_NAMES
 import java.io.File
+import java.io.InputStream
 
 /** The Android app's own resources in [folder], as they are in its source code. */
 class Resources(
@@ -86,6 +87,8 @@ class Resources(
     internal fun animationOf(name: String) = Animation(read(name), this)
 
     internal fun interpolatorOf(name: String): Element = read(name)
+
+    fun openRawResource(id: Int) = InputStream(File(folder, "${nameOf(id)}.txt"))
 
     /** From "@anim/name" or "anim/name". */
     private fun read(name: String): Element = parseXml(File(folder, "${name.removePrefix("@")}.xml"))

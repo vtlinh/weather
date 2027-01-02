@@ -7,7 +7,7 @@ On a Mac the app is called "Weather by Vu", has an icon of its own, and keeps th
 
 The widget is one row wide, black with rounded corners unless the person chooses a light theme, another color,
 a look of frosted glass, or the weather there is now, which can also move: falling rain or snow, drifting clouds, wind.
-The person can make this background see-through, up to one that isn't there at all. On the left are the city's name and, below it, the current
+The person can make this background see-through, up to one that isn't there at all. On the left are the name of the city, or of the airport the phone is at, and, below it, the current
 conditions as an icon beside a large temperature. On the right are the days ahead, starting with
 today: three, or as many as the person chooses. Each has its weekday, an icon, and the high and low.
 A day sums up only the hours the person is awake, 7 AM to 9 PM, and today only those left; at night it is the hours until 7 AM.

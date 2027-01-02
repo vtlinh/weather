@@ -879,7 +879,9 @@ class MainActivityTest {
 
         val answers = LinkedBlockingQueue<Boolean>()
         activity.getWeather = answers::take
+        store.gpsMisses = 3
         activity.findViewById<View>(R.id.refresh).performClick()
+        assertEquals("the search for the phone starts over", 0, store.gpsMisses)
         assertNotNull("turns", activity.findViewById<View>(R.id.refresh_movement))
         answers.put(true)
         waitUntil { activity.findViewById<View>(R.id.refresh_movement) == null }

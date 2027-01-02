@@ -217,6 +217,53 @@ class PlaceNameTest {
         assertEquals("known better", "Leiria, Portugal", named(none, last = last))
     }
 
+    @Test
+    fun `names the airport while the phone is at it`() {
+        fun named(
+            latitude: Double,
+            longitude: Double,
+            vararg here: Address,
+            web: String = "",
+            last: Place? = null,
+        ) = placeNameAt(context, Spot(latitude, longitude), get = { web }, last = last) { here.toList() }
+
+        fun city(
+            name: String,
+            country: String,
+            code: String,
+        ) = address(name, "").apply {
+            countryName = country
+            countryCode = code
+        }
+        val newYork = address("New York", "New York")
+        val atKennedy = named(40.6413, -73.7781, newYork)
+        assertEquals(PlaceName("John F. Kennedy Airport, NY", "US"), atKennedy)
+        assertEquals("NY", atKennedy?.at(Spot(40.6413, -73.7781))?.area)
+        assertEquals("3 km away", "New York, NY", named(40.6690, -73.8180, newYork)?.text)
+        val lastSpot = Spot(40.6650, -73.7950)
+        val justInside = named(lastSpot.latitude, lastSpot.longitude, newYork)?.at(lastSpot)
+        assertEquals("John F. Kennedy Airport, NY", justInside?.name)
+        assertEquals("just left", "New York, NY", named(40.6715, -73.7950, newYork, last = justInside)?.text)
+        val losAngeles = address("Los Angeles", "California")
+        assertEquals("only private flights", "Los Angeles, CA", named(34.2098, -118.49, losAngeles)?.text)
+        val london = city("London", "United Kingdom", "GB")
+        for ((latitude, longitude) in listOf(51.4723 to -0.4887, 51.4592 to -0.4473)) {
+            assertEquals(
+                "a terminal",
+                "London Heathrow Airport, United Kingdom",
+                named(latitude, longitude, london)?.text,
+            )
+        }
+        val singapore = city("Singapore", "Singapore", "SG")
+        assertEquals("Singapore Changi Airport, Singapore", named(1.3592, 103.9894, singapore)?.text)
+        assertEquals(
+            "no runway recorded",
+            "King Mswati III Airport, Eswatini",
+            named(-26.3585, 31.7170, city("Siteki", "Eswatini", "SZ"))?.text,
+        )
+        assertEquals("nobody knows the country", "John F. Kennedy Airport", named(40.6413, -73.7781, web = "{}")?.text)
+    }
+
     private fun forecastOnly(url: String): String =
         if ("api.open-meteo" in url) sample("forecast.json") else throw IOException("offline")
 

@@ -417,7 +417,12 @@ class MainActivity : Activity() {
             }
         }
         // The settings button needs nothing here, where the settings are.
-        preview.findViewById<View>(R.id.refresh).setOnClickListener { if (refreshesRunning == 0) refresh() }
+        preview.findViewById<View>(R.id.refresh).setOnClickListener {
+            if (refreshesRunning == 0) {
+                store.gpsMisses = 0
+                refresh()
+            }
+        }
         // Shown only when there is another.
         preview.findViewById<View>(R.id.next_place).setOnClickListener {
             store.showNextPlace()

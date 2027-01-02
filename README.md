@@ -33,7 +33,8 @@ You can also save favorite places there, and switch between them with a tap on t
 Warnings of severe weather come from the national weather services, in Europe through
 [MeteoAlarm](https://meteoalarm.org), and [Alert-Hub](https://alert-hub.org) lists where they are.
 [Photon](https://photon.komoot.io) finds addresses in
-[OpenStreetMap](https://openstreetmap.org/copyright).
+[OpenStreetMap](https://openstreetmap.org/copyright). The airports come from
+[OurAirports](https://ourairports.com/data/).
 
 ## Build
 

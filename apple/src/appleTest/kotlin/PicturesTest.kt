@@ -24,7 +24,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun folder(name: String) = checkNotNull(getenv(name)).toKString()
+internal fun folder(name: String) = checkNotNull(getenv(name)).toKString()
 
 /** When forecast.json's current weather is from: a Wednesday. */
 private val SAMPLE_TIME = Instant.parse("2026-12-23T14:00:00Z")
