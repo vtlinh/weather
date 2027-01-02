@@ -44,6 +44,7 @@ import org.robolectric.shadows.ShadowViewGroup
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.util.TimeZone
 
 /** Of a text's shadow to the text on a wallpaper of the same color, the worst there is. The smallest texts have the lowest. */
 private const val MIN_SHADOW_CONTRAST = 2.5f
@@ -660,6 +661,46 @@ class WeatherWidgetTest {
             store.clockPlace = place
             draw(384f, 220f, "widget-clock-tapped").findViewById<View>(view).performClick()
             assertEquals(AlarmClock.ACTION_SHOW_ALARMS, shadowOf(context).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun `the clock has the time of the place in view, on the widget that is already there`() {
+        Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
+        SystemClock.setCurrentTimeMillis(at(hour = 14).toEpochMilli())
+        store.clockPlace = ClockPlace.MIDDLE
+        store.followPhone()
+        store.savePhonePlace(NEW_YORK)
+        // Still that of Tokyo, where the phone was before.
+        store.saveForecast(sampleForecast(sampleJson().put("timezone", "Asia/Tokyo").toString()))
+        val paris = Place("Paris, France", 48.85, 2.35)
+        store.saveFavorite("Home", City(paris, paris.name))
+        val home = sampleJson().put("timezone", "Europe/Paris").toString()
+        store.saveForecast(FetchedForecast(paris.name, home, SAMPLE_TIME), store.favorites.single().id)
+        val widget = WeatherWidget.draw(context, now = SAMPLE_TIME).apply(context, FrameLayout(context))
+
+        fun time(): String {
+            WeatherWidget.draw(context, now = SAMPLE_TIME).reapply(context, widget)
+            return widget.clock()!!.text.toString()
+        }
+        val phoneZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+            assertEquals("where the phone is", "14:00", time())
+            store.showNextPlace()
+            assertEquals("at the favorite", "20:00", time())
+            store.showNextPlace()
+            assertEquals("back where the phone is", "14:00", time())
+            store.stopFollowingPhone()
+            assertEquals("with the favorites only", "20:00", time())
+            assertEquals("20:00", draw(384f, 118f, "widget-clock-favorite").clock()!!.text.toString())
+            store.saveFavorite("Vacation home", City(NEW_YORK, NEW_YORK.name))
+            store.showNextPlace()
+            val unknown = draw(384f, 118f, "widget-clock-unknown-time")
+            assertNull("no time rather than the wrong one", unknown.clock())
+            assertFalse(unknown.findViewById<View>(R.id.open_clock_middle).isShownIn(unknown))
+        } finally {
+            TimeZone.setDefault(phoneZone)
         }
     }
 

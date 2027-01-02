@@ -195,10 +195,16 @@ class WeatherWidget : AppWidgetProvider() {
                 putExtra(FIRST_HOUR, start.hour)
             }
 
-        /** On time by itself. */
-        private fun clock(context: Context): RemoteViews {
+        /** On time by itself, in the time zone of the place in view. None while that is unknown, for lack of its weather. */
+        private fun clock(context: Context): RemoteViews? {
             val store = WeatherStore(context)
+            val shown = store.shown
+            // Where the phone just came, the saved weather is still that of the last place.
+            val hasPhoneTime = shown == null || (store.followsPhone && shown.favoriteId == null)
+            val zone = if (hasPhoneTime) null else store.shownForecast?.weather?.zone ?: return null
             val views = RemoteViews(context.packageName, store.clockStyle.layout)
+            // Null is the phone's. Set every time: the launcher keeps the last place's on the widget it already shows.
+            views.setString(R.id.clock, "setTimeZone", zone?.id)
             // Android uses the one that the phone's settings ask for.
             for ((format, pattern) in mapOf("setFormat12Hour" to "h:mm", "setFormat24Hour" to "HH:mm")) {
                 views.setCharSequence(R.id.clock, format, store.look.shadowed(context, pattern))
